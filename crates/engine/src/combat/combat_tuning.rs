@@ -78,6 +78,10 @@ pub(crate) struct PoiseTuning {
     pub minimum_up_y: f32,
     pub engage_up_y: f32,
     pub full_up_y: f32,
+    /// Once engaged, the assist holds until the body is this upright again.
+    /// Without the latch a tipped fighter came to rest inside the ramp, where
+    /// partial assist exactly balanced gravity, and hung leaning back.
+    pub release_up_y: f32,
     pub airborne_grace_ticks: u16,
     pub airborne_fraction: f32,
     pub falling_support_m_s: f32,
@@ -103,6 +107,7 @@ impl CombatTuning {
             && within(p.minimum_up_y, 0., 0.95)
             && within(p.full_up_y, p.minimum_up_y, 1.)
             && within(p.engage_up_y, p.full_up_y + 1e-4, 1.)
+            && within(p.release_up_y, p.engage_up_y, 1.)
             && p.airborne_grace_ticks <= 120
             && within(p.airborne_fraction, 0., 1.)
             && within(p.falling_support_m_s, -10., 0.)

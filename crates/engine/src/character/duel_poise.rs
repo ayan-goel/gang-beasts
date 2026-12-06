@@ -17,6 +17,9 @@ pub(super) struct Poise {
     /// Ticks after a hit during which an idle, tipped fighter re-engages its
     /// stronger leg motors to stand back up.
     pub steady: u16,
+    /// Pelvis and chest assist latches, set past `engage_up_y` and cleared
+    /// above `release_up_y`.
+    latched: [bool; 2],
 }
 
 impl Poise {
@@ -97,6 +100,7 @@ impl Duel {
             if strength <= 0. {
                 continue;
             }
+            let recovering = self.poise[i].steady > 0;
             let carrying = self.lifting[i]
                 && [Hand::Left, Hand::Right]
                     .into_iter()
@@ -111,12 +115,19 @@ impl Duel {
             } else {
                 rules.chest_cap_nm
             };
-            for (part, cap) in [
+            for (slot, (part, cap)) in [
                 (BodyPart::Pelvis, rules.pelvis_cap_nm),
                 (BodyPart::Chest, chest_cap),
-            ] {
+            ]
+            .into_iter()
+            .enumerate()
+            {
                 let body = &mut self.world.bodies[fighter.bodies[part.index()]];
                 let up = body.rotation() * Vector::y();
+                let latch = &mut self.poise[i].latched[slot];
+                if up.y < rules.minimum_up_y || up.y > rules.release_up_y {
+                    *latch = false;
+                }
                 if up.y < rules.minimum_up_y {
                     continue;
                 }
@@ -124,8 +135,18 @@ impl Duel {
                 // which already keep a small tilt stable. The assist ramps in only
                 // once a body is actually tipping, so it catches falls without
                 // stiffening normal movement or ledge and mantle timing.
-                let engage = ((rules.engage_up_y - up.y) / (rules.engage_up_y - rules.full_up_y))
+                let mut engage = ((rules.engage_up_y - up.y)
+                    / (rules.engage_up_y - rules.full_up_y))
                     .clamp(0., 1.);
+                // Latch only in the window after a hit: that is where a fighter
+                // came to rest leaning back. Ordinary gait sway that brushes the
+                // threshold keeps the plain ramp, leaving locomotion timing as is.
+                if engage > 0. && recovering {
+                    *latch = true;
+                }
+                if *latch {
+                    engage = 1.;
+                }
                 if engage == 0. {
                     continue;
                 }
@@ -147,7 +168,6 @@ impl Duel {
             // trunk has settled upright.
             // Limited to the window after a hit so scripted idle stances, such as
             // waiting on a walkway that is about to drop, keep their old dynamics.
-            let recovering = self.poise[i].steady > 0;
             if supported && tipping > 0. && recovering && !fighter.walking.has_movement_input() {
                 let state = &mut fighter.walking.state;
                 state.motor_strength = state.motor_strength.max(tipping);
