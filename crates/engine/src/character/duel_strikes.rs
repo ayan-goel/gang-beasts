@@ -37,6 +37,15 @@ impl Duel {
                         let span = (head - shoulder).norm();
                         if (drive.head_minimum_m..=drive.head_reach_m).contains(&span) {
                             head
+                        } else if span < drive.head_minimum_m {
+                            // Chest to chest: drive at the sternum on the centerline,
+                            // between the defender's arms, rather than a side surface.
+                            let chest = *self.world.bodies[foe.bodies[BodyPart::Chest.index()]]
+                                .center_of_mass();
+                            let toward = vector![shoulder.x - chest.x, 0., shoulder.z - chest.z]
+                                .try_normalize(1e-3)
+                                .unwrap_or(Vector::zeros());
+                            chest + toward * 0.16 + Vector::y() * 0.1
                         } else {
                             let body = &self.world.bodies[foe.bodies[aim.region.index()]];
                             body.position() * aim.local_point
@@ -96,6 +105,10 @@ impl Duel {
             let Some((speed, cap)) = fighter.headbutt.lunge() else {
                 continue;
             };
+            // The lunge and the contact recoil can leave the attacker's legs
+            // tilted on their heels; open the same righting window a hit opens.
+            let steady = self.combat.reactions.steady_ticks;
+            self.poise[i].steady = self.poise[i].steady.max(steady);
             let planted: Vec<_> = [BodyPart::LeftFoot, BodyPart::RightFoot]
                 .into_iter()
                 .zip(fighter.walking.state.feet)

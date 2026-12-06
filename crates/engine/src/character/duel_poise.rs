@@ -125,7 +125,7 @@ impl Duel {
                 let body = &mut self.world.bodies[fighter.bodies[part.index()]];
                 let up = body.rotation() * Vector::y();
                 let latch = &mut self.poise[i].latched[slot];
-                if up.y < rules.minimum_up_y || up.y > rules.release_up_y {
+                if up.y < rules.minimum_up_y || up.y > rules.release_up_y || !recovering {
                     *latch = false;
                 }
                 if up.y < rules.minimum_up_y {
@@ -160,6 +160,30 @@ impl Duel {
                     .cap_magnitude(cap * strength * load)
                     * engage;
                 body.apply_torque_impulse(torque * TICK_SECONDS, true);
+            }
+            // A shoved fighter could also settle with straight legs tilted back,
+            // ankles at their limit and feet rocked onto their heels: trunk
+            // torque alone cannot lift that, since the legs hold the pelvis to
+            // the feet. While a hit latch is set, tilt the legs upright as well,
+            // rotating the whole body back over flat feet.
+            if supported && recovering && self.poise[i].latched.contains(&true) {
+                for part in [
+                    BodyPart::LeftThigh,
+                    BodyPart::RightThigh,
+                    BodyPart::LeftShin,
+                    BodyPart::RightShin,
+                ] {
+                    let body = &mut self.world.bodies[fighter.bodies[part.index()]];
+                    let up = body.rotation() * Vector::y();
+                    if up.y < rules.minimum_up_y {
+                        continue;
+                    }
+                    let spin = *body.angvel();
+                    let torque = (up.cross(&Vector::y()) * rules.stiffness_nm_per_rad
+                        - (spin - Vector::y() * spin.y) * rules.damping_nm_s_per_rad)
+                        .cap_magnitude(rules.leg_cap_nm * strength);
+                    body.apply_torque_impulse(torque * TICK_SECONDS, true);
+                }
             }
             // An idle fighter stands on the weaker standing motor preset. Knocked
             // off vertical, those legs sagged into a held 35-degree slouch the

@@ -106,3 +106,33 @@ fn a_headbutt_to_the_back_knocks_down_in_one_hit() {
     assert!(hits[0].damage >= 40., "{hits:?}");
     assert_eq!(d.vitals(b).phase, Consciousness::KnockedOut);
 }
+
+#[test]
+fn both_fighters_stand_straight_again_after_a_headbutt_that_does_not_floor() {
+    // In the browser both the headbutter and a defender it did not knock down
+    // came to rest with legs tilted onto their heels, frozen 25-35 degrees off
+    // vertical. Each must finish standing straight.
+    let mut d = Duel::new(PhysicsConfig::default()).unwrap();
+    for _ in 0..30 {
+        d.step();
+    }
+    d.set_headbutt(FighterId::First, true);
+    d.set_headbutt(FighterId::First, false);
+    for _ in 0..240 {
+        d.step();
+    }
+    for id in [FighterId::First, FighterId::Second] {
+        if d.vitals(id).phase != Consciousness::Active {
+            continue;
+        }
+        let pelvis = (d.world.bodies
+            [d.fighters[id as usize].bodies[crate::BodyPart::Pelvis.index()]]
+        .rotation()
+            * Vector::y())
+        .y;
+        assert!(
+            pelvis > 0.95 && trunk_up(&d, id) > 0.9,
+            "{id:?} stayed at {pelvis}"
+        );
+    }
+}

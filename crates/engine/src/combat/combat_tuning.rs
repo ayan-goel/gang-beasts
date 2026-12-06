@@ -75,6 +75,8 @@ pub(crate) struct PoiseTuning {
     pub damping_nm_s_per_rad: f32,
     pub pelvis_cap_nm: f32,
     pub chest_cap_nm: f32,
+    /// Per thigh and shin, used only while a hit latch is set.
+    pub leg_cap_nm: f32,
     pub minimum_up_y: f32,
     pub engage_up_y: f32,
     pub full_up_y: f32,
@@ -104,6 +106,7 @@ impl CombatTuning {
             && within(p.damping_nm_s_per_rad, 0., 200.)
             && within(p.pelvis_cap_nm, 0., 300.)
             && within(p.chest_cap_nm, 0., 300.)
+            && within(p.leg_cap_nm, 0., 150.)
             && within(p.minimum_up_y, 0., 0.95)
             && within(p.full_up_y, p.minimum_up_y, 1.)
             && within(p.engage_up_y, p.full_up_y + 1e-4, 1.)

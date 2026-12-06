@@ -12,7 +12,8 @@
     "airborne_fraction": 0.5,
     "falling_support_m_s": -0.3,
     "carry_multiplier": 2.5,
-    "release_up_y": 0.995
+    "release_up_y": 0.995,
+    "leg_cap_nm": 40.0
   },
   "hits": {
     "punch_reference_speed_m_s": 3.0,
