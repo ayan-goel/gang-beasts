@@ -68,5 +68,16 @@
     "knockout_effort": 0.15,
     "limb_angular_damping": 0.6,
     "trunk_angular_damping": 0.3
+  },
+  "knockdown": {
+    "launch_damage": 42.0,
+    "launch_full_damage": 75.0,
+    "launch_speed_m_s": [
+      2.0,
+      4.5
+    ],
+    "launch_up_fraction": 0.4,
+    "launch_spin_rad_s": 6.0,
+    "crumple_keep": 0.25
   }
 }

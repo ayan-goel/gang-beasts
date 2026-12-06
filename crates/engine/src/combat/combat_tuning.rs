@@ -14,6 +14,24 @@ pub(crate) struct CombatTuning {
     pub reactions: ReactionTuning,
     pub throw: ThrowTuning,
     pub tone: ToneTuning,
+    pub knockdown: KnockdownTuning,
+}
+
+/// How a knocked-down fighter leaves its feet.
+///
+/// A heavy blow (at or above `launch_damage`) sends the body flying along the
+/// blow, faster and higher as damage approaches `launch_full_damage`, with a
+/// tumble. A knockdown from accumulated chip damage keeps only `crumple_keep`
+/// of the body's horizontal motion so it folds where it stands.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct KnockdownTuning {
+    pub launch_damage: f32,
+    pub launch_full_damage: f32,
+    pub launch_speed_m_s: [f32; 2],
+    pub launch_up_fraction: f32,
+    pub launch_spin_rad_s: f32,
+    pub crumple_keep: f32,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -166,7 +184,21 @@ impl CombatTuning {
             && [r.punch_whip_rad_s, r.headbutt_whip_rad_s]
                 .iter()
                 .flatten()
-                .all(|w| within(*w, 0., 30.));
+                .all(|w| within(*w, 0., 30.))
+            && within(t.knockdown.launch_damage, 1., 100.)
+            && within(
+                t.knockdown.launch_full_damage,
+                t.knockdown.launch_damage + 1.,
+                200.,
+            )
+            && t.knockdown
+                .launch_speed_m_s
+                .iter()
+                .all(|v| within(*v, 0., 8.))
+            && t.knockdown.launch_speed_m_s[0] <= t.knockdown.launch_speed_m_s[1]
+            && within(t.knockdown.launch_up_fraction, 0., 1.)
+            && within(t.knockdown.launch_spin_rad_s, 0., 20.)
+            && within(t.knockdown.crumple_keep, 0., 1.);
         if !valid {
             return Err(CharacterError::Invalid(
                 "combat tuning outside supported range",

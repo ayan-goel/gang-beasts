@@ -143,6 +143,51 @@ fn both_fighters_stand_straight_again_after_a_headbutt_that_does_not_floor() {
     }
 }
 
+/// Knock Blue down with one strike and report the blow's damage and how far
+/// Blue's pelvis travels horizontally in the next 45 ticks.
+fn knockdown_travel(headbutt: bool, health: f32) -> (f32, f32) {
+    let mut d = facing(0.5, 0.);
+    let b = FighterId::Second;
+    d.vitals[b as usize].health = health;
+    let start =
+        *d.world.bodies[d.fighters[1].bodies[crate::BodyPart::Pelvis.index()]].translation();
+    if headbutt {
+        d.set_headbutt(FighterId::First, true);
+        d.set_headbutt(FighterId::First, false);
+    } else {
+        d.set_hand(FighterId::First, Hand::Left, true);
+        d.set_hand(FighterId::First, Hand::Left, false);
+    }
+    let mut blow = 0.;
+    let mut down_at = None;
+    for _ in 0..90 {
+        d.step();
+        for h in d.hits() {
+            blow = f32::max(blow, h.damage);
+        }
+        if down_at.is_none() && d.vitals(b).phase == Consciousness::KnockedOut {
+            down_at = Some(d.tick());
+        }
+        if down_at.is_some_and(|t| d.tick() >= t + 45) {
+            break;
+        }
+    }
+    assert!(down_at.is_some(), "no knockdown (blow {blow})");
+    let end = *d.world.bodies[d.fighters[1].bodies[crate::BodyPart::Pelvis.index()]].translation();
+    (blow, (end.x - start.x).hypot(end.z - start.z))
+}
+
+#[test]
+fn a_heavy_blow_launches_and_a_worn_down_fighter_crumples_in_place() {
+    // A one-hit headbutt knockdown (about 45 points) sends the body flying.
+    let (heavy, launched) = knockdown_travel(true, 100.);
+    // A light punch that only finishes off a worn-down fighter folds it in place.
+    let (light, crumpled) = knockdown_travel(false, 5.);
+    assert!(heavy >= 42. && light < 42., "blows {heavy} and {light}");
+    assert!(launched > 1.2, "launch travelled {launched}");
+    assert!(crumpled < 0.4, "crumple travelled {crumpled}");
+}
+
 /// Peak head spin from one punch that does not knock down, and the head's
 /// uprightness a second later.
 fn head_snap(whip: bool) -> (f32, f32) {

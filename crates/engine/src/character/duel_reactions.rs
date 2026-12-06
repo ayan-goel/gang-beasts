@@ -82,6 +82,59 @@ impl Duel {
 }
 
 impl Duel {
+    /// Decide how each fighter knocked down this tick leaves its feet.
+    ///
+    /// Gang Beasts footage shows both outcomes: a hard blow launches the body,
+    /// while a fighter worn down by lighter hits folds in place. The deciding
+    /// blow is the heaviest hit on that fighter this tick. Runs after
+    /// `react_to_hits`, so a launch replaces the ordinary knockback.
+    pub(super) fn knockdown_outcomes(&mut self) {
+        let k = self.combat.knockdown;
+        let downed: Vec<_> = self
+            .changes
+            .iter()
+            .filter(|(_, phase)| *phase == crate::Consciousness::KnockedOut)
+            .map(|(id, _)| *id)
+            .collect();
+        for id in downed {
+            let Some(blow) = self
+                .hits
+                .iter()
+                .filter(|h| h.defender == id)
+                .max_by(|a, b| a.damage.total_cmp(&b.damage))
+                .copied()
+            else {
+                continue;
+            };
+            let bodies = self.fighters[id as usize].bodies;
+            let push = Vector::from(blow.direction);
+            if blow.damage >= k.launch_damage {
+                let t = ((blow.damage - k.launch_damage)
+                    / (k.launch_full_damage - k.launch_damage))
+                    .clamp(0., 1.);
+                let [slow, fast] = k.launch_speed_m_s;
+                let speed = slow + (fast - slow) * t;
+                let change = push * speed * (1. - k.launch_up_fraction)
+                    + Vector::y() * speed * k.launch_up_fraction;
+                let tumble = Vector::y().cross(&push) * k.launch_spin_rad_s * (0.5 + 0.5 * t);
+                for &body in &bodies {
+                    let body = &mut self.world.bodies[body];
+                    body.set_linvel(*body.linvel() + change, true);
+                    body.set_angvel(*body.angvel() + tumble, true);
+                }
+            } else {
+                // Fold where it stands: shed most horizontal motion so the
+                // crumple tuck drops the body in a heap at the spot it was hit.
+                for &body in &bodies {
+                    let body = &mut self.world.bodies[body];
+                    let v = *body.linvel();
+                    let keep = vector![v.x * k.crumple_keep, v.y.min(0.), v.z * k.crumple_keep];
+                    body.set_linvel(keep, true);
+                }
+            }
+        }
+    }
+
     /// Throw `target` if `owner` just let go of its last hold while lifting it
     /// clear of the owner's hips. A single release of one hand while the other
     /// still holds is not a throw, so the bonus applies once per throw.

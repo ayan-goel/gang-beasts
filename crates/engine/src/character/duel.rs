@@ -271,6 +271,7 @@ impl Duel {
         }
         self.resolve_health();
         self.react_to_hits();
+        self.knockdown_outcomes();
         self.score_round();
     }
     pub fn hand_state(&self, who: FighterId, hand: Hand) -> HandState {
