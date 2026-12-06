@@ -495,6 +495,8 @@ An advanced controller projects the combined center of mass into the foot suppor
 
 The initial native standing controller uses strict versioned `config/balance.json`: a 30 N·m pelvis tilt-torque cap, halved with one supporting foot and zero with none. Yaw remains free. Support requires an active external foot contact, a fresh current-shape query within 0.015 m, upward normal Y ≥0.7, and foot/surface normal separation speed ≤0.5 m/s. Own limbs and sensors are excluded; current enabled flags for feet, surfaces and their parent bodies are checked before using cached contacts. Deleted peer colliders are skipped safely. Actual shape revalidation rejects lateral ledge departure. This contact tolerance is separate from the later locomotion ground-query distance. Queued impulses are consumed before support evaluation. No vertical lift, horizontal tether, gravity override or transform snapping is used. Native/WASM standing and push fixtures, plus browser motor/support inspection, provide partial evidence. Locomotion and human playability remain separate gates.
 
+Conscious fighters in a `Duel` also get a bounded upright assist from `config/combat.json`. It applies a world-referenced tilt torque to the pelvis (110 N·m cap) and chest (70 N·m) that engages past 14° and is full at 26°. It needs foot support on a floor that is not dropping away, or an intentional jump. Ledge drops, collapsing floors, carried fighters, knocked-out or recovering fighters and bodies past 66° get none, so real falls complete. Hits reduce it briefly, and after a hit a tipped body latches full assist until nearly vertical. Without it, a scripted minute of contact-free movement produced 12 falls. [Fighting feel](docs/slices/22-fighting-feel.md)
+
 ### 12.3 Initial movement constants
 
 | Parameter | Proposed value |
@@ -577,6 +579,8 @@ The playground uses shoulder/elbow pitch pairs of [0.15, 1.80] radians in wind-u
 
 Drive shoulder and elbow targets through anticipation, extension and retraction. Each new punch selects an unobstructed, reachable opponent surface within a 40-degree forward cone from that shoulder. Rank by alignment, distance, fighter slot and limb index. The controller can adjust shoulder pitch and yaw by up to 0.35 radians per axis. Preserve the ordinary swing when the gap between the fighters’ pelvis shapes is at most one fist width. Freeze the correction for the swing and fade it through recovery. Only qualifying physical contact can deal damage. See the [directional punch targeting slice](docs/slices/08c2-punch-targeting.md) for the geometry and verification.
 
+A punch with an opponent within arm length plus 15 cm cocks at shoulder height and extends straight. During the strike a capped fist velocity drive (8 m/s, 5 N·s per tick), braced through the planted feet, carries the fist toward the opponent's head. It falls back to the sternum when the head is closer than 0.6 m and to the selected surface beyond 0.8 m. Aim ranks head, then trunk, above limbs. Untargeted punches keep the original swing. Headbutts lunge the trunk at up to 1.2 m/s for their first 4 strike ticks, capped at 6 N·s per tick, so they reach about 0.65 m. [Fighting feel](docs/slices/22-fighting-feel.md)
+
 Headbutts drive the neck and chest with bounded joint motors. The [implemented move](docs/slices/08c1-headbutts.md) spends six stamina on acceptance, winds up for six ticks, strikes for fourteen and returns to the ordinary pose over eighteen. A fresh press may start the next attack after those 38 ticks. Q triggers the move online and for Coral locally. Blue uses M on the shared keyboard. A head strike uses the same contact, closing-speed, damage-cap and per-target rules as a punch. Later kicks/dropkicks/dive attacks use leg/body motor targets and physical contact; missing an airborne attack can leave the attacker vulnerable. Define each move in data: eligible states, effort envelope, timing, damage multiplier, stamina cost and recovery pose.
 
 The native two-fighter sparring fixture runs both complete character controllers before one world step. Each player owns its body and joint handles, hand timers, locomotion and balance state. A local fighter ID qualifies hand and body observations within the fixture. Both fighters can independently walk, jump and punch. Reset rebuilds both rigs and clears the shared contact history.
@@ -610,6 +614,8 @@ Tune `k`, threshold and cap using standardized impact fixtures; no values are re
 
 The native duel samples all limb velocities before the solve on active strike ticks. A positive solver contact impulse and a normal facing into the punch qualify a contact for evaluation. The local tuning requires at least 0.5 m/s closing speed and energy over 0.2 J. It awards five damage points per joule above threshold, applies the region multiplier and caps a single hit at 35 points. Within a tick, the strongest eligible region wins, with ties resolved in anatomical order. The first accepted hit consumes that punch for the opposing fighter. These fixture settings live in `config/impact.json`.
 
+Impact schema 2 replaces energy-derived points with per-move base damage from `config/combat.json`: punch 21, headbutt 32. Region multiplies it (head 1.4, chest 1.0, pelvis 0.8, limbs 0.5–0.6), as does angle against the defender's facing (side 1.2, behind 1.5). Closing speed against a per-move reference (fist 3.0 m/s, head 2.6 m/s) scales it within 0.6–1.3, and a single hit is capped at 90. Each accepted hit also adds knockback along the attacker's heading (punch 26 N·s, headbutt 52 N·s, times the angle and speed multiplier) and briefly reduces the defender's upright assist. A punch still held as a grab gets no knockback. Energy is still reported. [Fighting feel](docs/slices/22-fighting-feel.md)
+
 ### 13.5 Knockouts
 
 | Parameter | Proposed initial value |
@@ -617,13 +623,13 @@ The native duel samples all limb velocities before the solve on active strike ti
 | Maximum health/consciousness | 100 |
 | Regeneration delay after damage | 2 s =120 ticks |
 | Regeneration rate | 8 points/s |
-| First knockout duration | 3 s =180 ticks |
+| First knockout duration | 2 s =120 ticks |
 | Additional time per prior KO | 1 s =60 ticks |
-| Maximum duration | 12 s =720 ticks |
-| Health on recovery | 60 |
+| Maximum duration | 8 s =480 ticks |
+| Health on recovery | 100 |
 | Motor recovery ramp | 0.5 s =30 ticks |
 
-For knockout number `n ≥ 1`, use `min(3 + (n−1), 12)` seconds initially. Reset the counter each round. Any later decay or anti-camping immunity is an explicit balance change, not a hidden assumption. Damage while down must not reset the timer every tick; keep total incapacitation bounded. Button mashing does not accelerate recovery in the MVP. Avoid large health bars by default; use body language, face state and clear knockout/recovery audio.
+For knockout number `n ≥ 1`, use `min(2 + (n−1), 8)` seconds. Any 40 or more damage in a single tick knocks a fighter down regardless of remaining health, the threshold Gang Beasts' developers describe; lighter hits must accumulate. Reset the counter each round. Any later decay or anti-camping immunity is an explicit balance change, not a hidden assumption. Damage while down must not reset the timer every tick; keep total incapacitation bounded. Button mashing does not accelerate recovery in the MVP. Avoid large health bars by default; use body language, face state and clear knockout/recovery audio.
 
 Local and online Skyline name each knocked-out or recovering fighter. The [fighter condition cues](docs/slices/17d-fighter-condition.md) announce fresh knockout and recovery transitions from the displayed simulation state, with a separate voice for hazard warnings. A joining or reconnecting player sees the current condition immediately and hears subsequent changes.
 
@@ -643,6 +649,8 @@ A reaching hand may acquire an eligible physically reachable surface on actual c
 Use a soft positional grip with bounded effort and permissive angular movement; do not default to an infinitely rigid weld. Multiple characters can form closed loops. Cap one outgoing constraint per hand, maintain reverse references to each target and test loops under stress. Fixed world surfaces may need a fixed anchor body representation so grip joints reference valid bodies.
 
 The local opponent-grip fixture uses a 25 mm maximum gap between collider surfaces, checks intervening solids, and stores the midpoint in each body’s local frame. The three linear spring motors share a bounded force budget and leave relative rotation free. [Native implementation and verification](docs/slices/09a-opponent-grips.md).
+
+A held, unattached reaching hand is pulled toward the nearest opponent surface within 0.3 m (up to 3.5 m/s, 2.5 N·s per tick), reacting through the feet so the trunk leans in. When the nearest opponent lies at least 25 cm below the reacher's hips within 0.9 m in front, the fighter stoops, with arms pointed down and the waist bent 0.45 rad, and the range grows to 0.5 m. This lets a knocked-out fighter be picked up off the floor. [Fighting feel](docs/slices/22-fighting-feel.md)
 
 Skyline uses compliant constraints and per-hand stamina accounting for crates, vents and exposed upper roof or walkway edges. Solid lips also limit slip and use the fall-arrest overload calibration in §13.7. Reach motors angle toward lower props during approach. Grips remain attached to a falling panel until release, failure or debris retirement. [Surface eligibility and verification](docs/slices/10c1-arena-grips.md).
 
@@ -677,6 +685,8 @@ Lift raises gripping-arm targets and applies bounded torso assistance. Opponent 
 Release removes grips while preserving target linear/angular momentum. Optional release assistance is a small capped impulse aligned with the existing swing/intended direction. Apply it once per throw episode and target, not once for each hand. When only one hand releases, the remaining grip stays valid; avoid injecting the full two-hand throw bonus. Record the impulse in events/replays. Never guarantee an arbitrary travel distance or teleport the target outside an arena.
 
 Local sparring uses E for Coral and slash for Blue. Each gripping arm can request up to 400 N of upward assistance on fixed or kinematic footing. The hand receives 75% of that budget and the lifter’s chest receives 25%. Losing footing disables the assistance while retaining internal arm targets. The initial release preset uses existing momentum without a bonus impulse. [Controller and test evidence](docs/slices/10a-lift-release.md).
+
+Releasing the last hold while lifting a body at least 30 cm above the lifter's hips throws it. The release adds a 3 m/s forward and 1.5 m/s upward velocity change once per throw, and the thrown fighter tumbles for 45 ticks with no upright assist. While lifting with an attached hand, the lifter's upright assist caps rise 2.5x. A plain release keeps existing momentum only. [Fighting feel](docs/slices/22-fighting-feel.md)
 
 During an opponent grip, private-room controls explain how to lift and release, or how to grab back. A defender who grabs the lifter can keep the physical attachment after the lifter lets go. A matched Skyline browser fixture produces an east-edge ring-out with lift and leaves both fighters on the roof with lift omitted. [Throw and counter-grip verification](docs/slices/10d-skyline-throws.md#verification)
 
