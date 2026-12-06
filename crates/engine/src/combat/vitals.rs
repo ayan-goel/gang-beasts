@@ -140,8 +140,8 @@ mod tests {
             assert_eq!(vitals.knockouts, n);
             // Each knockdown keeps a fighter down longer than the last, to the cap.
             let down = rules.ko_ticks(n);
-            assert_eq!(down, (120 + 60 * u64::from(n - 1)).min(480));
-            assert!(down > previous || down == 480);
+            assert_eq!(down, (180 + 60 * u64::from(n - 1)).min(540));
+            assert!(down > previous || down == 540);
             previous = down;
             let wake = tick + down;
             for t in tick + 1..wake {

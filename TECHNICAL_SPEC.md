@@ -623,13 +623,13 @@ Impact schema 2 replaces energy-derived points with per-move base damage from `c
 | Maximum health/consciousness | 100 |
 | Regeneration delay after damage | 2 s =120 ticks |
 | Regeneration rate | 8 points/s |
-| First knockout duration | 2 s =120 ticks |
+| First knockout duration | 3 s =180 ticks |
 | Additional time per prior KO | 1 s =60 ticks |
-| Maximum duration | 8 s =480 ticks |
+| Maximum duration | 9 s =540 ticks |
 | Health on recovery | 100 |
 | Motor recovery ramp | 0.5 s =30 ticks |
 
-For knockout number `n ≥ 1`, use `min(2 + (n−1), 8)` seconds. Any 40 or more damage in a single tick knocks a fighter down regardless of remaining health, the threshold Gang Beasts' developers describe; lighter hits must accumulate. Reset the counter each round. Any later decay or anti-camping immunity is an explicit balance change, not a hidden assumption. Damage while down must not reset the timer every tick; keep total incapacitation bounded. Button mashing does not accelerate recovery in the MVP. Avoid large health bars by default; use body language, face state and clear knockout/recovery audio.
+For knockout number `n ≥ 1`, use `min(3 + (n−1), 9)` seconds. Any 40 or more damage in a single tick knocks a fighter down regardless of remaining health, the threshold Gang Beasts' developers describe; lighter hits must accumulate. Reset the counter each round. Any later decay or anti-camping immunity is an explicit balance change, not a hidden assumption. Damage while down must not reset the timer every tick; keep total incapacitation bounded. Button mashing does not accelerate recovery in the MVP. Avoid large health bars by default; use body language, face state and clear knockout/recovery audio.
 
 Local and online Skyline name each knocked-out or recovering fighter. The [fighter condition cues](docs/slices/17d-fighter-condition.md) announce fresh knockout and recovery transitions from the displayed simulation state, with a separate voice for hazard warnings. A joining or reconnecting player sees the current condition immediately and hears subsequent changes.
 

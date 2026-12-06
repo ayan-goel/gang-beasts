@@ -4,9 +4,9 @@
   "regen_delay_ticks": 120,
   "regen_points_per_s": 8.0,
   "instant_knockout_damage": 40.0,
-  "first_ko_ticks": 120,
+  "first_ko_ticks": 180,
   "extra_ko_ticks": 60,
-  "max_ko_ticks": 480,
+  "max_ko_ticks": 540,
   "wake_health": 100.0,
   "wake_ticks": 30
 }
