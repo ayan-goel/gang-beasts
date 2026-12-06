@@ -172,7 +172,7 @@ impl Duel {
         for &id in self.fighter_ids() {
             for hand in [Hand::Left, Hand::Right] {
                 if self.fighters[id as usize].hands.pending(hand) {
-                    self.fighters[id as usize].aim[hand as usize] = super::punch_aim::select(
+                    let aim = super::punch_aim::select(
                         &self.world,
                         &self.definition,
                         &self.fighters,
@@ -180,6 +180,9 @@ impl Duel {
                         id,
                         hand,
                     );
+                    let fighter = &mut self.fighters[id as usize];
+                    fighter.aim[hand as usize] = aim;
+                    fighter.hands.set_targeted(hand, aim.is_some());
                 }
             }
             let vitals = self.vitals(id);
@@ -222,6 +225,12 @@ impl Duel {
                 .y;
         }
         self.apply_water();
+        self.drive_punches();
+        let vitals = &self.vitals;
+        self.grips
+            .assist_reach(&mut self.world, &self.fighters, |id| {
+                vitals[id as usize].phase == crate::Consciousness::Active
+            });
         self.world.step();
         self.tick += 1;
         self.record_landings(&approach);
@@ -328,6 +337,9 @@ mod water;
 #[path = "duel_health.rs"]
 mod health;
 
+#[path = "duel_strikes.rs"]
+mod strikes;
+
 #[path = "duel_input.rs"]
 mod input;
 
@@ -375,3 +387,7 @@ mod grip_loop_tests;
 #[cfg(test)]
 #[path = "prop_stress/mod.rs"]
 mod prop_stress;
+
+#[cfg(test)]
+#[path = "punch_drive_tests.rs"]
+mod punch_drive_tests;

@@ -1,0 +1,93 @@
+use super::{Duel, FighterId};
+use crate::{BodyPart, Consciousness, Hand, HandPhase};
+use rapier3d::prelude::*;
+
+impl Duel {
+    /// Carry each targeted striking fist toward the opponent it aimed at.
+    ///
+    /// Runs after controllers publish motor targets and before the shared solve.
+    /// The chest receives the equal and opposite impulse, so a punch adds no net
+    /// momentum to the attacker; the recoil is what a real jab costs in balance.
+    /// Damage still requires a qualifying physical contact in `duel_contacts`.
+    pub(super) fn drive_punches(&mut self) {
+        for &id in self.fighter_ids() {
+            let i = id as usize;
+            if self.vitals[i].phase != Consciousness::Active {
+                continue;
+            }
+            for hand in [Hand::Left, Hand::Right] {
+                let fighter = &self.fighters[i];
+                if fighter.hands.state(hand).phase != HandPhase::Strike {
+                    continue;
+                }
+                let drive = fighter.hands.tuning.drive;
+                let chest = fighter.bodies[BodyPart::Chest.index()];
+                let shoulder = self.shoulder(id, hand);
+                let target = match fighter.aim[hand as usize] {
+                    Some(aim) => {
+                        let foe = &self.fighters[aim.fighter as usize];
+                        let head =
+                            *self.world.bodies[foe.bodies[BodyPart::Head.index()]].center_of_mass();
+                        // Shoulders line up with the defender's arms, so a straight or
+                        // surface-point jab at the chest met the hanging upper arm first.
+                        // The head sits above both arms: drive there whenever it is
+                        // within reach, otherwise at the selected surface point.
+                        if (head - shoulder).norm() <= drive.head_reach_m {
+                            head
+                        } else {
+                            let body = &self.world.bodies[foe.bodies[aim.region.index()]];
+                            body.position() * aim.local_point
+                        }
+                    }
+                    // No opponent in reach: keep the original swing untouched.
+                    None => continue,
+                };
+                let fist = fighter.bodies[hand.body().index()];
+                let body = &self.world.bodies[fist];
+                let Some(dir) = (target - body.center_of_mass()).try_normalize(1e-3) else {
+                    continue;
+                };
+                // Add speed toward the target only; never brake a fist already moving
+                // faster, so contact speed reflects the swing rather than the assist.
+                let closing = body.linvel().dot(&dir);
+                let impulse =
+                    (body.mass() * (drive.speed_m_s - closing)).clamp(0., drive.impulse_cap_n_s);
+                if impulse == 0. {
+                    continue;
+                }
+                self.world.bodies[fist].apply_impulse(dir * impulse, true);
+                // Brace through planted feet when there are any, as a real punch
+                // pushes off the floor; pushing the chest back instead shortened
+                // reach and rocked the puncher. Unsupported punches recoil the chest.
+                let feet = fighter.walking.state.feet;
+                let planted = [BodyPart::LeftFoot, BodyPart::RightFoot]
+                    .into_iter()
+                    .zip(feet)
+                    .filter(|(_, down)| *down)
+                    .map(|(part, _)| fighter.bodies[part.index()])
+                    .collect::<Vec<_>>();
+                if planted.is_empty() {
+                    self.world.bodies[chest].apply_impulse(-dir * impulse, true);
+                } else {
+                    let share = impulse / planted.len() as f32;
+                    for foot in planted {
+                        self.world.bodies[foot].apply_impulse(-dir * share, true);
+                    }
+                }
+            }
+        }
+    }
+
+    fn shoulder(&self, id: FighterId, hand: Hand) -> Point<Real> {
+        let fighter = &self.fighters[id as usize];
+        let chest = &self.world.bodies[fighter.bodies[BodyPart::Chest.index()]];
+        let joint = self
+            .definition
+            .joints
+            .iter()
+            .find(|j| j.child == hand.parts()[0])
+            .expect("shoulder joint");
+        let rest = Vector::from(self.definition.bodies[BodyPart::Chest.index()].position);
+        chest.position() * Point::from(Vector::from(joint.anchor) - rest)
+    }
+}

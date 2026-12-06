@@ -48,6 +48,7 @@ struct Action {
     held: bool,
     pending: bool,
     age: u8,
+    targeted: bool,
 }
 
 pub(crate) struct Hands {
@@ -76,6 +77,14 @@ impl Hands {
             }
             _ => 0.,
         }
+    }
+    /// Record whether the punch starting this tick has an opponent in reach.
+    pub fn set_targeted(&mut self, hand: Hand, targeted: bool) {
+        self.actions[hand as usize].targeted = targeted;
+    }
+    #[cfg(test)]
+    pub fn targeted(&self, hand: Hand) -> bool {
+        self.actions[hand as usize].targeted
     }
     pub fn state(&self, hand: Hand) -> HandState {
         self.actions[hand as usize].state
@@ -118,6 +127,11 @@ impl Hands {
             .then(|| self.allocate_attack());
         let action = &mut self.actions[hand as usize];
         let tuning = &self.tuning;
+        let (windup, strike) = if action.targeted {
+            (tuning.drive.windup_pose_rad, tuning.drive.strike_pose_rad)
+        } else {
+            (tuning.windup_pose_rad, tuning.strike_pose_rad)
+        };
         if let Some(id) = started {
             action.age = 1;
             action.state.attack_id = id;
@@ -135,10 +149,10 @@ impl Hands {
         }
         if action.age <= tuning.windup_ticks {
             action.state.phase = HandPhase::WindUp;
-            Some(tuning.windup_pose_rad)
+            Some(windup)
         } else if action.age <= tuning.windup_ticks + tuning.strike_ticks {
             action.state.phase = HandPhase::Strike;
-            Some(tuning.strike_pose_rad)
+            Some(strike)
         } else {
             action.state.phase = HandPhase::Recovery;
             let remaining =
@@ -151,7 +165,7 @@ impl Hands {
                 [0.; 2]
             };
             Some(std::array::from_fn(|i| {
-                end[i] + (tuning.strike_pose_rad[i] - end[i]) * remaining
+                end[i] + (strike[i] - end[i]) * remaining
             }))
         }
     }

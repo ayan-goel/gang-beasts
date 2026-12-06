@@ -6,11 +6,21 @@ use serde::Deserialize;
 pub(crate) struct GripTuning {
     schema_version: u8,
     pub reach_gap_m: f32,
+    pub reach_assist: ReachAssist,
     pub stiffness_n_m: f32,
     pub damping_n_s_m: f32,
     pub maximum_force_n: f32,
     pub costs: GripCosts,
     pub mantle: MantleTuning,
+}
+
+/// Bounded pull of a reaching hand toward a nearby opponent surface.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ReachAssist {
+    pub range_m: f32,
+    pub speed_m_s: f32,
+    pub impulse_cap_n_s: f32,
 }
 
 #[derive(Deserialize)]
@@ -71,7 +81,11 @@ impl GripCosts {
 impl GripTuning {
     pub fn bundled() -> Result<Self, CharacterError> {
         let config: Self = serde_json::from_str(include_str!("../../../../config/grip.json"))?;
-        if config.schema_version != 1
+        let assist = config.reach_assist;
+        if config.schema_version != 2
+            || !(0.0..=0.6).contains(&assist.range_m)
+            || !(0.0..=8.).contains(&assist.speed_m_s)
+            || !(0.0..=5.).contains(&assist.impulse_cap_n_s)
             || !config.mantle.valid()
             || !config.costs.valid(config.maximum_force_n)
             || !(0.0..=0.04).contains(&config.reach_gap_m)

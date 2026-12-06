@@ -5,18 +5,30 @@ use rapier3d::prelude::*;
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Aim {
     pub fighter: FighterId,
-    region: BodyPart,
+    pub region: BodyPart,
     alignment: f32,
     distance: f32,
     pub yaw: f32,
     pitch: f32,
+    /// The selected surface point in the target body's local frame, so the fist
+    /// drive follows that spot as the defender moves.
+    pub local_point: Point<Real>,
 }
 
 impl Aim {
     fn preferred(self, other: Self) -> bool {
-        self.alignment
-            .total_cmp(&other.alignment)
-            .reverse()
+        // Head, then trunk, outrank limbs. Ranking by alignment alone picked the
+        // defender's hanging upper arm, and a fist driven at the chest center
+        // still clipped that arm first. The head sits above both arms.
+        let class = |aim: Self| match aim.region {
+            BodyPart::Head => 0,
+            BodyPart::Chest => 1,
+            BodyPart::Pelvis => 2,
+            _ => 3,
+        };
+        class(self)
+            .cmp(&class(other))
+            .then(self.alignment.total_cmp(&other.alignment).reverse())
             .then(self.distance.total_cmp(&other.distance))
             .then(
                 (self.fighter as usize, self.region.index())
@@ -174,6 +186,7 @@ pub(super) fn select(
                 distance,
                 yaw: ((-local.x).atan2(-local.z) * correction).clamp(-cap, cap),
                 pitch: (local.y.atan2(local.z.hypot(local.x)) * correction).clamp(-cap, cap),
+                local_point: body.position().inverse_transform_point(&point),
             };
             if best.is_some_and(|old| !candidate.preferred(old)) {
                 continue;

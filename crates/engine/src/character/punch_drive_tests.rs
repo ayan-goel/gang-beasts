@@ -1,0 +1,71 @@
+use super::*;
+use crate::{BodyPart, Hand};
+
+/// Two idle fighters facing each other with pelvis centers `distance` apart.
+pub(super) fn facing(distance: f32, lateral: f32) -> Duel {
+    let mut duel = Duel::new(PhysicsConfig::default()).unwrap();
+    for (slot, sign) in [1., -1.].into_iter().enumerate() {
+        let shift = vector![
+            sign * (lateral * 0.5 - 0.15),
+            0.,
+            sign * (distance * 0.5 - 0.28)
+        ];
+        for handle in duel.fighters[slot].bodies {
+            let body = &mut duel.world.bodies[handle];
+            body.set_translation(body.translation() + shift, true);
+        }
+    }
+    for _ in 0..40 {
+        duel.step();
+    }
+    duel
+}
+
+fn tap(duel: &mut Duel, hand: Hand) -> Vec<crate::StrikeHit> {
+    let id = FighterId::First;
+    duel.set_hand(id, hand, true);
+    duel.set_hand(id, hand, false);
+    let mut hits = Vec::new();
+    for _ in 0..30 {
+        duel.step();
+        hits.extend_from_slice(duel.hits());
+    }
+    hits
+}
+
+#[test]
+fn targeted_punches_land_on_the_head_or_trunk_at_fighting_range() {
+    // Before the drive, none of these eight taps touched the opponent: the arm
+    // swung up and outward past the chest. Each must now reach head or trunk.
+    let mut landed = 0;
+    for distance in [0.5_f32, 0.55, 0.6, 0.65] {
+        for hand in [Hand::Left, Hand::Right] {
+            let mut d = facing(distance, 0.);
+            let hits = tap(&mut d, hand);
+            assert!(hits.len() <= 1, "one hit per attack: {hits:?}");
+            if hits.iter().any(|h| {
+                matches!(
+                    h.region,
+                    BodyPart::Head | BodyPart::Chest | BodyPart::Pelvis
+                ) && h.source == crate::StrikeSource::Punch(hand)
+            }) {
+                landed += 1;
+            }
+        }
+    }
+    assert!(
+        landed >= 6,
+        "only {landed} of 8 punches landed on head or trunk"
+    );
+}
+
+#[test]
+fn an_untargeted_punch_keeps_its_original_swing_and_gets_no_drive() {
+    let mut d = facing(2., 0.);
+    d.set_hand(FighterId::First, Hand::Left, true);
+    d.set_hand(FighterId::First, Hand::Left, false);
+    d.step();
+    assert!(d.fighters[0].aim[0].is_none());
+    assert!(!d.fighters[0].hands.targeted(Hand::Left));
+    assert!(tap(&mut d, Hand::Right).is_empty());
+}

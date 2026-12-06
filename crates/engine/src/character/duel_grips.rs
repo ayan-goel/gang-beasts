@@ -146,6 +146,76 @@ impl Grips {
             world.impulse_joints.remove(grip.joint, true);
         }
     }
+    /// Pull each reaching, unattached hand toward the nearest opponent surface.
+    ///
+    /// Grips need palm contact within `reach_gap_m`, but a held reach pose is a
+    /// fixed forward pose, so two upright fighters standing a fist apart never
+    /// touched and a grab only landed when one of them toppled forward. Within
+    /// `range_m`, the hand gains velocity toward the target up to `speed_m_s`,
+    /// capped per tick. The reacher's own feet (or chest, in the air) take the
+    /// equal and opposite impulse, so the assist adds no net momentum.
+    pub fn assist_reach(
+        &self,
+        world: &mut PhysicsWorld,
+        fighters: &[Fighter],
+        active: impl Fn(FighterId) -> bool,
+    ) {
+        let assist = self.tuning.reach_assist;
+        if assist.range_m <= 0. || assist.impulse_cap_n_s <= 0. {
+            return;
+        }
+        for &owner in &FighterId::ALL[..self.slots.len()] {
+            if !active(owner) || self.budgets[owner as usize].stamina <= 0. {
+                continue;
+            }
+            let fighter = &fighters[owner as usize];
+            for hand in [Hand::Left, Hand::Right] {
+                if self.slots[owner as usize][hand as usize].is_some()
+                    || fighter.hands.state(hand).phase != HandPhase::Reach
+                {
+                    continue;
+                }
+                let collider = fighter.hand_collider(world, hand);
+                // Opponents only: ledges and props already have their own reach aim.
+                let Some(c) = nearest(world, collider, owner, fighters, None, assist.range_m)
+                else {
+                    continue;
+                };
+                let fist = fighter.bodies[hand.body().index()];
+                let body = &world.bodies[fist];
+                let Some(dir) = (c.point - body.center_of_mass()).try_normalize(1e-4) else {
+                    continue;
+                };
+                // Only add speed toward the target; never brake a hand already closing.
+                let closing = body.linvel().dot(&dir);
+                let impulse =
+                    (body.mass() * (assist.speed_m_s - closing)).clamp(0., assist.impulse_cap_n_s);
+                if impulse == 0. {
+                    continue;
+                }
+                world.bodies[fist].apply_impulse(dir * impulse, true);
+                // React through planted feet so the trunk can lean into the grab,
+                // as a person steps into a reach; a chest reaction held the body
+                // back and left a fully extended arm a few centimeters short.
+                let planted: Vec<_> = [BodyPart::LeftFoot, BodyPart::RightFoot]
+                    .into_iter()
+                    .zip(fighter.walking.state.feet)
+                    .filter(|(_, down)| *down)
+                    .map(|(part, _)| fighter.bodies[part.index()])
+                    .collect();
+                if planted.is_empty() {
+                    let chest = fighter.bodies[BodyPart::Chest.index()];
+                    world.bodies[chest].apply_impulse(-dir * impulse, true);
+                } else {
+                    let share = impulse / planted.len() as f32;
+                    for foot in planted {
+                        world.bodies[foot].apply_impulse(-dir * share, true);
+                    }
+                }
+            }
+        }
+    }
+
     pub fn acquire(
         &mut self,
         world: &mut PhysicsWorld,

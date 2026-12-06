@@ -178,20 +178,40 @@ fn detachment_discards_pending_edges_and_requires_a_fresh_binding() {
 #[test]
 fn rooftop_approach_and_hand_edges_produce_a_shared_contact_hit() {
     let mut room = playing();
-    let run = Button::Run as u16;
-    for seq in 0..95 {
+    // Walk Coral up to Blue by packets until both stand at punching range. The
+    // previous scripted run brushed past Blue and scored only on a passing forearm.
+    let pelvis = |room: &Room, id| {
+        room.game().body_states(id)[brawler_engine::BodyPart::Pelvis.index()]
+            .state
+            .position
+    };
+    let mut seq = 0;
+    loop {
+        let [ax, _, az] = pelvis(&room, CORAL);
+        let [bx, _, bz] = pelvis(&room, BLUE);
+        let (x, z) = (bx - ax, bz - az);
+        let length = x.hypot(z);
+        if length < 0.6 {
+            break;
+        }
+        assert!(seq < 400, "Coral never reached Blue");
         send(
             &mut room,
             CORAL,
             InputFrame {
-                axes: [100, -80],
-                held: run,
-                pressed: if seq == 0 { run } else { 0 },
+                axes: [(127. * x / length) as i8, (127. * z / length) as i8],
                 ..frame(seq)
             },
         )
         .unwrap();
         room.step();
+        seq += 1;
+    }
+    // Let the turn toward Blue finish before swinging.
+    for _ in 0..40 {
+        send(&mut room, CORAL, frame(seq)).unwrap();
+        room.step();
+        seq += 1;
     }
     let hands = Button::LeftHand as u16 | Button::RightHand as u16;
     send(
@@ -199,8 +219,8 @@ fn rooftop_approach_and_hand_edges_produce_a_shared_contact_hit() {
         CORAL,
         InputFrame {
             pressed: hands,
-            released: hands | run,
-            ..frame(95)
+            released: hands,
+            ..frame(seq)
         },
     )
     .unwrap();

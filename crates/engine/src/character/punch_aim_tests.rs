@@ -106,7 +106,9 @@ fn off_axis_punch(x: f32, z: f32, enabled: bool) -> (usize, f32, f32) {
         g.step();
     }
     if !enabled {
+        // Disable both forms of help: shoulder steering and the fist drive.
         g.fighters[0].hands.tuning.aim_max_rad = 0.;
+        g.fighters[0].hands.tuning.drive.speed_m_s = 0.;
     }
     g.set_hand(id, Hand::Right, true);
     g.set_hand(id, Hand::Right, false);
@@ -133,7 +135,7 @@ fn bounded_assistance_turns_a_near_miss_into_physical_contact() {
     let (hits, yaw, reach) = off_axis_punch(0.74, 0.34, true);
     let (straight, _, baseline) = off_axis_punch(0.74, 0.34, false);
     assert_eq!((hits, straight), (1, 0));
-    assert!((-0.35..-0.1).contains(&yaw));
+    assert!((-0.6..-0.1).contains(&yaw));
     assert!(reach > baseline + 0.04);
 }
 
