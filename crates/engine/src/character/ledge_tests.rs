@@ -96,6 +96,12 @@ fn a_fighter_can_catch_the_roof_from_a_collapsing_walkway_using_only_controls() 
             _ => {}
         }
         game.step();
+        if (7150..7240).contains(&tick) {
+            let f = &game.fighters[0];
+            let up = (game.world.bodies[f.bodies[BodyPart::Chest.index()]].rotation() * Vector::y()).y;
+            let p = game.world.bodies[f.bodies[BodyPart::Pelvis.index()]].translation();
+            eprintln!("t {tick} up {up:.2} pelvis ({:.2},{:.2},{:.2}) feet {:?} sv {:.2} grips {:?} {:?} phase {:?}", p.x,p.y,p.z, f.walking.state.feet, f.walking.state.support_velocity[1], game.arena_grip(OWNER, Hand::Left), game.arena_grip(OWNER, Hand::Right), game.hand_state(OWNER, Hand::Left).phase);
+        }
         if tick + 1 >= 7229 {
             assert!(
                 [Hand::Left, Hand::Right]

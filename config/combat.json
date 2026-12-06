@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "poise": {
+    "stiffness_nm_per_rad": 420.0,
+    "damping_nm_s_per_rad": 46.0,
+    "pelvis_cap_nm": 110.0,
+    "chest_cap_nm": 70.0,
+    "minimum_up_y": 0.4,
+    "engage_up_y": 0.97,
+    "full_up_y": 0.9,
+    "airborne_grace_ticks": 60,
+    "airborne_fraction": 0.5,
+    "falling_support_m_s": -1.0
+  }
+}

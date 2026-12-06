@@ -1,0 +1,142 @@
+use super::{Duel, FighterId};
+use crate::BodyPart;
+use crate::{Consciousness, Hand, TICK_SECONDS};
+use rapier3d::prelude::*;
+
+/// Per-fighter upright-assist state.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Poise {
+    /// Ticks since either foot last had valid support.
+    airborne: u16,
+    /// Remaining ticks with no upright assist, set by throws and hard hits.
+    pub tumble: u16,
+    /// Fraction of upright assist removed by a recent hit, fading over `stagger_ticks`.
+    pub stagger: f32,
+    pub stagger_left: u16,
+    pub stagger_total: u16,
+}
+
+impl Poise {
+    fn strength(&self, supported: bool, jumping: bool, grace: u16, airborne_fraction: f32) -> f32 {
+        if self.tumble > 0 {
+            return 0.;
+        }
+        // Only an intentional jump keeps partial assist in the air. Walking off a
+        // ledge, a collapsing floor or a throw must tumble and reach as before.
+        let base = if supported {
+            1.
+        } else if jumping && self.airborne <= grace {
+            airborne_fraction
+        } else {
+            0.
+        };
+        let fade = if self.stagger_total == 0 {
+            0.
+        } else {
+            self.stagger * f32::from(self.stagger_left) / f32::from(self.stagger_total)
+        };
+        base * (1. - fade)
+    }
+}
+
+impl Duel {
+    /// Upright assist for conscious fighters.
+    ///
+    /// The bounded pelvis tilt motor (30 N·m) cannot hold a 40 kg rig past about
+    /// 10 degrees, so ordinary walking, turning and punching toppled fighters with
+    /// no hit involved. This adds a world-referenced tilt torque on the pelvis and
+    /// chest, the same family of assist active-ragdoll brawlers use, while keeping
+    /// every way a fighter is meant to fall:
+    /// - zero while knocked out, during get-up recovery, or past `minimum_up_y`,
+    ///   so a fighter already going over completes the fall;
+    /// - full only with foot support, reduced during an intentional jump, and
+    ///   zero for any other airborne state, so throws and ledge drops still tumble;
+    /// - yaw is never assisted, and hits can scale it down through stagger.
+    pub(super) fn apply_poise(&mut self) {
+        let rules = self.combat.poise;
+        for &id in self.fighter_ids() {
+            let i = id as usize;
+            let poise = &mut self.poise[i];
+            poise.tumble = poise.tumble.saturating_sub(1);
+            poise.stagger_left = poise.stagger_left.saturating_sub(1);
+            let fighter = &self.fighters[i];
+            // A floor that is itself dropping away, such as a detached walkway, is
+            // not footing: the fighter should ride it down and reach for a lip.
+            let supported = fighter.walking.state.feet.contains(&true)
+                && fighter.walking.state.support_velocity[1] > rules.falling_support_m_s;
+            poise.airborne = if supported {
+                0
+            } else {
+                poise.airborne.saturating_add(1)
+            };
+            if self.vitals[i].phase != Consciousness::Active
+                || fighter.walking.state.recovery_strength > 0.
+                || self.pulls[i].held
+                || [Hand::Left, Hand::Right]
+                    .into_iter()
+                    .any(|h| self.grips.lip_anchor(id, h).is_some())
+            {
+                continue;
+            }
+            // A fighter carried by someone else must not stabilize in the air.
+            let carried = !supported && self.held_by_other(id);
+            let strength = if carried {
+                0.
+            } else {
+                self.poise[i].strength(
+                    supported,
+                    fighter.walking.jumping(),
+                    rules.airborne_grace_ticks,
+                    rules.airborne_fraction,
+                )
+            };
+            let fighter = &self.fighters[i];
+            if strength <= 0. {
+                continue;
+            }
+            for (part, cap) in [
+                (BodyPart::Pelvis, rules.pelvis_cap_nm),
+                (BodyPart::Chest, rules.chest_cap_nm),
+            ] {
+                let body = &mut self.world.bodies[fighter.bodies[part.index()]];
+                let up = body.rotation() * Vector::y();
+                if up.y < rules.minimum_up_y {
+                    continue;
+                }
+                // A dead zone leaves ordinary gait sway to the existing pose motors,
+                // which already keep a small tilt stable. The assist ramps in only
+                // once a body is actually tipping, so it catches falls without
+                // stiffening normal movement or ledge and mantle timing.
+                let engage = ((rules.engage_up_y - up.y) / (rules.engage_up_y - rules.full_up_y))
+                    .clamp(0., 1.);
+                if engage == 0. {
+                    continue;
+                }
+                // up × Y is the tilt axis scaled by sin(tilt); it has no yaw component.
+                let error = up.cross(&Vector::y());
+                let spin = *body.angvel();
+                let tilt_rate = spin - Vector::y() * spin.y;
+                let torque = (error * rules.stiffness_nm_per_rad
+                    - tilt_rate * rules.damping_nm_s_per_rad)
+                    .cap_magnitude(cap * strength)
+                    * engage;
+                body.apply_torque_impulse(torque * TICK_SECONDS, true);
+            }
+        }
+    }
+
+    fn held_by_other(&self, target: FighterId) -> bool {
+        self.fighter_ids().iter().any(|&owner| {
+            owner != target
+                && [Hand::Left, Hand::Right].into_iter().any(|h| {
+                    self.grips
+                        .state(owner, h)
+                        .is_some_and(|g| g.target == target)
+                })
+        })
+    }
+}
+
+#[cfg(test)]
+#[path = "poise_tests.rs"]
+mod tests;
