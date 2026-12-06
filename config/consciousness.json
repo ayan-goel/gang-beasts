@@ -1,11 +1,12 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "max_health": 100.0,
   "regen_delay_ticks": 120,
   "regen_points_per_s": 8.0,
-  "first_ko_ticks": 180,
+  "instant_knockout_damage": 40.0,
+  "first_ko_ticks": 120,
   "extra_ko_ticks": 60,
-  "max_ko_ticks": 720,
-  "wake_health": 60.0,
+  "max_ko_ticks": 480,
+  "wake_health": 100.0,
   "wake_ticks": 30
 }

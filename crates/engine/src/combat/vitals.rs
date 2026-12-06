@@ -8,6 +8,10 @@ pub(crate) struct HealthRules {
     max_health: f32,
     regen_delay_ticks: u16,
     regen_points_per_s: f32,
+    /// Damage in a single tick that knocks a fighter down whatever its health.
+    /// Gang Beasts' developers describe the same rule at 40 points of 100; it
+    /// is what makes a clean headbutt, or a hit from behind, put someone down.
+    instant_knockout_damage: f32,
     first_ko_ticks: u16,
     extra_ko_ticks: u16,
     max_ko_ticks: u16,
@@ -19,7 +23,8 @@ impl HealthRules {
     pub fn bundled() -> Result<Self, CharacterError> {
         let rules: Self =
             serde_json::from_str(include_str!("../../../../config/consciousness.json"))?;
-        if rules.schema_version != 1
+        if rules.schema_version != 2
+            || !(1.0..=1000.).contains(&rules.instant_knockout_damage)
             || !(1.0..=1000.).contains(&rules.max_health)
             || !(0.1..=rules.max_health).contains(&rules.wake_health)
             || !(0.0..=100.).contains(&rules.regen_points_per_s)
@@ -36,7 +41,7 @@ impl HealthRules {
         Ok(rules)
     }
 
-    fn ko_ticks(&self, count: u32) -> u64 {
+    pub(crate) fn ko_ticks(&self, count: u32) -> u64 {
         (u64::from(self.first_ko_ticks)
             + u64::from(count.saturating_sub(1)) * u64::from(self.extra_ko_ticks))
         .min(self.max_ko_ticks.into())
@@ -87,9 +92,10 @@ impl Vitals {
             Consciousness::Active if damage > 0. => {
                 self.last_damage = tick;
                 self.health = (self.health - damage).max(0.);
-                if self.health > 0. {
+                if self.health > 0. && damage < rules.instant_knockout_damage {
                     return None;
                 }
+                self.health = 0.;
                 self.knockouts = self.knockouts.saturating_add(1);
                 Consciousness::KnockedOut
             }
@@ -125,13 +131,19 @@ mod tests {
         let rules = HealthRules::bundled().unwrap();
         let mut vitals = Vitals::new(&rules);
         let mut tick = 10;
+        let mut previous = 0;
         for n in 1..=13 {
             assert_eq!(
                 vitals.advance(tick, 100., &rules),
                 Some(Consciousness::KnockedOut)
             );
             assert_eq!(vitals.knockouts, n);
-            let wake = tick + (180 + 60 * u64::from(n - 1)).min(720);
+            // Each knockdown keeps a fighter down longer than the last, to the cap.
+            let down = rules.ko_ticks(n);
+            assert_eq!(down, (120 + 60 * u64::from(n - 1)).min(480));
+            assert!(down > previous || down == 480);
+            previous = down;
+            let wake = tick + down;
             for t in tick + 1..wake {
                 assert_eq!(vitals.advance(t, 35., &rules), None);
             }
@@ -140,7 +152,7 @@ mod tests {
                 vitals.advance(wake, 35., &rules),
                 Some(Consciousness::Recovering)
             );
-            assert_eq!(vitals.health, 60.);
+            assert_eq!(vitals.health, 100.);
             for t in wake + 1..wake + 30 {
                 assert_eq!(vitals.advance(t, 35., &rules), None);
                 assert_eq!(vitals.waking_effort(t, &rules), (t - wake) as f32 / 30.);
@@ -151,5 +163,23 @@ mod tests {
             );
             tick = wake + 31;
         }
+    }
+
+    #[test]
+    fn one_heavy_hit_knocks_down_but_lighter_hits_must_accumulate() {
+        let rules = HealthRules::bundled().unwrap();
+        let mut vitals = Vitals::new(&rules);
+        assert_eq!(vitals.advance(1, 39.9, &rules), None);
+        assert_eq!(vitals.advance(2, 39.9, &rules), None);
+        assert_eq!(
+            vitals.advance(3, 39.9, &rules),
+            Some(Consciousness::KnockedOut)
+        );
+        let mut fresh = Vitals::new(&rules);
+        assert_eq!(
+            fresh.advance(1, 40., &rules),
+            Some(Consciousness::KnockedOut)
+        );
+        assert_eq!(fresh.health, 0.);
     }
 }

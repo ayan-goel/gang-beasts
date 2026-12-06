@@ -32,7 +32,10 @@ impl Duel {
                         // surface-point jab at the chest met the hanging upper arm first.
                         // The head sits above both arms: drive there whenever it is
                         // within reach, otherwise at the selected surface point.
-                        if (head - shoulder).norm() <= drive.head_reach_m {
+                        // Too close and the fist has no room to accelerate onto the
+                        // head; the chest surface in front is the better target.
+                        let span = (head - shoulder).norm();
+                        if (drive.head_minimum_m..=drive.head_reach_m).contains(&span) {
                             head
                         } else {
                             let body = &self.world.bodies[foe.bodies[aim.region.index()]];

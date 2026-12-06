@@ -1,0 +1,108 @@
+use super::poise::tests::trunk_up;
+use super::punch_drive_tests::facing;
+use super::*;
+use crate::{Consciousness, Hand};
+
+/// Keep tapping alternate hands at an opponent that does nothing, re-closing the
+/// gap each time knockback opens it, until the opponent goes down.
+fn punch_until_down(d: &mut Duel, limit: u32) -> Option<(u32, u32)> {
+    let (a, b) = (FighterId::First, FighterId::Second);
+    let mut punches = 0;
+    for tick in 0..limit {
+        let me = d.body_states(a)[crate::BodyPart::Pelvis.index()]
+            .state
+            .position;
+        let them = d.body_states(b)[crate::BodyPart::Pelvis.index()]
+            .state
+            .position;
+        let (x, z) = (them[0] - me[0], them[2] - me[2]);
+        let gap = x.hypot(z);
+        let walk = if gap > 0.55 {
+            [x / gap, z / gap]
+        } else {
+            [0., 0.]
+        };
+        d.set_input(a, walk, false).unwrap();
+        if tick % 26 == 0 && gap < 0.7 {
+            let hand = if punches % 2 == 0 {
+                Hand::Left
+            } else {
+                Hand::Right
+            };
+            d.set_hand(a, hand, true);
+            d.set_hand(a, hand, false);
+            punches += 1;
+        }
+        d.step();
+        if d.consciousness_changes()
+            .contains(&(b, Consciousness::KnockedOut))
+        {
+            return Some((punches, d.tick() as u32));
+        }
+    }
+    None
+}
+
+#[test]
+fn repeated_punches_knock_a_fighter_down_and_each_knockdown_lasts_longer() {
+    let mut d = facing(0.55, 0.);
+    let b = FighterId::Second;
+    let mut downs = Vec::new();
+    for _ in 0..2 {
+        let (punches, _) = punch_until_down(&mut d, 1200).expect("punches never knocked down");
+        // Hidden health plus a 40-point single-hit knockdown: a few clean hits,
+        // allowing for swings this crude scripted chase throws while off line.
+        assert!((2..=16).contains(&punches), "took {punches} punches");
+        let start = d.tick();
+        let mut lowest: f32 = 1.;
+        while d.vitals(b).phase == Consciousness::KnockedOut {
+            d.set_input(FighterId::First, [0., 0.], false).unwrap();
+            d.step();
+            lowest = lowest.min(trunk_up(&d, b));
+        }
+        assert!(lowest < 0.5, "knocked-out fighter stayed up at {lowest}");
+        downs.push(d.tick() - start);
+        // Let the fighter wake and stand before the next exchange.
+        for _ in 0..240 {
+            d.step();
+        }
+        assert_eq!(d.vitals(b).phase, Consciousness::Active);
+        assert!(trunk_up(&d, b) > 0.8, "never stood back up");
+    }
+    assert!(downs[1] > downs[0], "knockdowns lasted {downs:?}");
+}
+
+#[test]
+fn a_headbutt_to_the_back_knocks_down_in_one_hit() {
+    let mut d = facing(0.45, 0.);
+    // Turn the defender around so the attacker faces its back.
+    let b = FighterId::Second;
+    let turn = Rotation::from_axis_angle(&Vector::y_axis(), std::f32::consts::PI);
+    let pivot =
+        *d.world.bodies[d.fighters[1].bodies[crate::BodyPart::Pelvis.index()]].translation();
+    for handle in d.fighters[1].bodies {
+        let body = &mut d.world.bodies[handle];
+        let at = turn * (body.translation() - pivot) + pivot;
+        body.set_position(
+            Isometry::from_parts(at.into(), turn * body.rotation()),
+            true,
+        );
+    }
+    for _ in 0..20 {
+        d.step();
+    }
+    d.set_headbutt(FighterId::First, true);
+    d.set_headbutt(FighterId::First, false);
+    let mut hits = Vec::new();
+    for _ in 0..40 {
+        d.step();
+        hits.extend_from_slice(d.hits());
+        if d.vitals(b).phase == Consciousness::KnockedOut {
+            break;
+        }
+    }
+    assert_eq!(hits.len(), 1, "{hits:?}");
+    // Judged from behind: the rear multiplier lifts it past the 40-point line.
+    assert!(hits[0].damage >= 40., "{hits:?}");
+    assert_eq!(d.vitals(b).phase, Consciousness::KnockedOut);
+}

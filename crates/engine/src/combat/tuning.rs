@@ -35,6 +35,10 @@ pub(crate) struct FistDrive {
     pub speed_m_s: f32,
     pub impulse_cap_n_s: f32,
     pub head_reach_m: f32,
+    pub head_minimum_m: f32,
+    /// Added to arm length when selecting a target: the drive braces through
+    /// the feet, so the trunk leans into a punch rather than the arm alone.
+    pub extra_reach_m: f32,
     /// Targeted punches cock the fist at shoulder height and extend straight.
     /// The original low-to-high swing stays for untargeted punches, where it
     /// only matters for reaching ledges and props.
@@ -52,6 +56,8 @@ impl HandTuning {
             || !(0.0..=12.).contains(&tuning.drive.speed_m_s)
             || !(0.0..=10.).contains(&tuning.drive.impulse_cap_n_s)
             || !(0.2..=1.2).contains(&tuning.drive.head_reach_m)
+            || !(0.0..=tuning.drive.head_reach_m).contains(&tuning.drive.head_minimum_m)
+            || !(0.0..=0.4).contains(&tuning.drive.extra_reach_m)
             || !valid_pose(tuning.drive.windup_pose_rad)
             || !valid_pose(tuning.drive.strike_pose_rad)
             || !(0.5..=1.).contains(&tuning.aim_cone_cos)

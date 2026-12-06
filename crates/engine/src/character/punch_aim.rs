@@ -136,7 +136,8 @@ pub(super) fn select(
         .compute_local_aabb()
         .half_extents()
         .min();
-    let length = (anchor - rest(hand.body())).norm() + palm;
+    let length =
+        (anchor - rest(hand.body())).norm() + palm + attacker.hands.tuning.drive.extra_reach_m;
     let forward = chest.rotation() * -Vector::z();
     let ray = Ray::new(shoulder, forward);
     let rules = &attacker.hands.tuning;

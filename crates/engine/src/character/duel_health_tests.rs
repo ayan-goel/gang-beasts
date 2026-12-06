@@ -8,7 +8,8 @@ fn a_physical_hit_disables_motor_drive_and_actions_until_the_wake_ramp_finishes(
     for _ in 0..60 {
         d.step();
     }
-    d.vitals[victim as usize].advance(d.tick, 99.9, &d.health_rules);
+    // Set health directly: one 99.9-point hit would now be a knockdown of its own.
+    d.vitals[victim as usize].health = 0.1;
     d.set_hand(FighterId::First, Hand::Left, true);
     for _ in 0..24 {
         d.step();
@@ -29,7 +30,8 @@ fn a_physical_hit_disables_motor_drive_and_actions_until_the_wake_ramp_finishes(
     d.set_headbutt(victim, true);
     d.set_jump(victim, true);
     d.set_hand(victim, Hand::Right, true);
-    for _ in 0..180 {
+    let down = d.health_rules.ko_ticks(1);
+    for _ in 0..down {
         d.step();
         assert_eq!(d.hand_state(victim, Hand::Right).phase, HandPhase::Idle);
         for j in joints {
@@ -63,7 +65,7 @@ fn a_physical_hit_disables_motor_drive_and_actions_until_the_wake_ramp_finishes(
         d.step();
     }
     assert!(cap(&d) > first * 10.);
-    assert_eq!(d.tick(), since + 210);
+    assert_eq!(d.tick(), since + down + 30);
     assert_eq!(
         d.consciousness_changes(),
         &[(victim, Consciousness::Active)]
@@ -125,7 +127,7 @@ fn simultaneous_real_punches_can_knock_out_both_fighters_on_the_same_tick() {
         d.step();
     }
     for id in [FighterId::First, FighterId::Second] {
-        d.vitals[id as usize].advance(d.tick, 99., &d.health_rules);
+        d.vitals[id as usize].health = 1.;
         d.set_hand(id, Hand::Left, true);
         d.set_hand(id, Hand::Left, false);
     }

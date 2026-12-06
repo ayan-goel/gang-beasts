@@ -403,3 +403,7 @@ mod prop_stress;
 #[cfg(test)]
 #[path = "punch_drive_tests.rs"]
 mod punch_drive_tests;
+
+#[cfg(test)]
+#[path = "knockdown_tests.rs"]
+mod knockdown_tests;
