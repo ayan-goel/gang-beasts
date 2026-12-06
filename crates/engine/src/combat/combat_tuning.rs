@@ -10,6 +10,24 @@ use serde::Deserialize;
 pub(crate) struct CombatTuning {
     schema_version: u8,
     pub poise: PoiseTuning,
+    pub hits: HitTuning,
+}
+
+/// Per-move strike values. A clean hit is worth a fixed share of the 100-point
+/// consciousness pool; closing speed scales it only within bounded limits.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct HitTuning {
+    /// Closing speed that earns full base damage. The head travels about half
+    /// as fast as a fist but carries the trunk behind it, so it has its own.
+    pub punch_reference_speed_m_s: f32,
+    pub headbutt_reference_speed_m_s: f32,
+    pub minimum_speed_scale: f32,
+    pub maximum_speed_scale: f32,
+    pub punch_damage: f32,
+    pub headbutt_damage: f32,
+    pub side_multiplier: f32,
+    pub rear_multiplier: f32,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -32,6 +50,7 @@ impl CombatTuning {
         let t: Self = serde_json::from_str(include_str!("../../../../config/combat.json"))?;
         let within = |v: f32, lo: f32, hi: f32| (lo..=hi).contains(&v);
         let p = &t.poise;
+        let h = &t.hits;
         // Caps stay bounded so a bad edit cannot turn the upright assist into an
         // unbreakable stabilizer that cancels hits, throws and ledge falls.
         let valid = t.schema_version == 1
@@ -44,12 +63,30 @@ impl CombatTuning {
             && within(p.engage_up_y, p.full_up_y + 1e-4, 1.)
             && p.airborne_grace_ticks <= 120
             && within(p.airborne_fraction, 0., 1.)
-            && within(p.falling_support_m_s, -10., 0.);
+            && within(p.falling_support_m_s, -10., 0.)
+            && within(h.punch_reference_speed_m_s, 0.5, 20.)
+            && within(h.headbutt_reference_speed_m_s, 0.5, 20.)
+            && within(h.minimum_speed_scale, 0.1, 1.)
+            && within(h.maximum_speed_scale, 1., 3.)
+            && within(h.punch_damage, 0., 100.)
+            && within(h.headbutt_damage, 0., 100.)
+            && within(h.side_multiplier, 1., 3.)
+            && within(h.rear_multiplier, 1., 3.);
         if !valid {
             return Err(CharacterError::Invalid(
                 "combat tuning outside supported range",
             ));
         }
         Ok(t)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn bundled_tuning_is_valid_and_headbutts_outrank_punches() {
+        let t = super::CombatTuning::bundled().unwrap();
+        assert!(t.hits.headbutt_damage > 1.5 * t.hits.punch_damage);
+        assert!(t.hits.rear_multiplier > t.hits.side_multiplier);
     }
 }

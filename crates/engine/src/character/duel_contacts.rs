@@ -1,7 +1,7 @@
 use super::{BodyPart, FighterId, duel_fighter::Fighter};
 use crate::{
     Hand, HandPhase,
-    combat::{BodyMotion, ImpactTuning},
+    combat::{BodyMotion, CombatTuning, HitAngle, ImpactTuning},
     physics::PhysicsWorld,
 };
 use rapier3d::prelude::*;
@@ -31,6 +31,16 @@ impl StrikeSource {
                 .map(|(id, scale)| (BodyPart::Head, id, scale)),
         }
     }
+    /// Base damage before region, angle and speed scaling. A headbutt commits
+    /// the whole upper body and a longer recovery for about twice a punch.
+    /// Returns `[base damage, reference closing speed]`.
+    pub(super) fn base_damage(self, combat: &CombatTuning) -> [f32; 2] {
+        let h = &combat.hits;
+        match self {
+            Self::Punch(_) => [h.punch_damage, h.punch_reference_speed_m_s],
+            Self::Headbutt => [h.headbutt_damage, h.headbutt_reference_speed_m_s],
+        }
+    }
     pub fn hand(self) -> Option<Hand> {
         match self {
             Self::Punch(side) => Some(side),
@@ -50,6 +60,10 @@ pub struct StrikeHit {
     pub closing_speed: f32,
     pub energy_j: f32,
     pub damage: f32,
+    /// Horizontal unit push direction of the strike, in world space.
+    pub direction: [f32; 3],
+    /// Angle and speed multiplier applied to this hit, reused to scale reactions.
+    pub force_scale: f32,
 }
 
 pub(super) struct ContactFrame(Vec<[BodyMotion; 15]>);
@@ -74,6 +88,7 @@ impl ContactFrame {
         world: &PhysicsWorld,
         fighters: &mut [Fighter],
         tuning: &ImpactTuning,
+        combat: &CombatTuning,
         tick: u64,
         hits: &mut Vec<StrikeHit>,
     ) {
@@ -114,11 +129,26 @@ impl ContactFrame {
                     let Some(speed) = closing_speed(pair, first, heading, striker, struck) else {
                         continue;
                     };
-                    let Some((energy_j, damage)) =
-                        tuning.evaluate(speed, [striker.mass, struck.mass], region, scale)
-                    else {
+                    // The attacker's flattened heading is the push direction; a contact
+                    // normal would let a glancing fist shove sideways.
+                    let push = vector![heading.x, 0., heading.z]
+                        .try_normalize(1e-4)
+                        .unwrap_or(Vector::zeros());
+                    let facing = self.0[defender as usize][BodyPart::Chest.index()].forward();
+                    let angle = HitAngle::classify(facing, push);
+                    let [base, reference] = source.base_damage(combat);
+                    let Some((energy_j, damage)) = tuning.evaluate(
+                        speed,
+                        [striker.mass, struck.mass],
+                        region,
+                        [base * scale, reference],
+                        angle,
+                        &combat.hits,
+                    ) else {
                         continue;
                     };
+                    let force_scale =
+                        angle.multiplier(&combat.hits) * combat.hits.speed_scale(speed, reference);
                     let best = &mut strongest[defender as usize];
                     if best.is_none_or(|hit| {
                         damage > hit.damage || (damage == hit.damage && index < hit.region.index())
@@ -133,6 +163,8 @@ impl ContactFrame {
                             closing_speed: speed,
                             energy_j,
                             damage,
+                            direction: push.into(),
+                            force_scale,
                         });
                     }
                 }

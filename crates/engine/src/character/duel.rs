@@ -254,6 +254,7 @@ impl Duel {
                 &self.world,
                 &mut self.fighters,
                 &self.impact,
+                &self.combat,
                 self.tick,
                 &mut self.hits,
             );

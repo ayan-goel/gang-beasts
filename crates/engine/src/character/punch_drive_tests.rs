@@ -69,3 +69,28 @@ fn an_untargeted_punch_keeps_its_original_swing_and_gets_no_drive() {
     assert!(!d.fighters[0].hands.targeted(Hand::Left));
     assert!(tap(&mut d, Hand::Right).is_empty());
 }
+
+#[test]
+fn a_landed_headbutt_outweighs_a_landed_punch() {
+    let punch = (0..4)
+        .flat_map(|i| {
+            let mut d = facing(0.5 + 0.05 * i as f32, 0.);
+            tap(&mut d, Hand::Left)
+        })
+        .map(|h| h.damage)
+        .fold(0., f32::max);
+    let mut d = facing(0.45, 0.);
+    d.set_headbutt(FighterId::First, true);
+    d.set_headbutt(FighterId::First, false);
+    let mut butt: f32 = 0.;
+    for _ in 0..40 {
+        d.step();
+        for h in d.hits() {
+            assert_eq!(h.source, crate::StrikeSource::Headbutt);
+            butt = butt.max(h.damage);
+        }
+    }
+    // The best punch found the head while the headbutt met the chest, so this
+    // compares across regions; the base values themselves differ by 2x.
+    assert!(punch > 0. && butt > punch, "headbutt {butt} vs punch {punch}");
+}

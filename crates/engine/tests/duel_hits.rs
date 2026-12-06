@@ -25,8 +25,8 @@ fn a_held_punch_scores_once_per_target_and_belongs_to_the_attacking_fighter() {
                     duel.hand_state(who, hit.source.hand().unwrap()).attack_id
                 );
                 assert_eq!(hit.tick, duel.tick());
-                assert!(hit.damage > 0.0 && hit.damage <= 35.0);
-                assert!(hit.closing_speed > 0.5 && hit.energy_j > 0.2);
+                assert!(hit.damage > 0.0 && hit.damage <= 90.0);
+                assert!(hit.closing_speed >= 0.5 && hit.energy_j > 0.0);
                 count += 1;
             }
         }

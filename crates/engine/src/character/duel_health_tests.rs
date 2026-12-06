@@ -102,6 +102,8 @@ fn losing_consciousness_releases_only_outgoing_grips_without_changing_body_state
         closing_speed: 3.,
         energy_j: 5.,
         damage: 30.,
+        direction: [0., 0., -1.],
+        force_scale: 1.,
     }];
     // Set the remaining health directly: incidental punches while the two walk
     // together now land reliably, so their damage is not a fixed quantity.
