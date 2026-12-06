@@ -189,6 +189,8 @@ impl Duel {
                     fighter.hands.set_targeted(hand, aim.is_some());
                 }
             }
+            let stoop = self.wants_stoop(id);
+            self.fighters[id as usize].hands.stoop = stoop;
             let vitals = self.vitals(id);
             let control = match vitals.phase {
                 crate::Consciousness::Eliminated => continue,
@@ -408,3 +410,7 @@ mod punch_drive_tests;
 #[cfg(test)]
 #[path = "knockdown_tests.rs"]
 mod knockdown_tests;
+
+#[cfg(test)]
+#[path = "throw_tests.rs"]
+mod throw_tests;

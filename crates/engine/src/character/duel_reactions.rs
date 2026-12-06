@@ -67,6 +67,47 @@ impl Duel {
     }
 }
 
+impl Duel {
+    /// Throw `target` if `owner` just let go of its last hold while lifting it
+    /// clear of the owner's hips. A single release of one hand while the other
+    /// still holds is not a throw, so the bonus applies once per throw.
+    pub(super) fn throw_if_released(&mut self, owner: super::FighterId, target: super::FighterId) {
+        let still_holding = [crate::Hand::Left, crate::Hand::Right]
+            .into_iter()
+            .any(|h| {
+                self.grips
+                    .state(owner, h)
+                    .is_some_and(|g| g.target == target)
+            });
+        if still_holding || !self.lifting[owner as usize] {
+            return;
+        }
+        let rules = self.combat.throw;
+        let pelvis = |id: super::FighterId| {
+            *self.world.bodies[self.fighters[id as usize].bodies[BodyPart::Pelvis.index()]]
+                .translation()
+        };
+        if pelvis(target).y < pelvis(owner).y + rules.minimum_lift_m {
+            return;
+        }
+        let chest =
+            &self.world.bodies[self.fighters[owner as usize].bodies[BodyPart::Chest.index()]];
+        let facing = chest.rotation() * -Vector::z();
+        let Some(forward) = vector![facing.x, 0., facing.z].try_normalize(1e-3) else {
+            return;
+        };
+        let change = forward * rules.forward_speed_m_s + Vector::y() * rules.upward_speed_m_s;
+        // Mass-proportional impulses give every limb the same velocity change,
+        // so the body flies as a unit instead of being torn at the joints.
+        for &body in &self.fighters[target as usize].bodies {
+            let mass = self.world.bodies[body].mass();
+            self.world.bodies[body].apply_impulse(change * mass, true);
+        }
+        self.poise[target as usize].tumble = rules.tumble_ticks;
+        self.lifting[owner as usize] = false;
+    }
+}
+
 #[cfg(test)]
 #[path = "reaction_tests.rs"]
 mod tests;

@@ -10,7 +10,8 @@
     "full_up_y": 0.9,
     "airborne_grace_ticks": 60,
     "airborne_fraction": 0.5,
-    "falling_support_m_s": -0.3
+    "falling_support_m_s": -0.3,
+    "carry_multiplier": 2.5
   },
   "hits": {
     "punch_reference_speed_m_s": 3.0,
@@ -31,5 +32,11 @@
     "headbutt_stagger": 0.85,
     "stagger_ticks": 24,
     "steady_ticks": 180
+  },
+  "throw": {
+    "forward_speed_m_s": 3.0,
+    "upward_speed_m_s": 1.5,
+    "minimum_lift_m": 0.3,
+    "tumble_ticks": 45
   }
 }

@@ -21,6 +21,7 @@ pub(crate) struct ReachAssist {
     pub range_m: f32,
     pub speed_m_s: f32,
     pub impulse_cap_n_s: f32,
+    pub stoop_range_m: f32,
 }
 
 #[derive(Deserialize)]
@@ -86,6 +87,7 @@ impl GripTuning {
             || !(0.0..=0.6).contains(&assist.range_m)
             || !(0.0..=8.).contains(&assist.speed_m_s)
             || !(0.0..=5.).contains(&assist.impulse_cap_n_s)
+            || !(0.0..=1.0).contains(&assist.stoop_range_m)
             || !config.mantle.valid()
             || !config.costs.valid(config.maximum_force_n)
             || !(0.0..=0.04).contains(&config.reach_gap_m)

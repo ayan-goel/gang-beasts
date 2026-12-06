@@ -133,6 +133,17 @@ impl Fighter {
             &mut self.hands,
             true,
         );
+        if self.hands.stoop {
+            // Bend forward at the waist so the lowered arms reach the floor.
+            let index = definition
+                .joints
+                .iter()
+                .position(|j| j.child == super::BodyPart::Chest)
+                .expect("waist joint");
+            let [min, max] = definition.joints[index].angular_limits[0];
+            let pitch = self.hands.tuning.stoop.chest_pitch_rad.clamp(min, max);
+            targets[index] = Rotation::from_euler_angles(pitch, 0., 0.);
+        }
         for hand in [Hand::Left, Hand::Right] {
             let weight = self.hands.aim_weight(hand);
             if weight == 0. {

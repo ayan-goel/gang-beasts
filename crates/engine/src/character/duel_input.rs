@@ -56,7 +56,11 @@ impl Duel {
             return;
         }
         if !held {
+            let held_target = self.grips.state(who, hand).map(|g| g.target);
             self.grips.release(&mut self.world, who, hand);
+            if let Some(target) = held_target {
+                self.throw_if_released(who, target);
+            }
         }
         let fighter = &mut self.fighters[who as usize];
         if fighter.walking.state.recovery_strength == 0.0 {

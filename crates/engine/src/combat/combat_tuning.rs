@@ -12,6 +12,24 @@ pub(crate) struct CombatTuning {
     pub poise: PoiseTuning,
     pub hits: HitTuning,
     pub reactions: ReactionTuning,
+    pub throw: ThrowTuning,
+}
+
+/// Release assistance for a fighter thrown from a lift.
+///
+/// Letting go of a raised body only kept the arms' own momentum, about 0.6 m of
+/// travel, so throwing someone off a roof meant walking them to the edge. A
+/// release while lifting a body clear of the lifter's hips adds one velocity
+/// change per throw, not per hand, and the thrown fighter tumbles without
+/// upright assist for a short time.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ThrowTuning {
+    pub forward_speed_m_s: f32,
+    pub upward_speed_m_s: f32,
+    /// How far above the lifter's pelvis the target's pelvis must be.
+    pub minimum_lift_m: f32,
+    pub tumble_ticks: u16,
 }
 
 /// How a struck fighter is moved and unsettled by a landed hit.
@@ -63,6 +81,9 @@ pub(crate) struct PoiseTuning {
     pub airborne_grace_ticks: u16,
     pub airborne_fraction: f32,
     pub falling_support_m_s: f32,
+    /// Cap multiplier while lifting with an attached hand: holding a 40 kg body
+    /// at arm's length adds about 200 N·m of forward moment.
+    pub carry_multiplier: f32,
 }
 
 impl CombatTuning {
@@ -85,6 +106,7 @@ impl CombatTuning {
             && p.airborne_grace_ticks <= 120
             && within(p.airborne_fraction, 0., 1.)
             && within(p.falling_support_m_s, -10., 0.)
+            && within(p.carry_multiplier, 1., 4.)
             && within(h.punch_reference_speed_m_s, 0.5, 20.)
             && within(h.headbutt_reference_speed_m_s, 0.5, 20.)
             && within(h.minimum_speed_scale, 0.1, 1.)
@@ -100,7 +122,11 @@ impl CombatTuning {
             && within(r.punch_stagger, 0., 1.)
             && within(r.headbutt_stagger, 0., 1.)
             && (1..=180).contains(&r.stagger_ticks)
-            && r.steady_ticks <= 600;
+            && r.steady_ticks <= 600
+            && within(t.throw.forward_speed_m_s, 0., 8.)
+            && within(t.throw.upward_speed_m_s, 0., 6.)
+            && within(t.throw.minimum_lift_m, 0., 1.5)
+            && t.throw.tumble_ticks <= 180;
         if !valid {
             return Err(CharacterError::Invalid(
                 "combat tuning outside supported range",

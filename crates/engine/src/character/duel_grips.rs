@@ -177,8 +177,13 @@ impl Grips {
                 }
                 let collider = fighter.hand_collider(world, hand);
                 // Opponents only: ledges and props already have their own reach aim.
-                let Some(c) = nearest(world, collider, owner, fighters, None, assist.range_m)
-                else {
+                // A stooping hand has further to go to a body on the floor.
+                let range = if fighter.hands.stoop {
+                    assist.range_m.max(assist.stoop_range_m)
+                } else {
+                    assist.range_m
+                };
+                let Some(c) = nearest(world, collider, owner, fighters, None, range) else {
                     continue;
                 };
                 let fist = fighter.bodies[hand.body().index()];

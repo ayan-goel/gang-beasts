@@ -55,6 +55,8 @@ pub(crate) struct Hands {
     actions: [Action; 2],
     next_id: u64,
     pub tuning: HandTuning,
+    /// Reaching down for an opponent on the floor; set by the duel each tick.
+    pub stoop: bool,
 }
 
 impl Hands {
@@ -63,6 +65,7 @@ impl Hands {
             actions: Default::default(),
             next_id: 1,
             tuning: HandTuning::bundled()?,
+            stoop: false,
         })
     }
     pub fn pending(&self, hand: Hand) -> bool {
@@ -146,7 +149,11 @@ impl Hands {
             // input never allocates another attack ID or reopens its damage window.
             if action.held && action.state.attack_id != 0 {
                 action.state.phase = HandPhase::Reach;
-                return Some(tuning.reach_pose_rad);
+                return Some(if self.stoop {
+                    tuning.stoop.reach_pose_rad
+                } else {
+                    tuning.reach_pose_rad
+                });
             }
             *action = Action::default();
             return None;

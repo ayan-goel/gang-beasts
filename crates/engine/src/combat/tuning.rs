@@ -20,6 +20,24 @@ pub(crate) struct HandTuning {
     pub damping_nm_s_per_rad: f32,
     pub max_torque_nm: f32,
     pub drive: FistDrive,
+    pub stoop: Stoop,
+}
+
+/// Reaching down for an opponent lying on the floor.
+///
+/// The held reach pose points the arms forward at chest height, about 0.6 m
+/// above a limp body, so a knocked-out fighter could never be picked up. While
+/// a reaching hand's nearest opponent lies below the reacher's hips, the arms
+/// point down, the chest bends forward and the reach assist looks further.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Stoop {
+    pub reach_pose_rad: [f32; 2],
+    pub chest_pitch_rad: f32,
+    /// How far below the reacher's pelvis the target's pelvis must be.
+    pub trigger_drop_m: f32,
+    /// Horizontal distance from the reacher's pelvis to consider a target.
+    pub range_m: f32,
 }
 
 /// Velocity drive that carries a striking fist onto its target.
@@ -58,6 +76,10 @@ impl HandTuning {
             || !(0.2..=1.2).contains(&tuning.drive.head_reach_m)
             || !(0.0..=tuning.drive.head_reach_m).contains(&tuning.drive.head_minimum_m)
             || !(0.0..=0.4).contains(&tuning.drive.extra_reach_m)
+            || !valid_pose(tuning.stoop.reach_pose_rad)
+            || !(-0.5..=0.0).contains(&tuning.stoop.chest_pitch_rad)
+            || !(0.0..=1.0).contains(&tuning.stoop.trigger_drop_m)
+            || !(0.0..=1.5).contains(&tuning.stoop.range_m)
             || !valid_pose(tuning.drive.windup_pose_rad)
             || !valid_pose(tuning.drive.strike_pose_rad)
             || !(0.5..=1.).contains(&tuning.aim_cone_cos)

@@ -133,6 +133,47 @@ impl Duel {
         }
     }
 
+    /// Whether a reaching hand's nearest opponent lies on the floor in front.
+    ///
+    /// Only conscious, unattached reaching hands qualify, and only a target
+    /// whose pelvis is well below the reacher's, so standing fighters keep the
+    /// ordinary chest-height reach.
+    pub(super) fn wants_stoop(&self, id: FighterId) -> bool {
+        let i = id as usize;
+        let fighter = &self.fighters[i];
+        if self.vitals[i].phase != Consciousness::Active
+            || ![Hand::Left, Hand::Right].into_iter().any(|h| {
+                fighter.hands.state(h).phase == HandPhase::Reach && !self.grips.attached(id, h)
+            })
+        {
+            return false;
+        }
+        let stoop = fighter.hands.tuning.stoop;
+        let hips = *self.world.bodies[fighter.bodies[BodyPart::Pelvis.index()]].translation();
+        let forward = self.level_forward(id);
+        self.fighter_ids().iter().any(|&other| {
+            if other == id {
+                return false;
+            }
+            let theirs = *self.world.bodies
+                [self.fighters[other as usize].bodies[BodyPart::Pelvis.index()]]
+            .translation();
+            let flat = vector![theirs.x - hips.x, 0., theirs.z - hips.z];
+            theirs.y < hips.y - stoop.trigger_drop_m
+                && flat.norm() <= stoop.range_m
+                && flat.dot(&forward) > 0.
+        })
+    }
+
+    /// The chest's facing flattened onto the floor plane.
+    fn level_forward(&self, id: FighterId) -> Vector<Real> {
+        let chest = &self.world.bodies[self.fighters[id as usize].bodies[BodyPart::Chest.index()]];
+        let forward = chest.rotation() * -Vector::z();
+        vector![forward.x, 0., forward.z]
+            .try_normalize(1e-3)
+            .unwrap_or(forward)
+    }
+
     fn shoulder(&self, id: FighterId, hand: Hand) -> Point<Real> {
         let fighter = &self.fighters[id as usize];
         let chest = &self.world.bodies[fighter.bodies[BodyPart::Chest.index()]];

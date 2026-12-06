@@ -97,11 +97,23 @@ impl Duel {
             if strength <= 0. {
                 continue;
             }
+            let carrying = self.lifting[i]
+                && [Hand::Left, Hand::Right]
+                    .into_iter()
+                    .any(|h| self.grips.attached(id, h));
+            let load = if carrying { rules.carry_multiplier } else { 1. };
             let fighter = &mut self.fighters[i];
             let mut tipping: f32 = 0.;
+            // A deliberate stoop bends the chest well past the dead zone; only the
+            // pelvis keeps its assist so the fighter bends rather than topples.
+            let chest_cap = if fighter.hands.stoop {
+                0.
+            } else {
+                rules.chest_cap_nm
+            };
             for (part, cap) in [
                 (BodyPart::Pelvis, rules.pelvis_cap_nm),
-                (BodyPart::Chest, rules.chest_cap_nm),
+                (BodyPart::Chest, chest_cap),
             ] {
                 let body = &mut self.world.bodies[fighter.bodies[part.index()]];
                 let up = body.rotation() * Vector::y();
@@ -124,7 +136,7 @@ impl Duel {
                 let tilt_rate = spin - Vector::y() * spin.y;
                 let torque = (error * rules.stiffness_nm_per_rad
                     - tilt_rate * rules.damping_nm_s_per_rad)
-                    .cap_magnitude(cap * strength)
+                    .cap_magnitude(cap * strength * load)
                     * engage;
                 body.apply_torque_impulse(torque * TICK_SECONDS, true);
             }
