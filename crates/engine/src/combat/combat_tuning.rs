@@ -16,13 +16,6 @@ pub(crate) struct CombatTuning {
     pub tone: ToneTuning,
 }
 
-/// How held-together a fighter's body is.
-///
-/// The bundled standing preset gives the arms 1-2 N·m·rad and a knocked-out
-/// fighter no motor at all, so idle arms flailed on every hit and a knockdown
-/// sprawled like a noodle. Reference footage shows compact bodies whose limbs
-/// stay close even when unconscious. Each `[stiffness, damping, cap]` is a floor
-/// applied to idle joints in a duel; strikes and grips still use their own.
 #[derive(Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ToneTuning {
@@ -71,6 +64,11 @@ pub(crate) struct ReactionTuning {
     /// Ticks after a hit during which an idle, tipped fighter re-engages its
     /// locomotion leg motors to stand back up.
     pub steady_ticks: u16,
+    /// `[head, chest]` angular velocity kicks that snap the head and trunk back
+    /// along the blow. The neck and waist motors then pull them upright again,
+    /// which is the whiplash seen in reference footage.
+    pub punch_whip_rad_s: [f32; 2],
+    pub headbutt_whip_rad_s: [f32; 2],
 }
 
 /// Per-move strike values. A clean hit is worth a fixed share of the 100-point
@@ -164,7 +162,11 @@ impl CombatTuning {
                 })
             && within(t.tone.knockout_effort, 0., 0.5)
             && within(t.tone.limb_angular_damping, 0., 5.)
-            && within(t.tone.trunk_angular_damping, 0., 5.);
+            && within(t.tone.trunk_angular_damping, 0., 5.)
+            && [r.punch_whip_rad_s, r.headbutt_whip_rad_s]
+                .iter()
+                .flatten()
+                .all(|w| within(*w, 0., 30.));
         if !valid {
             return Err(CharacterError::Invalid(
                 "combat tuning outside supported range",

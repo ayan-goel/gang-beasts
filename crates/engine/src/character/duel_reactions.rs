@@ -53,6 +53,20 @@ impl Duel {
                 }
                 self.world.bodies[body].apply_impulse(share, true);
             }
+            // Whiplash: snap head and chest back along the blow, about the
+            // horizontal axis across it. Motors bring them back, so the hit
+            // reads as a jerk rather than a slow lean.
+            let [head_whip, chest_whip] = match hit.source {
+                StrikeSource::Punch(_) => r.punch_whip_rad_s,
+                StrikeSource::Headbutt => r.headbutt_whip_rad_s,
+            };
+            let axis = Vector::y().cross(&push);
+            let scale = hit.force_scale.min(1.5);
+            for (part, whip) in [(BodyPart::Head, head_whip), (BodyPart::Chest, chest_whip)] {
+                let body = &mut self.world.bodies[bodies[part.index()]];
+                let spin = *body.angvel() + axis * whip * scale;
+                body.set_angvel(spin, true);
+            }
             let poise = &mut self.poise[hit.defender as usize];
             let remaining = if poise.stagger_total == 0 {
                 0.

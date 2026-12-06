@@ -142,3 +142,30 @@ fn both_fighters_stand_straight_again_after_a_headbutt_that_does_not_floor() {
         );
     }
 }
+
+/// Peak head spin from one punch that does not knock down, and the head's
+/// uprightness a second later.
+fn head_snap(whip: bool) -> (f32, f32) {
+    let mut d = facing(0.5, 0.);
+    if !whip {
+        d.combat.reactions.punch_whip_rad_s = [0.; 2];
+    }
+    d.set_hand(FighterId::First, Hand::Left, true);
+    d.set_hand(FighterId::First, Hand::Left, false);
+    let head = d.fighters[1].bodies[crate::BodyPart::Head.index()];
+    let mut peak: f32 = 0.;
+    for _ in 0..90 {
+        d.step();
+        peak = peak.max(d.world.bodies[head].angvel().norm());
+    }
+    assert_eq!(d.vitals(FighterId::Second).phase, Consciousness::Active);
+    (peak, (d.world.bodies[head].rotation() * Vector::y()).y)
+}
+
+#[test]
+fn a_punch_snaps_the_head_back_and_it_recovers() {
+    let (snap, upright) = head_snap(true);
+    let (plain, _) = head_snap(false);
+    assert!(snap > 1.5 * plain, "head spin {snap} vs {plain}");
+    assert!(upright > 0.9, "head stayed tipped at {upright}");
+}

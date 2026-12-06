@@ -33,7 +33,15 @@
     "punch_stagger": 0.5,
     "headbutt_stagger": 0.85,
     "stagger_ticks": 24,
-    "steady_ticks": 180
+    "steady_ticks": 180,
+    "punch_whip_rad_s": [
+      7.0,
+      2.5
+    ],
+    "headbutt_whip_rad_s": [
+      11.0,
+      4.0
+    ]
   },
   "throw": {
     "forward_speed_m_s": 3.0,
