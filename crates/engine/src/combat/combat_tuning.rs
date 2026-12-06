@@ -11,6 +11,26 @@ pub(crate) struct CombatTuning {
     schema_version: u8,
     pub poise: PoiseTuning,
     pub hits: HitTuning,
+    pub reactions: ReactionTuning,
+}
+
+/// How a struck fighter is moved and unsettled by a landed hit.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ReactionTuning {
+    pub punch_knockback_n_s: f32,
+    pub headbutt_knockback_n_s: f32,
+    /// Share of the knockback aimed upward, so a hit lifts weight off the feet.
+    pub lift_fraction: f32,
+    /// Share of the knockback applied to head and chest only, which tips the
+    /// trunk back instead of sliding the whole rig.
+    pub upper_body_share: f32,
+    pub punch_stagger: f32,
+    pub headbutt_stagger: f32,
+    pub stagger_ticks: u16,
+    /// Ticks after a hit during which an idle, tipped fighter re-engages its
+    /// locomotion leg motors to stand back up.
+    pub steady_ticks: u16,
 }
 
 /// Per-move strike values. A clean hit is worth a fixed share of the 100-point
@@ -51,6 +71,7 @@ impl CombatTuning {
         let within = |v: f32, lo: f32, hi: f32| (lo..=hi).contains(&v);
         let p = &t.poise;
         let h = &t.hits;
+        let r = &t.reactions;
         // Caps stay bounded so a bad edit cannot turn the upright assist into an
         // unbreakable stabilizer that cancels hits, throws and ledge falls.
         let valid = t.schema_version == 1
@@ -71,7 +92,15 @@ impl CombatTuning {
             && within(h.punch_damage, 0., 100.)
             && within(h.headbutt_damage, 0., 100.)
             && within(h.side_multiplier, 1., 3.)
-            && within(h.rear_multiplier, 1., 3.);
+            && within(h.rear_multiplier, 1., 3.)
+            && within(r.punch_knockback_n_s, 0., 120.)
+            && within(r.headbutt_knockback_n_s, 0., 160.)
+            && within(r.lift_fraction, 0., 0.5)
+            && within(r.upper_body_share, 0., 1.)
+            && within(r.punch_stagger, 0., 1.)
+            && within(r.headbutt_stagger, 0., 1.)
+            && (1..=180).contains(&r.stagger_ticks)
+            && r.steady_ticks <= 600;
         if !valid {
             return Err(CharacterError::Invalid(
                 "combat tuning outside supported range",

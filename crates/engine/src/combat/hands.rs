@@ -86,6 +86,10 @@ impl Hands {
     pub fn targeted(&self, hand: Hand) -> bool {
         self.actions[hand as usize].targeted
     }
+    /// Whether the hand's input is still held, which marks a grab attempt.
+    pub fn held(&self, hand: Hand) -> bool {
+        self.actions[hand as usize].held
+    }
     pub fn state(&self, hand: Hand) -> HandState {
         self.actions[hand as usize].state
     }

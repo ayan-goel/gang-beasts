@@ -21,5 +21,15 @@
     "headbutt_damage": 44.0,
     "side_multiplier": 1.2,
     "rear_multiplier": 1.5
+  },
+  "reactions": {
+    "punch_knockback_n_s": 26.0,
+    "headbutt_knockback_n_s": 52.0,
+    "lift_fraction": 0.1,
+    "upper_body_share": 0.45,
+    "punch_stagger": 0.5,
+    "headbutt_stagger": 0.85,
+    "stagger_ticks": 24,
+    "steady_ticks": 180
   }
 }

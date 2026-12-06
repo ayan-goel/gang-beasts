@@ -14,6 +14,9 @@ pub(super) struct Poise {
     pub stagger: f32,
     pub stagger_left: u16,
     pub stagger_total: u16,
+    /// Ticks after a hit during which an idle, tipped fighter re-engages its
+    /// stronger leg motors to stand back up.
+    pub steady: u16,
 }
 
 impl Poise {
@@ -59,6 +62,7 @@ impl Duel {
             let poise = &mut self.poise[i];
             poise.tumble = poise.tumble.saturating_sub(1);
             poise.stagger_left = poise.stagger_left.saturating_sub(1);
+            poise.steady = poise.steady.saturating_sub(1);
             let fighter = &self.fighters[i];
             // A floor that is itself dropping away, such as a detached walkway, is
             // not footing: the fighter should ride it down and reach for a lip.
@@ -90,10 +94,11 @@ impl Duel {
                     rules.airborne_fraction,
                 )
             };
-            let fighter = &self.fighters[i];
             if strength <= 0. {
                 continue;
             }
+            let fighter = &mut self.fighters[i];
+            let mut tipping: f32 = 0.;
             for (part, cap) in [
                 (BodyPart::Pelvis, rules.pelvis_cap_nm),
                 (BodyPart::Chest, rules.chest_cap_nm),
@@ -112,6 +117,7 @@ impl Duel {
                 if engage == 0. {
                     continue;
                 }
+                tipping = tipping.max(engage);
                 // up × Y is the tilt axis scaled by sin(tilt); it has no yaw component.
                 let error = up.cross(&Vector::y());
                 let spin = *body.angvel();
@@ -121,6 +127,18 @@ impl Duel {
                     .cap_magnitude(cap * strength)
                     * engage;
                 body.apply_torque_impulse(torque * TICK_SECONDS, true);
+            }
+            // An idle fighter stands on the weaker standing motor preset. Knocked
+            // off vertical, those legs sagged into a held 35-degree slouch the
+            // trunk assist could not lift. Re-engage the locomotion preset in
+            // proportion to the tip; the controller relaxes it again once the
+            // trunk has settled upright.
+            // Limited to the window after a hit so scripted idle stances, such as
+            // waiting on a walkway that is about to drop, keep their old dynamics.
+            let recovering = self.poise[i].steady > 0;
+            if supported && tipping > 0. && recovering && !fighter.walking.has_movement_input() {
+                let state = &mut fighter.walking.state;
+                state.motor_strength = state.motor_strength.max(tipping);
             }
         }
     }
@@ -139,4 +157,4 @@ impl Duel {
 
 #[cfg(test)]
 #[path = "poise_tests.rs"]
-mod tests;
+pub(super) mod tests;

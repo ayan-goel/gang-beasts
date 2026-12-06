@@ -260,6 +260,7 @@ impl Duel {
             );
         }
         self.resolve_health();
+        self.react_to_hits();
         self.score_round();
     }
     pub fn hand_state(&self, who: FighterId, hand: Hand) -> HandState {
@@ -345,6 +346,9 @@ mod health;
 
 #[path = "duel_poise.rs"]
 mod poise;
+
+#[path = "duel_reactions.rs"]
+mod reactions;
 #[path = "duel_strikes.rs"]
 mod strikes;
 

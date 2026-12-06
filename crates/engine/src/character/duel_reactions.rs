@@ -1,0 +1,72 @@
+use super::Duel;
+use crate::BodyPart;
+use crate::StrikeSource;
+use rapier3d::prelude::*;
+
+impl Duel {
+    /// Knock back and unsettle each fighter struck this tick.
+    ///
+    /// Contact alone barely moved a 40 kg rig: a fist of about 1.5 kg at 4 m/s
+    /// carries 6 N·s. Each accepted hit now adds a bounded knockback impulse along
+    /// the attacker's heading, scaled by the hit's angle and speed multiplier,
+    /// and briefly weakens the defender's upright assist so the hit reads as a
+    /// stagger. Part of the impulse is on head and chest only, rocking the trunk
+    /// back; whether that ends in a fall depends on posture, support and what
+    /// else lands, not on a scripted animation. Applied after the solve, so it
+    /// acts on the next tick like any other impulse.
+    pub(super) fn react_to_hits(&mut self) {
+        let r = self.combat.reactions;
+        for hit in &self.hits {
+            let (knockback, stagger) = match hit.source {
+                // A punch whose button is still held is a grab attempt: shoving the
+                // target away would defeat the grab that follows, so it lands its
+                // damage and stagger without knockback.
+                StrikeSource::Punch(hand)
+                    if self.fighters[hit.attacker as usize].hands.held(hand) =>
+                {
+                    (0., r.punch_stagger)
+                }
+                StrikeSource::Punch(_) => (r.punch_knockback_n_s, r.punch_stagger),
+                StrikeSource::Headbutt => (r.headbutt_knockback_n_s, r.headbutt_stagger),
+            };
+            let push = Vector::from(hit.direction);
+            let impulse = (push * (1. - r.lift_fraction) + Vector::y() * r.lift_fraction)
+                * knockback
+                * hit.force_scale;
+            let bodies = self.fighters[hit.defender as usize].bodies;
+            let mass = |parts: &[RigidBodyHandle]| -> f32 {
+                parts.iter().map(|&b| self.world.bodies[b].mass()).sum()
+            };
+            let whole = mass(&bodies);
+            let upper = [
+                bodies[BodyPart::Head.index()],
+                bodies[BodyPart::Chest.index()],
+            ];
+            let top = mass(&upper);
+            // Mass-proportional shares give every body the same velocity change,
+            // so the rig moves as a unit without straining its joints.
+            for &body in &bodies {
+                let m = self.world.bodies[body].mass();
+                let mut share = impulse * (1. - r.upper_body_share) * m / whole;
+                if upper.contains(&body) {
+                    share += impulse * r.upper_body_share * m / top;
+                }
+                self.world.bodies[body].apply_impulse(share, true);
+            }
+            let poise = &mut self.poise[hit.defender as usize];
+            let remaining = if poise.stagger_total == 0 {
+                0.
+            } else {
+                poise.stagger * f32::from(poise.stagger_left) / f32::from(poise.stagger_total)
+            };
+            poise.stagger = remaining.max(stagger * hit.force_scale.min(1.));
+            poise.stagger_left = r.stagger_ticks;
+            poise.stagger_total = r.stagger_ticks;
+            poise.steady = r.steady_ticks;
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "reaction_tests.rs"]
+mod tests;

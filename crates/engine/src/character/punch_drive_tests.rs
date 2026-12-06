@@ -92,5 +92,8 @@ fn a_landed_headbutt_outweighs_a_landed_punch() {
     }
     // The best punch found the head while the headbutt met the chest, so this
     // compares across regions; the base values themselves differ by 2x.
-    assert!(punch > 0. && butt > punch, "headbutt {butt} vs punch {punch}");
+    assert!(
+        punch > 0. && butt > punch,
+        "headbutt {butt} vs punch {punch}"
+    );
 }
