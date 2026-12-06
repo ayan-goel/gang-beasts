@@ -7,6 +7,10 @@ ROOT = Path(__file__).resolve().parents[2]
 stages = []
 X, Y, Z = [1, 0, 0], [0, 1, 0], [0, 0, 1]
 DOWN = [0, -1, 0]
+# Horizontal scale for every arena. Reference stages give a crowd of eight room
+# to spread out and pick fights; the first authoring pass was about 20% tighter.
+# Heights, angles and timings are unchanged.
+SCALE = 1.25
 
 
 class Stage:
@@ -18,6 +22,7 @@ class Stage:
         stages.append(self)
 
     def box(self, art, x, z, width, depth, top=0, height=.6, kind='deck', parent=None):
+        x, z, width, depth = x*SCALE, z*SCALE, width*SCALE, depth*SCALE
         height = {'fuselage':1.5,'lift-car':2.4,'railcar':1.5,'tram':1.5,'gondola':1.5,
                   'barge':1.0,'hull':1.0}.get(art, height)
         obj = len(self.objects) + 1
@@ -28,6 +33,9 @@ class Stage:
         return obj
 
     def move(self, obj, kind, axis, amplitude, seconds, after):
+        # Travel along the floor scales with the arena; lifts, sinks and turns do not.
+        if kind in ('slide', 'sink') and axis[1] == 0:
+            amplitude = round(amplitude*SCALE, 3)
         self.motions.append(dict(object=obj, kind=kind, axis=axis, amplitude=amplitude,
                                  period=round(seconds*60), start=round(after*60)))
 
@@ -44,7 +52,7 @@ class Stage:
                        abs(pz-o['center'][2])>o['half'][2]+.55 or o['center'][1]+o['half'][1]<.1 for o in self.objects):
                     candidates.append((px,pz))
         spawns = []
-        for target in [(-2,1.5),(2,-1.5),(-5,-3),(5,3),(-5,3),(5,-3),(0,-5),(0,5)]:
+        for target in [(x*SCALE, z*SCALE) for x, z in [(-2,1.5),(2,-1.5),(-5,-3),(5,3),(-5,3),(5,-3),(0,-5),(0,5)]]:
             choices = [p for p in candidates if all((p[0]-s[0])**2+(p[1]-s[1])**2>1.7**2 for s in spawns)]
             if not choices:
                 raise ValueError(f'{self.slug}: no clear spawn at {target}')
