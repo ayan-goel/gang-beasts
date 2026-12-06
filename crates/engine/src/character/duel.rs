@@ -230,6 +230,7 @@ impl Duel {
         }
         self.apply_water();
         self.drive_punches();
+        self.drive_headbutts();
         let vitals = &self.vitals;
         self.grips
             .assist_reach(&mut self.world, &self.fighters, |id| {

@@ -81,6 +81,58 @@ impl Duel {
         }
     }
 
+    /// Lunge the trunk forward during a headbutt's opening strike ticks.
+    ///
+    /// Head, chest and pelvis share a capped velocity change along the flattened
+    /// facing, braced through planted feet like a step. Without footing there is
+    /// nothing to push off, so an airborne headbutt gets no lunge.
+    pub(super) fn drive_headbutts(&mut self) {
+        for &id in self.fighter_ids() {
+            let i = id as usize;
+            if self.vitals[i].phase != Consciousness::Active {
+                continue;
+            }
+            let fighter = &self.fighters[i];
+            let Some((speed, cap)) = fighter.headbutt.lunge() else {
+                continue;
+            };
+            let planted: Vec<_> = [BodyPart::LeftFoot, BodyPart::RightFoot]
+                .into_iter()
+                .zip(fighter.walking.state.feet)
+                .filter(|(_, down)| *down)
+                .map(|(part, _)| fighter.bodies[part.index()])
+                .collect();
+            if planted.is_empty() {
+                continue;
+            }
+            let chest = &self.world.bodies[fighter.bodies[BodyPart::Chest.index()]];
+            let facing = chest.rotation() * -Vector::z();
+            let Some(forward) = vector![facing.x, 0., facing.z].try_normalize(1e-3) else {
+                continue;
+            };
+            let trunk = [BodyPart::Head, BodyPart::Chest, BodyPart::Pelvis]
+                .map(|part| fighter.bodies[part.index()]);
+            let mass: f32 = trunk.iter().map(|&b| self.world.bodies[b].mass()).sum();
+            let moving: f32 = trunk
+                .iter()
+                .map(|&b| self.world.bodies[b].mass() * self.world.bodies[b].linvel().dot(&forward))
+                .sum::<f32>()
+                / mass;
+            let impulse = (mass * (speed - moving)).clamp(0., cap);
+            if impulse == 0. {
+                continue;
+            }
+            for &body in &trunk {
+                let share = impulse * self.world.bodies[body].mass() / mass;
+                self.world.bodies[body].apply_impulse(forward * share, true);
+            }
+            let share = impulse / planted.len() as f32;
+            for foot in planted {
+                self.world.bodies[foot].apply_impulse(-forward * share, true);
+            }
+        }
+    }
+
     fn shoulder(&self, id: FighterId, hand: Hand) -> Point<Real> {
         let fighter = &self.fighters[id as usize];
         let chest = &self.world.bodies[fighter.bodies[BodyPart::Chest.index()]];

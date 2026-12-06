@@ -16,6 +16,12 @@ struct Rules {
     torque_cap_nm: [f32; 2],
     stamina_cost: f32,
     damage_scale: f32,
+    /// Forward trunk velocity sought during the first strike ticks. Neck and
+    /// chest pitch alone moved the head about 10 cm, so a headbutt only reached
+    /// an opponent already chest to chest.
+    lunge_speed_m_s: f32,
+    lunge_ticks: u8,
+    lunge_impulse_cap_n_s: f32,
 }
 
 pub(super) struct Headbutt {
@@ -48,6 +54,9 @@ impl Headbutt {
                 .all(|n| (0.0..=150.).contains(&n))
             || !(0.0..=100.).contains(&rules.stamina_cost)
             || !(0.01..=4.).contains(&rules.damage_scale)
+            || !(0.0..=5.).contains(&rules.lunge_speed_m_s)
+            || rules.lunge_ticks > rules.strike_ticks
+            || !(0.0..=40.).contains(&rules.lunge_impulse_cap_n_s)
         {
             return Err(CharacterError::Invalid("invalid headbutt timing or effort"));
         }
@@ -80,6 +89,13 @@ impl Headbutt {
         (self.age > self.rules.windup_ticks
             && self.age <= self.rules.windup_ticks + self.rules.strike_ticks)
             .then_some((self.attack_id, self.rules.damage_scale))
+    }
+
+    /// `(speed, impulse cap)` while the lunge window of the strike is open.
+    pub fn lunge(&self) -> Option<(f32, f32)> {
+        let into = self.age.checked_sub(self.rules.windup_ticks)?;
+        (into >= 1 && into <= self.rules.lunge_ticks)
+            .then_some((self.rules.lunge_speed_m_s, self.rules.lunge_impulse_cap_n_s))
     }
 
     pub fn drive(

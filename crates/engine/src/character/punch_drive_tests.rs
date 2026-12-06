@@ -97,3 +97,19 @@ fn a_landed_headbutt_outweighs_a_landed_punch() {
         "headbutt {butt} vs punch {punch}"
     );
 }
+
+#[test]
+fn a_headbutt_lunges_into_reach_and_whiffs_beyond_it() {
+    // Without the lunge a headbutt only connected at 0.45 m, chest to chest.
+    for (distance, lands) in [(0.55_f32, true), (0.65, true), (0.85, false)] {
+        let mut d = facing(distance, 0.);
+        d.set_headbutt(FighterId::First, true);
+        d.set_headbutt(FighterId::First, false);
+        let mut hits = 0;
+        for _ in 0..60 {
+            d.step();
+            hits += d.hits().len();
+        }
+        assert_eq!(hits, usize::from(lands), "distance {distance}");
+    }
+}
