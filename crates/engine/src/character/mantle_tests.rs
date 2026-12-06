@@ -104,7 +104,9 @@ fn the_real_west_walkway_catch_can_be_mantled() {
 fn nearby_catches_allow_the_fall_to_settle_before_the_player_pulls_up() {
     // A few input ticks change the landing angle on the same walkway. Each run
     // must make real palm contact, bear the hanging load and return to foot support.
-    for stop in 7076..=7083 {
+    // Upright assist keeps a fighter from tipping toward the lip as the floor
+    // drops, so the latest stop (about 4 cm further back) now falls clear.
+    for stop in 7076..=7082 {
         let mut game = Duel::skyline(crate::PhysicsConfig::default()).unwrap();
         let mut caught = None;
         for tick in 0..7750 {

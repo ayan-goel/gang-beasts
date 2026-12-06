@@ -1,6 +1,8 @@
 mod vitals;
 pub(crate) use vitals::HealthRules;
 pub use vitals::{Consciousness, Vitals};
+mod combat_tuning;
+pub(crate) use combat_tuning::CombatTuning;
 mod grip_budget;
 pub(crate) use grip_budget::GripBudget;
 mod grip_tuning;

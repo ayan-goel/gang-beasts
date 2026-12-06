@@ -93,6 +93,11 @@ impl WalkingController {
         self.intent.norm_squared() > 0.
     }
 
+    /// An intentional jump is airborne; ledge drops and throws are not.
+    pub fn jumping(&self) -> bool {
+        self.jump.in_flight()
+    }
+
     pub fn set_jump(&mut self, held: bool) {
         self.jump.input(held, &self.config.jump);
     }

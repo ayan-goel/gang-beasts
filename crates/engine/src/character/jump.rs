@@ -96,6 +96,11 @@ impl Jump {
         launch
     }
 
+    /// True between an accepted takeoff and the next support contact.
+    pub fn in_flight(&self) -> bool {
+        self.spent && !self.was_supported
+    }
+
     pub fn steer(&mut self, intent: Vector<Real>, acceleration: f32) -> Vector<Real> {
         // Spending absolute delta-v bounds drift even in zero gravity or on reversal.
         let delta = (intent * acceleration * TICK_SECONDS).cap_magnitude(self.air_remaining);

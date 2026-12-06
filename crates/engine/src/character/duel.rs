@@ -58,6 +58,8 @@ pub struct Duel {
     tick: u64,
     tour_seed: Option<u32>,
     swimmers: [water::Swimmer; 8],
+    combat: crate::combat::CombatTuning,
+    poise: Vec<poise::Poise>,
 }
 
 impl Duel {
@@ -137,6 +139,8 @@ impl Duel {
             tick: 0,
             tour_seed,
             swimmers: Default::default(),
+            combat: crate::combat::CombatTuning::bundled()?,
+            poise: vec![Default::default(); count],
         })
     }
     pub fn hits(&self) -> &[super::StrikeHit] {
@@ -231,6 +235,7 @@ impl Duel {
             .assist_reach(&mut self.world, &self.fighters, |id| {
                 vitals[id as usize].phase == crate::Consciousness::Active
             });
+        self.apply_poise();
         self.world.step();
         self.tick += 1;
         self.record_landings(&approach);
@@ -337,6 +342,8 @@ mod water;
 #[path = "duel_health.rs"]
 mod health;
 
+#[path = "duel_poise.rs"]
+mod poise;
 #[path = "duel_strikes.rs"]
 mod strikes;
 

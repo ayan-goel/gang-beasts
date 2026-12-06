@@ -33,6 +33,7 @@ fn main() {
         root.join("assets/maps/tour.json"),
         root.join("config/impact.json"),
         root.join("config/consciousness.json"),
+        root.join("config/combat.json"),
         root.join("config/locomotion-motors.json"),
         root.join("config/standing-motors.json"),
         manifest.join("Cargo.toml"),

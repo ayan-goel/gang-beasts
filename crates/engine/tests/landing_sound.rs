@@ -45,33 +45,27 @@ fn a_jump_lands_once_after_descent_and_ordinary_walking_stays_quiet() {
 }
 
 #[test]
-fn an_on_roof_stumble_sounds_before_the_silent_ring_out() {
+fn a_sprint_off_the_roof_stays_upright_and_its_ring_out_is_silent() {
+    // This sprint used to topple on the deck before the edge, which played a
+    // landing sound. Upright assist now keeps a running fighter on its feet, so
+    // the only way down is the drop itself, which must stay silent.
     let mut game = Duel::skyline_match(PhysicsConfig::default()).unwrap();
     for _ in 0..240 {
         game.step();
     }
     game.set_input(FighterId::First, [-1., 0.], true).unwrap();
-    let mut deck_impact = None;
     for _ in 0..600 {
         game.step();
         let hip = game.body_states(FighterId::First)[BodyPart::Pelvis.index()]
             .state
             .position;
-        let event = game.last_landing(FighterId::First);
-        if event.is_some_and(|(tick, _)| tick == game.tick()) {
-            assert!(
-                hip[0] > -10. && hip[1] > 0. && hip[1] < 0.4,
-                "unexpected impact at {hip:?}"
-            );
-            deck_impact = event;
-        }
+        assert_eq!(
+            game.last_landing(FighterId::First),
+            None,
+            "unexpected impact at {hip:?}"
+        );
         if game.match_state().unwrap().phase == brawler_engine::MeleePhase::RoundResults {
             assert!(hip[1] < -12.);
-            assert!(
-                deck_impact.is_some(),
-                "expected the preceding on-roof stumble"
-            );
-            assert_eq!(event, deck_impact);
             return;
         }
     }
