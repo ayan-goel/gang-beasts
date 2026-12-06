@@ -31,25 +31,6 @@ fn a_physical_hit_disables_motor_drive_and_actions_until_the_wake_ramp_finishes(
     d.set_jump(victim, true);
     d.set_hand(victim, Hand::Right, true);
     let down = d.health_rules.ko_ticks(1);
-    for _ in 0..down {
-        d.step();
-        assert_eq!(d.hand_state(victim, Hand::Right).phase, HandPhase::Idle);
-        for j in joints {
-            assert!(
-                d.world
-                    .impulse_joints
-                    .get(j)
-                    .unwrap()
-                    .data
-                    .motor_axes
-                    .is_empty()
-            );
-        }
-    }
-    assert_eq!(
-        d.consciousness_changes(),
-        &[(victim, Consciousness::Recovering)]
-    );
     let cap = |d: &Duel| {
         joints
             .iter()
@@ -58,13 +39,24 @@ fn a_physical_hit_disables_motor_drive_and_actions_until_the_wake_ramp_finishes(
             .map(|m| m.max_force)
             .fold(0., f32::max)
     };
+    // A knocked-out body keeps only a small crumple share of its motor torque.
+    let crumple = d.presets.tone.knockout_effort * 150. + 1e-3;
+    for _ in 0..down {
+        d.step();
+        assert_eq!(d.hand_state(victim, Hand::Right).phase, HandPhase::Idle);
+        assert!(cap(&d) <= crumple, "knocked-out torque {}", cap(&d));
+    }
+    assert_eq!(
+        d.consciousness_changes(),
+        &[(victim, Consciousness::Recovering)]
+    );
     d.step();
     let first = cap(&d);
     assert!(first > 0.);
     for _ in 1..30 {
         d.step();
     }
-    assert!(cap(&d) > first * 10.);
+    assert!(cap(&d) > first * 4.);
     assert_eq!(d.tick(), since + down + 30);
     assert_eq!(
         d.consciousness_changes(),

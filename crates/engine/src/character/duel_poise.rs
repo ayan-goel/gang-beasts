@@ -199,7 +199,32 @@ impl Duel {
         }
     }
 
-    fn held_by_other(&self, target: FighterId) -> bool {
+    /// Angular damping for a knocked-out or waking body only.
+    ///
+    /// World-frame damping takes the noodle out of a limp body's limbs so it
+    /// crumples in a heap, but on a conscious fighter it also slowed get-ups and
+    /// mantles enough to fail ledge rescues, so active fighters carry none.
+    pub(super) fn apply_limp_damping(&mut self, id: FighterId) {
+        let limp = !matches!(
+            self.vitals[id as usize].phase,
+            Consciousness::Active | Consciousness::Eliminated
+        );
+        let tone = self.combat.tone;
+        for (part, &body) in BodyPart::ALL.iter().zip(&self.fighters[id as usize].bodies) {
+            let trunk = matches!(part, BodyPart::Head | BodyPart::Chest | BodyPart::Pelvis);
+            let damping = match (limp, trunk) {
+                (false, _) => 0.,
+                (true, true) => tone.trunk_angular_damping,
+                (true, false) => tone.limb_angular_damping,
+            };
+            let body = &mut self.world.bodies[body];
+            if body.angular_damping() != damping {
+                body.set_angular_damping(damping);
+            }
+        }
+    }
+
+    pub(super) fn held_by_other(&self, target: FighterId) -> bool {
         self.fighter_ids().iter().any(|&owner| {
             owner != target
                 && [Hand::Left, Hand::Right].into_iter().any(|h| {

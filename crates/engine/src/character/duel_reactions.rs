@@ -79,7 +79,16 @@ impl Duel {
                     .state(owner, h)
                     .is_some_and(|g| g.target == target)
             });
-        if still_holding || !self.lifting[owner as usize] {
+        // A target clinging to the thrower is hanging on, not airborne: letting
+        // go of it is a release, not a throw.
+        let clinging = [crate::Hand::Left, crate::Hand::Right]
+            .into_iter()
+            .any(|h| {
+                self.grips
+                    .state(target, h)
+                    .is_some_and(|g| g.target == owner)
+            });
+        if still_holding || clinging || !self.lifting[owner as usize] {
             return;
         }
         let rules = self.combat.throw;

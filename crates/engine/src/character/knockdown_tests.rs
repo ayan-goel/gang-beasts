@@ -4,10 +4,12 @@ use super::*;
 use crate::{Consciousness, Hand};
 
 /// Keep tapping alternate hands at an opponent that does nothing, re-closing the
-/// gap each time knockback opens it, until the opponent goes down.
+/// gap each time knockback opens it, until the opponent goes down. Returns the
+/// swings thrown and the hits that landed.
 fn punch_until_down(d: &mut Duel, limit: u32) -> Option<(u32, u32)> {
     let (a, b) = (FighterId::First, FighterId::Second);
     let mut punches = 0;
+    let mut landed = 0;
     for tick in 0..limit {
         let me = d.body_states(a)[crate::BodyPart::Pelvis.index()]
             .state
@@ -34,10 +36,11 @@ fn punch_until_down(d: &mut Duel, limit: u32) -> Option<(u32, u32)> {
             punches += 1;
         }
         d.step();
+        landed += d.hits().iter().filter(|h| h.defender == b).count() as u32;
         if d.consciousness_changes()
             .contains(&(b, Consciousness::KnockedOut))
         {
-            return Some((punches, d.tick() as u32));
+            return Some((punches, landed));
         }
     }
     None
@@ -49,10 +52,13 @@ fn repeated_punches_knock_a_fighter_down_and_each_knockdown_lasts_longer() {
     let b = FighterId::Second;
     let mut downs = Vec::new();
     for _ in 0..2 {
-        let (punches, _) = punch_until_down(&mut d, 1200).expect("punches never knocked down");
-        // Hidden health plus a 40-point single-hit knockdown: a few clean hits,
-        // allowing for swings this crude scripted chase throws while off line.
-        assert!((2..=16).contains(&punches), "took {punches} punches");
+        let (punches, landed) = punch_until_down(&mut d, 1800).expect("punches never knocked down");
+        // Hidden health plus a 40-point single-hit knockdown: a few landed hits.
+        // Count landed hits, not swings: this crude chase throws many off line.
+        assert!(
+            (2..=8).contains(&landed),
+            "took {landed} hits in {punches} swings"
+        );
         let start = d.tick();
         let mut lowest: f32 = 1.;
         while d.vitals(b).phase == Consciousness::KnockedOut {

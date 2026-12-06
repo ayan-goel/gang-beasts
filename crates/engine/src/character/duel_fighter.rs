@@ -21,6 +21,8 @@ pub(super) enum Control<'a> {
     },
     Incapacitated {
         effort: f32,
+        /// Whether to hold the small crumple tuck; a carried body goes limp.
+        crumple: bool,
     },
 }
 
@@ -101,6 +103,7 @@ impl Fighter {
         presets: &MotorPresets,
         control: Control<'_>,
     ) {
+        let tone = &presets.tone;
         let mut rig = RigFrame {
             parts: self.parts(definition, physics, tick),
             world,
@@ -113,9 +116,19 @@ impl Fighter {
                 arena,
                 stamina,
             } => (pulling, lifting, attached, arena, stamina),
-            Control::Incapacitated { effort } => {
+            Control::Incapacitated { effort, crumple } => {
                 // Only internal pose motors wake during the ramp. Ground assistance
                 // and player actions resume after the timed transition completes.
+                // A knocked-out body keeps a small share of torque toward the
+                // tucked pose so it crumples into a heap instead of splaying; the
+                // wake ramp then raises it from that floor.
+                // A carried body goes fully limp: holding the tuck stiffened it
+                // against the lift and the lifter could not raise it overhead.
+                let effort = if crumple {
+                    effort.max(tone.knockout_effort)
+                } else {
+                    effort
+                };
                 presets.blend(&mut self.motors, 0.);
                 for motor in &mut self.motors.joints {
                     motor.max_torque_nm *= effort;
@@ -133,6 +146,11 @@ impl Fighter {
             &mut self.hands,
             true,
         );
+        // Only on the ground and outside get-ups: hanging, climbing, mid-air
+        // reaches and the scripted get-up were tuned around loose arms.
+        if self.walking.state.feet.contains(&true) && self.walking.state.recovery_strength == 0. {
+            self.apply_tone(tone);
+        }
         if self.hands.stoop {
             // Bend forward at the waist so the lowered arms reach the floor.
             let index = definition
@@ -200,6 +218,30 @@ impl Fighter {
             true,
         );
     }
+    /// Raise idle neck and arm joints to the duel's tone floor. Joints driven by
+    /// a strike, reach or lift already carry their own stronger settings.
+    fn apply_tone(&mut self, tone: &crate::combat::combat_tuning::ToneTuning) {
+        use super::BodyPart::*;
+        let idle = |hand: Hand| self.hands.state(hand).phase == crate::HandPhase::Idle;
+        let floors = [
+            (Head, tone.neck, true),
+            (LeftUpperArm, tone.upper_arm, idle(Hand::Left)),
+            (LeftForearm, tone.forearm, idle(Hand::Left)),
+            (RightUpperArm, tone.upper_arm, idle(Hand::Right)),
+            (RightForearm, tone.forearm, idle(Hand::Right)),
+        ];
+        for (part, [k, d, cap], applies) in floors {
+            if !applies {
+                continue;
+            }
+            if let Some(motor) = self.motors.joints.iter_mut().find(|m| m.child == part) {
+                motor.stiffness_nm_per_rad = motor.stiffness_nm_per_rad.max(k);
+                motor.damping_nm_s_per_rad = motor.damping_nm_s_per_rad.max(d);
+                motor.max_torque_nm = motor.max_torque_nm.max(cap);
+            }
+        }
+    }
+
     pub fn weight_on(&self, world: &PhysicsWorld, surface: RigidBodyHandle) -> bool {
         use super::BodyPart::*;
         [

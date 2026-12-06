@@ -13,6 +13,28 @@ pub(crate) struct CombatTuning {
     pub hits: HitTuning,
     pub reactions: ReactionTuning,
     pub throw: ThrowTuning,
+    pub tone: ToneTuning,
+}
+
+/// How held-together a fighter's body is.
+///
+/// The bundled standing preset gives the arms 1-2 N·m·rad and a knocked-out
+/// fighter no motor at all, so idle arms flailed on every hit and a knockdown
+/// sprawled like a noodle. Reference footage shows compact bodies whose limbs
+/// stay close even when unconscious. Each `[stiffness, damping, cap]` is a floor
+/// applied to idle joints in a duel; strikes and grips still use their own.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ToneTuning {
+    pub neck: [f32; 3],
+    pub upper_arm: [f32; 3],
+    pub forearm: [f32; 3],
+    /// Fraction of motor torque a knocked-out fighter keeps toward a tucked
+    /// crumple, so it falls in a heap rather than splaying.
+    pub knockout_effort: f32,
+    /// Applied only while knocked out or waking.
+    pub limb_angular_damping: f32,
+    pub trunk_angular_damping: f32,
 }
 
 /// Release assistance for a fighter thrown from a lift.
@@ -134,7 +156,15 @@ impl CombatTuning {
             && within(t.throw.forward_speed_m_s, 0., 8.)
             && within(t.throw.upward_speed_m_s, 0., 6.)
             && within(t.throw.minimum_lift_m, 0., 1.5)
-            && t.throw.tumble_ticks <= 180;
+            && t.throw.tumble_ticks <= 180
+            && [t.tone.neck, t.tone.upper_arm, t.tone.forearm]
+                .iter()
+                .all(|[k, d, c]| {
+                    within(*k, 0., 300.) && within(*d, 0., 20.) && within(*c, 0., 80.)
+                })
+            && within(t.tone.knockout_effort, 0., 0.5)
+            && within(t.tone.limb_angular_damping, 0., 5.)
+            && within(t.tone.trunk_angular_damping, 0., 5.);
         if !valid {
             return Err(CharacterError::Invalid(
                 "combat tuning outside supported range",

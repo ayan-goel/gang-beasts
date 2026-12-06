@@ -8,6 +8,8 @@ use rapier3d::prelude::*;
 pub(super) struct MotorPresets {
     idle: MotorConfig,
     active: MotorConfig,
+    /// Duel-only floors and knockout crumple from `config/combat.json`.
+    pub tone: crate::combat::combat_tuning::ToneTuning,
 }
 
 impl MotorPresets {
@@ -15,6 +17,7 @@ impl MotorPresets {
         Ok(Self {
             idle: MotorConfig::standing()?,
             active: MotorConfig::locomotion()?,
+            tone: crate::combat::CombatTuning::bundled()?.tone,
         })
     }
     pub fn blend(&self, motors: &mut MotorConfig, strength: f32) {

@@ -38,7 +38,27 @@
   "throw": {
     "forward_speed_m_s": 3.0,
     "upward_speed_m_s": 1.5,
-    "minimum_lift_m": 0.3,
+    "minimum_lift_m": 0.15,
     "tumble_ticks": 45
+  },
+  "tone": {
+    "neck": [
+      70.0,
+      2.5,
+      24.0
+    ],
+    "upper_arm": [
+      30.0,
+      2.0,
+      10.0
+    ],
+    "forearm": [
+      18.0,
+      1.2,
+      6.0
+    ],
+    "knockout_effort": 0.15,
+    "limb_angular_damping": 0.6,
+    "trunk_angular_damping": 0.3
   }
 }

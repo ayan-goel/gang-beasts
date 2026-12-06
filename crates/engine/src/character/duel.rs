@@ -112,10 +112,12 @@ impl Duel {
                 )
             }
         };
+        let combat = crate::combat::CombatTuning::bundled()?;
         let mut fighters = Vec::with_capacity(count);
         for index in 0..count {
             let (at, heading) = spawn(index);
-            fighters.push(Fighter::spawn(&mut world, &definition, at, heading)?);
+            let fighter = Fighter::spawn(&mut world, &definition, at, heading)?;
+            fighters.push(fighter);
         }
         let health_rules = crate::combat::HealthRules::bundled()?;
         Ok(Self {
@@ -139,7 +141,7 @@ impl Duel {
             tick: 0,
             tour_seed,
             swimmers: Default::default(),
-            combat: crate::combat::CombatTuning::bundled()?,
+            combat,
             poise: vec![Default::default(); count],
         })
     }
@@ -189,6 +191,7 @@ impl Duel {
                     fighter.hands.set_targeted(hand, aim.is_some());
                 }
             }
+            self.apply_limp_damping(id);
             let stoop = self.wants_stoop(id);
             self.fighters[id as usize].hands.stoop = stoop;
             let vitals = self.vitals(id);
@@ -205,9 +208,13 @@ impl Duel {
                         arena: self.arena.as_ref(),
                     }
                 }
-                crate::Consciousness::KnockedOut => Control::Incapacitated { effort: 0. },
+                crate::Consciousness::KnockedOut => Control::Incapacitated {
+                    effort: 0.,
+                    crumple: !self.held_by_other(id),
+                },
                 crate::Consciousness::Recovering => Control::Incapacitated {
                     effort: vitals.waking_effort(self.tick + 1, &self.health_rules),
+                    crumple: true,
                 },
             };
             self.fighters[id as usize].prepare(
@@ -414,3 +421,7 @@ mod knockdown_tests;
 #[cfg(test)]
 #[path = "throw_tests.rs"]
 mod throw_tests;
+
+#[cfg(test)]
+#[path = "tone_tests.rs"]
+mod tone_tests;
