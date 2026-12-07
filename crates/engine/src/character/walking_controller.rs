@@ -60,6 +60,7 @@ pub(super) struct WalkingController {
     stumbled: bool,
     sampled_motion: bool,
     running: bool,
+    run_takeoff: Option<Vector<Real>>,
     blend: f32,
     braking_ticks: u32,
     pub state: LocomotionState,
@@ -81,6 +82,7 @@ impl WalkingController {
             stumbled: false,
             sampled_motion: false,
             running: false,
+            run_takeoff: None,
             blend: 0.0,
             braking_ticks: 0,
             state: LocomotionState::default(),
@@ -112,6 +114,11 @@ impl WalkingController {
         self.jump.in_flight()
     }
 
+    pub fn held_running_jump(&self) -> Option<Vector<Real>> {
+        self.run_takeoff
+            .filter(|_| self.jumping() && self.jump.held())
+    }
+
     pub fn set_jump(&mut self, held: bool) {
         self.jump.input(held, &self.config.jump);
     }
@@ -121,6 +128,7 @@ impl WalkingController {
     pub fn reset(&mut self) {
         self.recovery = Default::default();
         self.jump = Default::default();
+        self.run_takeoff = None;
         self.step_approach = Default::default();
         self.intent = Vector::zeros();
         self.swing_completion.finish();
@@ -248,6 +256,17 @@ impl WalkingController {
         let upright = !self.stumbled;
         let launch = self.jump.takeoff(count > 0, upright, &self.config.jump);
         if launch {
+            // Measure the run against the deck so a stationary passenger cannot dive from its speed.
+            let pelvis = &rig.world.bodies[rig.parts.bodies[BodyPart::Pelvis.index()]];
+            let surface = if count > 0 {
+                support_velocity()
+            } else {
+                self.state.support_velocity.into()
+            };
+            let relative = pelvis.linvel() - surface;
+            self.run_takeoff = self.intent.try_normalize(1e-3).filter(|heading| {
+                self.running() && relative.dot(heading) >= self.config.walk_speed_m_s
+            });
             super::jump::apply_velocity_change(
                 rig,
                 Vector::y() * self.config.jump.takeoff_speed_m_s,

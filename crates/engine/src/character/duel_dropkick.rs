@@ -21,37 +21,46 @@ impl Duel {
             };
             // One bounded push preserves the run-up. Rotating around the center of
             // mass brings both feet forward without giving the jump extra height.
-            let mut center = Vector::zeros();
-            let mut mass = 0.;
-            for handle in fighter.bodies {
-                let body = &self.world.bodies[handle];
-                center += body.center_of_mass().coords * body.mass();
-                mass += body.mass();
-            }
-            center /= mass;
-            let spin = forward.cross(&Vector::y()) * rules.lean_rad_s;
-            for handle in fighter.bodies {
-                let body = &mut self.world.bodies[handle];
-                let change = forward * rules.forward_boost_m_s
-                    + spin.cross(&(body.center_of_mass().coords - center));
-                body.set_linvel(*body.linvel() + change, true);
-                body.set_angvel(*body.angvel() + spin, true);
-            }
+            self.pitch_in_air(
+                id,
+                forward.cross(&Vector::y()) * rules.lean_rad_s,
+                forward * rules.forward_boost_m_s,
+            );
         }
     }
 
-    pub(super) fn settle_dropkicks(&mut self) {
+    /// Rotate the jointed body about its common mass center, preserving the takeoff momentum.
+    pub(super) fn pitch_in_air(
+        &mut self,
+        id: crate::FighterId,
+        spin: Vector<Real>,
+        boost: Vector<Real>,
+    ) {
+        let mut center = Vector::zeros();
+        let mut mass = 0.;
+        for handle in self.fighters[id as usize].bodies {
+            let body = &self.world.bodies[handle];
+            center += body.center_of_mass().coords * body.mass();
+            mass += body.mass();
+        }
+        center /= mass;
+        for handle in self.fighters[id as usize].bodies {
+            let body = &mut self.world.bodies[handle];
+            let change = boost + spin.cross(&(body.center_of_mass().coords - center));
+            body.set_linvel(*body.linvel() + change, true);
+            body.set_angvel(*body.angvel() + spin, true);
+        }
+    }
+
+    pub(super) fn settle_aerial_strikes(&mut self) {
         for &id in self.fighter_ids() {
             let i = id as usize;
             let fighter = &self.fighters[i];
-            let Some(rules) = fighter.kick.drop_rules() else {
+            let kick = fighter.kick.drop_rules();
+            let diving = fighter.headbutt.dive_heading().is_some();
+            if kick.is_none() && !diving {
                 continue;
-            };
-            let hit = self.hits.iter().any(|h| {
-                h.attacker == id
-                    && h.source == StrikeSource::Dropkick
-                    && self.vitals[h.defender as usize].phase == Consciousness::Active
-            });
+            }
             let mut impulse = 0.;
             for body in fighter.bodies {
                 let handle = self.world.bodies[body].colliders()[0];
@@ -77,9 +86,26 @@ impl Duel {
             }
             // A large surface impulse can end a dive against a wall as well as
             // the floor. Quiet foot support also ends a gentle landing.
-            let landed = !fighter.kick.launching()
-                && (impulse >= rules.landing_impulse_n_s
-                    || (!fighter.walking.jumping() && fighter.walking.state.feet.contains(&true)));
+            let supported =
+                !fighter.walking.jumping() && fighter.walking.state.feet.contains(&true);
+            if diving
+                && (supported
+                    || impulse >= fighter.headbutt.landing_impulse()
+                    || self
+                        .hits
+                        .iter()
+                        .any(|hit| hit.attacker == id && hit.source == StrikeSource::Headbutt))
+            {
+                self.fighters[i].headbutt.finish_dive();
+            }
+            let Some(rules) = kick else { continue };
+            let hit = self.hits.iter().any(|h| {
+                h.attacker == id
+                    && h.source == StrikeSource::Dropkick
+                    && self.vitals[h.defender as usize].phase == Consciousness::Active
+            });
+            let landed = !self.fighters[i].kick.launching()
+                && (impulse >= rules.landing_impulse_n_s || supported);
             if self.fighters[i].kick.land_or_hit(landed, impulse, hit) {
                 self.poise[i].tumble = u16::from(rules.recovery_ticks);
             }

@@ -186,3 +186,53 @@ fn cancelling_a_partly_charged_headbutt_does_not_launch_it() {
     }
     assert_eq!(game.fighters[0].headbutt.strike(), Some((2, 1.)));
 }
+
+#[test]
+fn a_running_jump_carries_a_held_headbutt_head_first_into_the_defender() {
+    let id = FighterId::First;
+    for (running, hold_jump, hold_head, expect_dive) in [
+        (true, true, true, true),
+        (false, true, true, false),
+        (true, false, true, false),
+        (true, true, false, false),
+    ] {
+        let mut game = facing_fighters(4.5);
+        game.set_input(id, [0., -1.], running).unwrap();
+        for _ in 0..40 {
+            game.step();
+        }
+        game.set_jump(id, true);
+        for _ in 0..3 {
+            game.step();
+        }
+        if !hold_jump {
+            game.set_jump(id, false);
+        }
+        game.set_headbutt(id, true);
+        if !hold_head {
+            game.set_headbutt(id, false);
+        }
+        let mut dive = false;
+        let mut head_lead = 0.0_f32;
+        let mut hits = Vec::new();
+        for _ in 0..60 {
+            game.step();
+            let fighter = &game.fighters[0];
+            if fighter.headbutt.dive_heading().is_some() {
+                dive = true;
+                let bodies = game.body_states(id);
+                head_lead = head_lead.max(
+                    bodies[BodyPart::Pelvis.index()].state.position[2]
+                        - bodies[BodyPart::Head.index()].state.position[2],
+                );
+            }
+            hits.extend_from_slice(game.hits());
+        }
+        assert_eq!(dive, expect_dive);
+        if dive {
+            assert!(head_lead > 0.25, "head led hips by {head_lead} m");
+            assert_eq!(hits.len(), 1, "hits {hits:?}");
+            assert_eq!(hits[0].source, crate::StrikeSource::Headbutt);
+        }
+    }
+}

@@ -19,6 +19,10 @@ struct Rules {
     charge_ticks: u8,
     charged_pitch: [f32; 2],
     charged_multiplier: f32,
+    dive_strike_ticks: u8,
+    dive_pitch_rad_s: f32,
+    dive_landing_impulse_n_s: f32,
+    dive_multiplier: f32,
     /// Forward trunk velocity sought during the first strike ticks. Neck and
     /// chest pitch alone moved the head about 10 cm, so a headbutt only reached
     /// an opponent already chest to chest.
@@ -35,6 +39,7 @@ pub(super) struct Headbutt {
     followup_held_ticks: u8,
     followup: bool,
     charge: u8,
+    dive: Option<Vector<Real>>,
     pub attack_id: u64,
 }
 
@@ -63,6 +68,10 @@ impl Headbutt {
             || !(0.01..=4.).contains(&rules.damage_scale)
             || !(1..=60).contains(&rules.charge_ticks)
             || !(1.0..=2.5).contains(&rules.charged_multiplier)
+            || !(rules.strike_ticks..=60).contains(&rules.dive_strike_ticks)
+            || !(0.1..=10.).contains(&rules.dive_pitch_rad_s)
+            || !(1.0..=3.).contains(&rules.dive_multiplier)
+            || !(1.0..=100.).contains(&rules.dive_landing_impulse_n_s)
             || !(0.0..=5.).contains(&rules.lunge_speed_m_s)
             || rules.lunge_ticks > rules.strike_ticks
             || !(0.0..=40.).contains(&rules.lunge_impulse_cap_n_s)
@@ -75,13 +84,22 @@ impl Headbutt {
             pending: false,
             age: 0,
             charge: 0,
+            dive: None,
             followup_held_ticks: 0,
             followup: false,
             attack_id: 0,
         })
     }
     fn duration(&self) -> u8 {
-        self.rules.windup_ticks + self.rules.strike_ticks + self.rules.recovery_ticks
+        self.strike_end() + self.rules.recovery_ticks
+    }
+    fn strike_end(&self) -> u8 {
+        self.rules.windup_ticks
+            + if self.dive.is_some() {
+                self.rules.dive_strike_ticks
+            } else {
+                self.rules.strike_ticks
+            }
     }
     pub fn input(&mut self, down: bool, grounded: bool) {
         if down && !self.held {
@@ -102,7 +120,7 @@ impl Headbutt {
         self.input(false, false);
         self.pending = false;
         // Cancelling a stored charge must not turn a disconnect into a release attack.
-        if self.charge > 0 && self.age == self.rules.windup_ticks {
+        if self.dive.take().is_some() || (self.charge > 0 && self.age == self.rules.windup_ticks) {
             self.age = self.rules.windup_ticks + self.rules.strike_ticks + 1;
             self.charge = 0;
         }
@@ -110,21 +128,43 @@ impl Headbutt {
     pub fn cancel(&mut self) {
         self.clear_input();
         self.age = 0;
+        self.dive = None;
     }
     fn charge_fraction(&self) -> f32 {
         f32::from(self.charge) / f32::from(self.rules.charge_ticks)
     }
     fn multiplier(&self) -> f32 {
-        if self.charge == self.rules.charge_ticks {
+        if self.dive.is_some() {
+            self.rules.dive_multiplier
+        } else if self.charge == self.rules.charge_ticks {
             self.rules.charged_multiplier
         } else {
             1.
         }
     }
     pub fn strike(&self) -> Option<(u64, f32)> {
-        (self.age > self.rules.windup_ticks
-            && self.age <= self.rules.windup_ticks + self.rules.strike_ticks)
+        (self.age > self.rules.windup_ticks && self.age <= self.strike_end())
             .then_some((self.attack_id, self.rules.damage_scale * self.multiplier()))
+    }
+
+    pub fn dive_heading(&self) -> Option<Vector<Real>> {
+        self.dive
+            .filter(|_| self.age > 0 && self.age <= self.strike_end())
+    }
+
+    pub fn landing_impulse(&self) -> f32 {
+        self.rules.dive_landing_impulse_n_s
+    }
+
+    pub fn finish_dive(&mut self) {
+        self.dive = None;
+        self.age = self.strike_end() + 1;
+    }
+
+    pub fn dive_spin(&self) -> Option<Vector<Real>> {
+        self.dive
+            .filter(|_| self.age == self.rules.windup_ticks)
+            .map(|heading| Vector::y().cross(&heading) * self.rules.dive_pitch_rad_s)
     }
 
     /// `(speed, impulse cap)` while the lunge window of the strike is open.
@@ -143,6 +183,7 @@ impl Headbutt {
         targets: &mut [Rotation<Real>; 14],
         stamina: &mut f32,
         hands: &mut Hands,
+        running_jump: Option<Vector<Real>>,
     ) {
         if self.followup {
             self.followup_held_ticks = self.followup_held_ticks.saturating_add(1);
@@ -152,6 +193,7 @@ impl Headbutt {
             *stamina -= self.rules.stamina_cost;
             self.attack_id = hands.allocate_attack();
             self.charge = 0;
+            self.dive = None;
             self.age = 1;
         } else if self.age == self.rules.windup_ticks
             && self.followup_held_ticks >= 2
@@ -163,9 +205,13 @@ impl Headbutt {
             self.age += 1;
         } else {
             self.age = 0;
+            self.dive = None;
             return;
         }
-        let end = self.rules.windup_ticks + self.rules.strike_ticks;
+        if self.age == self.rules.windup_ticks && self.held && !self.followup && self.charge == 0 {
+            self.dive = running_jump;
+        }
+        let end = self.strike_end();
         let pitch = if self.age <= self.rules.windup_ticks {
             std::array::from_fn(|i| {
                 self.rules.windup_pitch[i]

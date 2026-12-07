@@ -286,7 +286,7 @@ impl Duel {
                 &mut self.hits,
             );
         }
-        self.settle_dropkicks();
+        self.settle_aerial_strikes();
         self.resolve_health();
         self.react_to_hits();
         self.knockdown_outcomes();

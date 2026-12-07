@@ -60,6 +60,10 @@ impl Jump {
         self.held = held;
     }
 
+    pub fn held(&self) -> bool {
+        self.held
+    }
+
     pub fn clear_input(&mut self) {
         self.held = false;
         self.buffered = 0;

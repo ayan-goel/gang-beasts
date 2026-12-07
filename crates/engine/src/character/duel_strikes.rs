@@ -102,6 +102,13 @@ impl Duel {
                 continue;
             }
             let fighter = &self.fighters[i];
+            if fighter.headbutt.dive_heading().is_some() {
+                self.poise[i].tumble = self.poise[i].tumble.max(2);
+                if let Some(spin) = fighter.headbutt.dive_spin() {
+                    self.pitch_in_air(id, spin, Vector::zeros());
+                }
+                continue;
+            }
             let Some((speed, cap)) = fighter.headbutt.lunge() else {
                 continue;
             };
