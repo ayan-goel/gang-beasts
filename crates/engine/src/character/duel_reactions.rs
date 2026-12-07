@@ -28,7 +28,9 @@ impl Duel {
                 }
                 StrikeSource::Punch(_) => (r.punch_knockback_n_s, r.punch_stagger),
                 StrikeSource::Kick => (0.7 * r.punch_knockback_n_s, 0.7 * r.punch_stagger),
-                StrikeSource::Headbutt => (r.headbutt_knockback_n_s, r.headbutt_stagger),
+                StrikeSource::Headbutt | StrikeSource::Dropkick => {
+                    (r.headbutt_knockback_n_s, r.headbutt_stagger)
+                }
             };
             let push = Vector::from(hit.direction);
             let impulse = (push * (1. - r.lift_fraction) + Vector::y() * r.lift_fraction)
@@ -60,7 +62,7 @@ impl Duel {
             let [head_whip, chest_whip] = match hit.source {
                 StrikeSource::Punch(_) => r.punch_whip_rad_s,
                 StrikeSource::Kick => r.punch_whip_rad_s.map(|v| v * 0.7),
-                StrikeSource::Headbutt => r.headbutt_whip_rad_s,
+                StrikeSource::Headbutt | StrikeSource::Dropkick => r.headbutt_whip_rad_s,
             };
             let axis = Vector::y().cross(&push);
             let scale = hit.force_scale.min(1.5);

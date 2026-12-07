@@ -226,6 +226,7 @@ impl Duel {
                 control,
             );
         }
+        self.drive_dropkicks();
         let contacts = super::duel_contacts::ContactFrame::capture(&self.world, &self.fighters);
         if let Some(a) = &mut self.arena {
             a.step(&mut self.world, self.tick + 1);
@@ -269,6 +270,7 @@ impl Duel {
                 &mut self.hits,
             );
         }
+        self.settle_dropkicks();
         self.resolve_health();
         self.react_to_hits();
         self.knockdown_outcomes();
@@ -379,6 +381,9 @@ mod ledge_tests;
 #[cfg(test)]
 #[path = "mantle_tests.rs"]
 mod mantle_tests;
+
+#[path = "duel_dropkick.rs"]
+mod dropkick;
 
 #[path = "duel_mantle.rs"]
 mod mantle;

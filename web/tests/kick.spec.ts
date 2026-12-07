@@ -34,3 +34,25 @@ test('a kick moves the same native foot in both room views', async ({page:host,b
     await expect.poll(() => [0,1].some(side => views.every(travel => travel[side]! > .15))).toBe(true);
   });
 });
+
+test('jump then hold kick sends both feet ahead of the pelvis in both room views', async ({page:host,browser}) => {
+  await gripMatch(host,browser,async (guest,start) => {
+    const extended = [false,false];
+    for (const [slot,player] of [host,guest].entries()) {
+      player.on('websocket',ws => ws.on('framereceived',({payload}) => {
+        if (!Buffer.isBuffer(payload) || payload[0] !== 2) return;
+        const frame = decodeSnapshot(payload), pelvis = frame.bodies.get(3)!.position;
+        if (frame.fighters[0]!.stamina >= 90 || pelvis[1] < .9) return;
+        extended[slot] ||= [14,15].every(id => {
+          const foot = frame.bodies.get(id)!.position;
+          return Math.hypot(foot[0]-pelvis[0],foot[2]-pelvis[2]) > .28;
+        });
+      }));
+    }
+    await start();
+    await host.keyboard.down('Space');
+    await host.keyboard.down('KeyF');
+    try { await expect.poll(() => extended).toEqual([true,true]); }
+    finally { await host.keyboard.up('KeyF'); await host.keyboard.up('Space'); }
+  });
+});

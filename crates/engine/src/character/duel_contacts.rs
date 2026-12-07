@@ -11,14 +11,16 @@ pub enum StrikeSource {
     Punch(Hand),
     Headbutt,
     Kick,
+    Dropkick,
 }
 
 impl StrikeSource {
-    const ALL: [Self; 4] = [
+    const ALL: [Self; 5] = [
         Self::Punch(Hand::Left),
         Self::Punch(Hand::Right),
         Self::Headbutt,
         Self::Kick,
+        Self::Dropkick,
     ];
 
     fn active(self, fighter: &Fighter) -> Option<(BodyPart, u64, f32)> {
@@ -27,6 +29,10 @@ impl StrikeSource {
                 let state = fighter.hands.state(side);
                 (state.phase == HandPhase::Strike).then_some((side.body(), state.attack_id, 1.))
             }
+            Self::Dropkick => fighter
+                .kick
+                .drop_attack()
+                .map(|id| (BodyPart::Pelvis, id, 1.)),
             Self::Kick => fighter.kick.strike(),
             Self::Headbutt => fighter
                 .headbutt
@@ -41,6 +47,7 @@ impl StrikeSource {
         let h = &combat.hits;
         match self {
             Self::Punch(_) => [h.punch_damage, h.punch_reference_speed_m_s],
+            Self::Dropkick => [h.dropkick_damage, h.dropkick_reference_speed_m_s],
             Self::Kick => [h.kick_damage, h.kick_reference_speed_m_s],
             Self::Headbutt => [h.headbutt_damage, h.headbutt_reference_speed_m_s],
         }
@@ -48,7 +55,7 @@ impl StrikeSource {
     pub fn hand(self) -> Option<Hand> {
         match self {
             Self::Punch(side) => Some(side),
-            Self::Headbutt | Self::Kick => None,
+            Self::Headbutt | Self::Kick | Self::Dropkick => None,
         }
     }
 }
@@ -102,74 +109,92 @@ impl ContactFrame {
                 let Some((limb, attack_id, scale)) = source.active(fighter) else {
                     continue;
                 };
-                let collider = world.bodies[fighter.bodies[limb.index()]].colliders()[0];
-                let striker = self.0[attacker as usize][limb.index()];
                 let heading = self.0[attacker as usize][BodyPart::Chest.index()].forward();
                 let mut strongest: [Option<StrikeHit>; FighterId::ALL.len()] =
                     [None; FighterId::ALL.len()];
-                for pair in world
-                    .narrow_phase
-                    .contact_pairs_with(collider)
-                    .filter(|p| p.has_any_active_contact)
-                {
-                    let first = pair.collider1 == collider;
-                    let other = if first {
-                        pair.collider2
-                    } else {
-                        pair.collider1
-                    };
-                    let Some(body) = world.colliders[other].parent() else {
-                        continue;
-                    };
-                    let Some((defender, region)) = Fighter::other_limb(fighters, attacker, body)
-                    else {
-                        continue;
-                    };
-                    if fighter.last_hit[slot][defender as usize] == attack_id {
-                        continue;
-                    }
-                    let index = region.index();
-                    let struck = self.0[defender as usize][index];
-                    let Some(speed) = closing_speed(pair, first, heading, striker, struck) else {
-                        continue;
-                    };
-                    // The attacker's flattened heading is the push direction; a contact
-                    // normal would let a glancing fist shove sideways.
-                    let push = vector![heading.x, 0., heading.z]
-                        .try_normalize(1e-4)
-                        .unwrap_or(Vector::zeros());
-                    let facing = self.0[defender as usize][BodyPart::Chest.index()].forward();
-                    let angle = HitAngle::classify(facing, push);
-                    let [base, reference] = source.base_damage(combat);
-                    let Some((energy_j, damage)) = tuning.evaluate(
-                        speed,
-                        [striker.mass, struck.mass],
-                        region,
-                        [base * scale, reference],
-                        angle,
-                        &combat.hits,
-                    ) else {
-                        continue;
-                    };
-                    let force_scale =
-                        angle.multiplier(&combat.hits) * combat.hits.speed_scale(speed, reference);
-                    let best = &mut strongest[defender as usize];
-                    if best.is_none_or(|hit| {
-                        damage > hit.damage || (damage == hit.damage && index < hit.region.index())
-                    }) {
-                        *best = Some(StrikeHit {
-                            tick,
-                            attacker,
-                            defender,
-                            source,
-                            attack_id,
+                // Both boots, shins and hips share one attack ID. Choose one damaging
+                // contact per opponent even if both boots arrive in the same solve.
+                let limbs = if source == StrikeSource::Dropkick {
+                    &[
+                        BodyPart::LeftFoot,
+                        BodyPart::RightFoot,
+                        BodyPart::LeftShin,
+                        BodyPart::RightShin,
+                        BodyPart::Pelvis,
+                    ][..]
+                } else {
+                    std::slice::from_ref(&limb)
+                };
+                for part in limbs {
+                    let collider = world.bodies[fighter.bodies[part.index()]].colliders()[0];
+                    let striker = self.0[attacker as usize][part.index()];
+                    for pair in world
+                        .narrow_phase
+                        .contact_pairs_with(collider)
+                        .filter(|p| p.has_any_active_contact)
+                    {
+                        let first = pair.collider1 == collider;
+                        let other = if first {
+                            pair.collider2
+                        } else {
+                            pair.collider1
+                        };
+                        let Some(body) = world.colliders[other].parent() else {
+                            continue;
+                        };
+                        let Some((defender, region)) =
+                            Fighter::other_limb(fighters, attacker, body)
+                        else {
+                            continue;
+                        };
+                        if fighter.last_hit[slot][defender as usize] == attack_id {
+                            continue;
+                        }
+                        let index = region.index();
+                        let struck = self.0[defender as usize][index];
+                        let Some(speed) = closing_speed(pair, first, heading, striker, struck)
+                        else {
+                            continue;
+                        };
+                        // The attacker's flattened heading is the push direction; a contact
+                        // normal would let a glancing fist shove sideways.
+                        let push = vector![heading.x, 0., heading.z]
+                            .try_normalize(1e-4)
+                            .unwrap_or(Vector::zeros());
+                        let facing = self.0[defender as usize][BodyPart::Chest.index()].forward();
+                        let angle = HitAngle::classify(facing, push);
+                        let [base, reference] = source.base_damage(combat);
+                        let Some((energy_j, damage)) = tuning.evaluate(
+                            speed,
+                            [striker.mass, struck.mass],
                             region,
-                            closing_speed: speed,
-                            energy_j,
-                            damage,
-                            direction: push.into(),
-                            force_scale,
-                        });
+                            [base * scale, reference],
+                            angle,
+                            &combat.hits,
+                        ) else {
+                            continue;
+                        };
+                        let force_scale = angle.multiplier(&combat.hits)
+                            * combat.hits.speed_scale(speed, reference);
+                        let best = &mut strongest[defender as usize];
+                        if best.is_none_or(|hit| {
+                            damage > hit.damage
+                                || (damage == hit.damage && index < hit.region.index())
+                        }) {
+                            *best = Some(StrikeHit {
+                                tick,
+                                attacker,
+                                defender,
+                                source,
+                                attack_id,
+                                region,
+                                closing_speed: speed,
+                                energy_j,
+                                damage,
+                                direction: push.into(),
+                                force_scale,
+                            });
+                        }
                     }
                 }
                 for hit in strongest.into_iter().flatten() {

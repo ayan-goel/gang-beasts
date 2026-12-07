@@ -147,6 +147,7 @@ impl LocalDuel {
         // Local IDs and completed ticks remain exact beyond the JS integer range.
         let records: Vec<_> = hits.iter().map(|h| {
             let action = match h.source {
+                brawler_engine::StrikeSource::Dropkick => "dropkick",
                 brawler_engine::StrikeSource::Kick => "kick",
                 brawler_engine::StrikeSource::Headbutt => "headbutt",
                 brawler_engine::StrikeSource::Punch(_) => "punch",

@@ -19,6 +19,7 @@ impl Duel {
         }
         for &id in self.fighter_ids() {
             let i = id as usize;
+            damage[i] += std::mem::take(&mut self.fighters[i].kick.miss_damage);
             if let Some(next) = self.vitals[i].advance(self.tick, damage[i], &self.health_rules) {
                 if next == Consciousness::KnockedOut {
                     self.clear_hands(id);

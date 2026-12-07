@@ -31,7 +31,7 @@ pub(super) struct Fighter {
     joints: [ImpulseJointHandle; 14],
     pub hands: Hands,
     pub aim: [Option<super::punch_aim::Aim>; 2],
-    pub last_hit: [[u64; FighterId::ALL.len()]; 4],
+    pub last_hit: [[u64; FighterId::ALL.len()]; 5],
     pub kick: super::kick::Kick,
     pub headbutt: super::headbutt::Headbutt,
     pub walking: WalkingController,
@@ -178,15 +178,21 @@ impl Fighter {
                 );
             }
         }
-        if self.walking.state.recovery_strength == 0. && !pulling {
+        if !pulling
+            && (self.walking.state.recovery_strength == 0. || self.kick.drop_rules().is_some())
+        {
             self.kick.drive(
                 definition,
                 &mut self.motors,
                 &mut targets,
-                self.walking.state.feet,
+                &self.walking,
                 stamina,
                 &mut self.hands,
             );
+        } else {
+            self.kick.cancel();
+        }
+        if self.walking.state.recovery_strength == 0. && !pulling {
             self.headbutt.drive(
                 definition,
                 &mut self.motors,
@@ -195,7 +201,6 @@ impl Fighter {
                 &mut self.hands,
             );
         } else {
-            self.kick.cancel();
             self.headbutt.cancel();
         }
         if let Some(map) = arena {
