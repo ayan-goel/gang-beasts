@@ -22,7 +22,7 @@ impl Duel {
             damage[i] += std::mem::take(&mut self.fighters[i].kick.miss_damage);
             if let Some(next) = self.vitals[i].advance(self.tick, damage[i], &self.health_rules) {
                 if next == Consciousness::KnockedOut {
-                    self.clear_hands(id);
+                    self.release_hands(id);
                     self.fighters[i].hands.clear();
                     self.fighters[i].kick.cancel();
                     self.fighters[i].headbutt.cancel();

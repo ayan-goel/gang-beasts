@@ -23,7 +23,7 @@ export function DuelPanel({ viewport }: { viewport: RefObject<HTMLDivElement | n
       <button onClick={() => runtime.current?.reset()}>Reset encounter</button>
     </div>
     <h3>Coral controls</h3>
-    <p className="hint">WASD to move, left Shift to run, Space to jump, F to kick (hold after jumping for a dropkick), Q to headbutt. Tap J/K or a mouse button to punch. Hold to grab. Hold E to lift, then release a hand to let go.</p>
+    <p className="hint">WASD to move, left Shift to run, Space to jump, F to kick (hold after jumping for a dropkick), Q to headbutt. Tap J/K or a mouse button to punch. Hold to grab. Hold E to lift, then release a hand to let go. While knocked out, tap jump or an attack to wake sooner.</p>
     <h3>Blue controls</h3>
     <p className="hint">Arrow keys to move, right Shift to run, Enter to jump, N to kick (hold after jumping for a dropkick), M to headbutt. Tap comma/period to punch, or hold to grab. Hold slash to lift.</p>
     <dl>

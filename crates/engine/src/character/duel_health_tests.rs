@@ -30,7 +30,8 @@ fn a_physical_hit_disables_motor_drive_and_actions_until_the_wake_ramp_finishes(
     d.set_headbutt(victim, true);
     d.set_jump(victim, true);
     d.set_hand(victim, Hand::Right, true);
-    let down = d.health_rules.ko_ticks(1);
+    // The three downed inputs share a single recovery credit.
+    let down = d.health_rules.ko_ticks(1) - u64::from(d.health_rules.mash_reduction_ticks);
     let cap = |d: &Duel| {
         joints
             .iter()
@@ -139,4 +140,61 @@ fn simultaneous_real_punches_can_knock_out_both_fighters_on_the_same_tick() {
     );
     d.step();
     assert!(d.consciousness_changes().is_empty());
+}
+
+#[test]
+fn waking_counts_new_edges_across_buttons_once_per_half_second() {
+    let victim = FighterId::Second;
+    let duration = |mash: bool| {
+        let mut game = Duel::new(PhysicsConfig::default()).unwrap();
+        game.set_jump(victim, true);
+        let i = victim as usize;
+        game.vitals[i].advance(0, 100., &game.health_rules);
+        for t in 1..=180 {
+            // A jump already held when the knockout began must not earn credit.
+            game.set_jump(victim, true);
+            if mash {
+                for hand in [Hand::Left, Hand::Right] {
+                    game.set_hand(victim, hand, true);
+                    game.set_hand(victim, hand, false);
+                }
+                game.set_kick(victim, true);
+                game.set_kick(victim, false);
+                game.set_headbutt(victim, true);
+                game.set_headbutt(victim, false);
+            }
+            game.step();
+            assert!(game.hits().is_empty());
+            if t == 1 || t == 30 {
+                assert_eq!(game.vitals(victim).health, if mash { 5. } else { 0. });
+            }
+            if t == 31 {
+                assert_eq!(game.vitals(victim).health, if mash { 10. } else { 0. });
+            }
+            if game.vitals(victim).phase == Consciousness::Recovering {
+                assert_eq!(game.vitals(victim).health, 100.);
+                return t;
+            }
+        }
+        panic!("fighter never woke");
+    };
+    assert_eq!(duration(false), 180);
+    assert_eq!(duration(true), 162);
+}
+
+#[test]
+fn focus_loss_cancels_unsampled_recovery_presses() {
+    let mut game = Duel::new(PhysicsConfig::default()).unwrap();
+    let id = FighterId::First;
+    game.vitals[0].advance(0, 100., &game.health_rules);
+    game.set_kick(id, true);
+    game.clear_kick(id);
+    game.set_jump(id, true);
+    game.clear_jump(id);
+    game.set_hand(id, Hand::Left, true);
+    game.clear_hands(id);
+    game.set_headbutt(id, true);
+    game.clear_headbutt(id);
+    game.step();
+    assert_eq!(game.vitals(id).health, 0.);
 }

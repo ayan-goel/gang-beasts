@@ -1,5 +1,5 @@
 use super::{Duel, FighterId};
-use crate::{CharacterError, Hand};
+use crate::{CharacterError, Hand, combat::WakeButton};
 
 impl Duel {
     pub fn set_input(
@@ -19,14 +19,17 @@ impl Duel {
             .set_input(direction, running)
     }
     pub fn set_kick(&mut self, who: FighterId, held: bool) {
+        self.vitals[who as usize].wake_input(WakeButton::Kick, held);
         if !held || self.accepts_input(who) {
             self.fighters[who as usize].kick.input(held);
         }
     }
     pub fn clear_kick(&mut self, who: FighterId) {
+        self.vitals[who as usize].cancel_wake_input(WakeButton::Kick);
         self.fighters[who as usize].kick.clear();
     }
     pub fn set_headbutt(&mut self, who: FighterId, held: bool) {
+        self.vitals[who as usize].wake_input(WakeButton::Headbutt, held);
         if !held
             || (self.accepts_input(who)
                 && self.fighters[who as usize].walking.state.recovery_strength == 0.)
@@ -35,12 +38,14 @@ impl Duel {
         }
     }
     pub fn clear_headbutt(&mut self, who: FighterId) {
+        self.vitals[who as usize].cancel_wake_input(WakeButton::Headbutt);
         self.fighters[who as usize].headbutt.clear_input();
     }
     pub fn set_lift(&mut self, who: FighterId, held: bool) {
         self.lifting[who as usize] = held && self.accepts_input(who);
     }
     pub fn set_jump(&mut self, who: FighterId, held: bool) {
+        self.vitals[who as usize].wake_input(WakeButton::Jump, held);
         if self.accepts_input(who) {
             if held {
                 self.pulls[who as usize].held = true;
@@ -58,6 +63,11 @@ impl Duel {
         }
     }
     pub fn set_hand(&mut self, who: FighterId, hand: Hand, held: bool) {
+        let button = match hand {
+            Hand::Left => WakeButton::LeftHand,
+            Hand::Right => WakeButton::RightHand,
+        };
+        self.vitals[who as usize].wake_input(button, held);
         // A fall can switch the arm to its get-up pose while the grip persists.
         // A repeated held input cannot start a punch with that attached hand.
         if held && (self.grips.attached(who, hand) || !self.accepts_input(who)) {
@@ -76,12 +86,19 @@ impl Duel {
         }
     }
     pub fn clear_hands(&mut self, who: FighterId) {
+        self.vitals[who as usize].cancel_wake_input(WakeButton::LeftHand);
+        self.vitals[who as usize].cancel_wake_input(WakeButton::RightHand);
+        self.release_hands(who);
+    }
+
+    pub(super) fn release_hands(&mut self, who: FighterId) {
         self.fighters[who as usize].hands.release_inputs();
         for hand in [Hand::Left, Hand::Right] {
             self.grips.release(&mut self.world, who, hand);
         }
     }
     pub fn clear_jump(&mut self, who: FighterId) {
+        self.vitals[who as usize].cancel_wake_input(WakeButton::Jump);
         self.pulls[who as usize] = Default::default();
         self.fighters[who as usize].walking.clear_jump_input();
     }

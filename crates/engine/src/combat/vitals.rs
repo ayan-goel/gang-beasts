@@ -17,13 +17,16 @@ pub(crate) struct HealthRules {
     max_ko_ticks: u16,
     wake_health: f32,
     wake_ticks: u16,
+    mash_interval_ticks: u16,
+    pub(crate) mash_reduction_ticks: u16,
+    mash_health: f32,
 }
 
 impl HealthRules {
     pub fn bundled() -> Result<Self, CharacterError> {
         let rules: Self =
             serde_json::from_str(include_str!("../../../../config/consciousness.json"))?;
-        if rules.schema_version != 2
+        if rules.schema_version != 3
             || !(1.0..=1000.).contains(&rules.instant_knockout_damage)
             || !(1.0..=1000.).contains(&rules.max_health)
             || !(0.1..=rules.max_health).contains(&rules.wake_health)
@@ -33,6 +36,9 @@ impl HealthRules {
             || !(1..=rules.max_ko_ticks).contains(&rules.first_ko_ticks)
             || rules.extra_ko_ticks > rules.max_ko_ticks
             || !(1..=180).contains(&rules.wake_ticks)
+            || !(1..=600).contains(&rules.mash_interval_ticks)
+            || !(1..=rules.mash_interval_ticks).contains(&rules.mash_reduction_ticks)
+            || !(0.0..=rules.max_health).contains(&rules.mash_health)
         {
             return Err(CharacterError::Invalid(
                 "consciousness tuning outside supported range",
@@ -57,6 +63,15 @@ pub enum Consciousness {
     Eliminated,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum WakeButton {
+    Jump,
+    LeftHand,
+    RightHand,
+    Headbutt,
+    Kick,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Vitals {
     pub health: f32,
@@ -64,6 +79,10 @@ pub struct Vitals {
     pub knockouts: u32,
     pub since_tick: u64,
     last_damage: u64,
+    held_buttons: u8,
+    wake_presses: u8,
+    next_mash: u64,
+    recovery_credit: u16,
 }
 
 impl Vitals {
@@ -74,7 +93,29 @@ impl Vitals {
             knockouts: 0,
             since_tick: 0,
             last_damage: 0,
+            held_buttons: 0,
+            wake_presses: 0,
+            next_mash: 0,
+            recovery_credit: 0,
         }
+    }
+
+    pub(crate) fn wake_input(&mut self, button: WakeButton, down: bool) {
+        let bit = 1 << button as u8;
+        if down {
+            if self.phase == Consciousness::KnockedOut && self.held_buttons & bit == 0 {
+                self.wake_presses |= bit;
+            }
+            self.held_buttons |= bit;
+        } else {
+            self.held_buttons &= !bit;
+        }
+    }
+
+    pub(crate) fn cancel_wake_input(&mut self, button: WakeButton) {
+        let bit = 1 << button as u8;
+        self.held_buttons &= !bit;
+        self.wake_presses &= !bit;
     }
 
     pub(crate) fn waking_effort(self, tick: u64, rules: &HealthRules) -> f32 {
@@ -88,6 +129,16 @@ impl Vitals {
         rules: &HealthRules,
     ) -> Option<Consciousness> {
         let elapsed = tick - self.since_tick;
+        // Inputs are consumed at a completed tick. All buttons share the same
+        // cooldown, so a chord, a held heartbeat and a burst of packets cannot stack.
+        let pressed = std::mem::take(&mut self.wake_presses) != 0;
+        if self.phase == Consciousness::KnockedOut && pressed && tick >= self.next_mash {
+            self.next_mash = tick + u64::from(rules.mash_interval_ticks);
+            self.recovery_credit = self
+                .recovery_credit
+                .saturating_add(rules.mash_reduction_ticks);
+            self.health = (self.health + rules.mash_health).min(rules.max_health);
+        }
         let next = match self.phase {
             Consciousness::Active if damage > 0. => {
                 self.last_damage = tick;
@@ -96,6 +147,8 @@ impl Vitals {
                     return None;
                 }
                 self.health = 0.;
+                self.recovery_credit = 0;
+                self.next_mash = tick;
                 self.knockouts = self.knockouts.saturating_add(1);
                 Consciousness::KnockedOut
             }
@@ -107,7 +160,10 @@ impl Vitals {
                 return None;
             }
             // Contacts during the down and wake phases cannot restart either deadline.
-            Consciousness::KnockedOut if elapsed >= rules.ko_ticks(self.knockouts) => {
+            Consciousness::KnockedOut
+                if elapsed + u64::from(self.recovery_credit) >= rules.ko_ticks(self.knockouts)
+                    || self.health >= rules.max_health =>
+            {
                 self.health = rules.wake_health;
                 Consciousness::Recovering
             }
