@@ -10,13 +10,15 @@ use rapier3d::prelude::*;
 pub enum StrikeSource {
     Punch(Hand),
     Headbutt,
+    Kick,
 }
 
 impl StrikeSource {
-    const ALL: [Self; 3] = [
+    const ALL: [Self; 4] = [
         Self::Punch(Hand::Left),
         Self::Punch(Hand::Right),
         Self::Headbutt,
+        Self::Kick,
     ];
 
     fn active(self, fighter: &Fighter) -> Option<(BodyPart, u64, f32)> {
@@ -25,6 +27,7 @@ impl StrikeSource {
                 let state = fighter.hands.state(side);
                 (state.phase == HandPhase::Strike).then_some((side.body(), state.attack_id, 1.))
             }
+            Self::Kick => fighter.kick.strike(),
             Self::Headbutt => fighter
                 .headbutt
                 .strike()
@@ -38,13 +41,14 @@ impl StrikeSource {
         let h = &combat.hits;
         match self {
             Self::Punch(_) => [h.punch_damage, h.punch_reference_speed_m_s],
+            Self::Kick => [h.kick_damage, h.kick_reference_speed_m_s],
             Self::Headbutt => [h.headbutt_damage, h.headbutt_reference_speed_m_s],
         }
     }
     pub fn hand(self) -> Option<Hand> {
         match self {
             Self::Punch(side) => Some(side),
-            Self::Headbutt => None,
+            Self::Headbutt | Self::Kick => None,
         }
     }
 }

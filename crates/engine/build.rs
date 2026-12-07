@@ -28,6 +28,7 @@ fn main() {
         root.join("config/locomotion.json"),
         root.join("config/hands.json"),
         root.join("config/headbutt.json"),
+        root.join("config/kick.json"),
         root.join("config/grip.json"),
         root.join("assets/maps/skyline/map.json"),
         root.join("assets/maps/tour.json"),

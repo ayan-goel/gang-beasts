@@ -22,6 +22,7 @@ mod headbutt;
 mod implicit_motor;
 mod joint_state;
 mod jump;
+mod kick;
 pub use jump::JumpConfig;
 mod locomotion;
 mod locomotion_config;

@@ -426,3 +426,7 @@ mod throw_tests;
 #[cfg(test)]
 #[path = "tone_tests.rs"]
 mod tone_tests;
+
+#[cfg(test)]
+#[path = "kick_tests.rs"]
+mod kick_tests;

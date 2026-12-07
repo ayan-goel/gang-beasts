@@ -18,6 +18,14 @@ impl Duel {
             .walking
             .set_input(direction, running)
     }
+    pub fn set_kick(&mut self, who: FighterId, held: bool) {
+        if !held || self.accepts_input(who) {
+            self.fighters[who as usize].kick.input(held);
+        }
+    }
+    pub fn clear_kick(&mut self, who: FighterId) {
+        self.fighters[who as usize].kick.clear();
+    }
     pub fn set_headbutt(&mut self, who: FighterId, held: bool) {
         if !held
             || (self.accepts_input(who)

@@ -100,6 +100,8 @@ pub(crate) struct HitTuning {
     pub headbutt_reference_speed_m_s: f32,
     pub minimum_speed_scale: f32,
     pub maximum_speed_scale: f32,
+    pub kick_damage: f32,
+    pub kick_reference_speed_m_s: f32,
     pub punch_damage: f32,
     pub headbutt_damage: f32,
     pub side_multiplier: f32,
@@ -157,6 +159,8 @@ impl CombatTuning {
             && within(h.headbutt_reference_speed_m_s, 0.5, 20.)
             && within(h.minimum_speed_scale, 0.1, 1.)
             && within(h.maximum_speed_scale, 1., 3.)
+            && within(h.kick_damage, 0., 100.)
+            && within(h.kick_reference_speed_m_s, 0.5, 20.)
             && within(h.punch_damage, 0., 100.)
             && within(h.headbutt_damage, 0., 100.)
             && within(h.side_multiplier, 1., 3.)

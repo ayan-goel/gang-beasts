@@ -1,0 +1,5 @@
+{
+  "chamber_ticks": 7, "extend_ticks": 12, "recovery_ticks": 19,
+  "chamber_pitch": [0.75, -1.5, 0.12], "extend_pitch": [1.22, -0.12, 0.18],
+  "stiffness": 160, "damping": 5, "torque_caps_nm": [75, 60, 22], "stamina_cost": 5
+}

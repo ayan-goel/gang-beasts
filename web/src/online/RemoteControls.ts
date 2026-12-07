@@ -18,7 +18,7 @@ export function bindRemoteControls(canvas: HTMLCanvasElement, feed: MatchFeed, c
   const button = (name: Parameters<InputSampler['setButton']>[0], down: boolean) => {
     try { feed.inputs.setButton(name, down); } catch { feed.inputs.neutralize(); }
   };
-  const press = (name: 'jump' | 'leftHand' | 'rightHand' | 'headbutt', held: boolean) => {
+  const press = (name: 'jump' | 'leftHand' | 'rightHand' | 'headbutt' | 'kick', held: boolean) => {
     button(name,held);
     if (held && performance.now() <= actionSendUntil && !document.hidden) {
       actionSendUntil = -Infinity;
@@ -31,6 +31,8 @@ export function bindRemoteControls(canvas: HTMLCanvasElement, feed: MatchFeed, c
     clearJumpInput: () => button('jump',false),
     setHand: (side,held) => press(side === 0 ? 'leftHand' : 'rightHand',held),
     clearHands: () => { button('leftHand',false); button('rightHand',false); },
+    setKick: held => press('kick',held),
+    clearKick: () => button('kick',false),
     setHeadbutt: held => press('headbutt',held),
     setLift: held => button('lift',held),
   }, () => playing() && document.activeElement === canvas);
