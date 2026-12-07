@@ -14,8 +14,12 @@ impl Duel {
         self.hits
             .retain(|hit| self.vitals[hit.defender as usize].phase == Consciousness::Active);
         let mut damage = [0.; FighterId::ALL.len()];
-        for hit in &self.hits {
-            damage[hit.defender as usize] += hit.damage;
+        for hit in &mut self.hits {
+            let defender = hit.defender as usize;
+            damage[defender] += hit.damage;
+            // The hit readout reports the health cost. The physical impact still uses its full momentum.
+            hit.damage =
+                self.vitals[defender].effective_damage(self.tick, hit.damage, &self.health_rules);
         }
         for &id in self.fighter_ids() {
             let i = id as usize;

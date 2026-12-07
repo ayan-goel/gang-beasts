@@ -17,6 +17,7 @@ pub(crate) struct HealthRules {
     max_ko_ticks: u16,
     wake_health: f32,
     wake_ticks: u16,
+    post_wake_protection_ticks: u16,
     mash_interval_ticks: u16,
     pub(crate) mash_reduction_ticks: u16,
     mash_health: f32,
@@ -36,6 +37,7 @@ impl HealthRules {
             || !(1..=rules.max_ko_ticks).contains(&rules.first_ko_ticks)
             || rules.extra_ko_ticks > rules.max_ko_ticks
             || !(1..=180).contains(&rules.wake_ticks)
+            || !(1..=1800).contains(&rules.post_wake_protection_ticks)
             || !(1..=600).contains(&rules.mash_interval_ticks)
             || !(1..=rules.mash_interval_ticks).contains(&rules.mash_reduction_ticks)
             || !(0.0..=rules.max_health).contains(&rules.mash_health)
@@ -118,6 +120,14 @@ impl Vitals {
         self.wake_presses &= !bit;
     }
 
+    pub(crate) fn effective_damage(self, tick: u64, raw: f32, rules: &HealthRules) -> f32 {
+        if self.knockouts == 0 || self.phase != Consciousness::Active {
+            return raw;
+        }
+        let active_ticks = tick.saturating_sub(self.since_tick);
+        raw * (active_ticks as f32 / f32::from(rules.post_wake_protection_ticks)).min(1.)
+    }
+
     pub(crate) fn waking_effort(self, tick: u64, rules: &HealthRules) -> f32 {
         (tick.saturating_sub(self.since_tick) as f32 / f32::from(rules.wake_ticks)).min(1.)
     }
@@ -129,6 +139,7 @@ impl Vitals {
         rules: &HealthRules,
     ) -> Option<Consciousness> {
         let elapsed = tick - self.since_tick;
+        let damage = self.effective_damage(tick, damage, rules);
         // Inputs are consumed at a completed tick. All buttons share the same
         // cooldown, so a chord, a held heartbeat and a burst of packets cannot stack.
         let pressed = std::mem::take(&mut self.wake_presses) != 0;
@@ -217,7 +228,8 @@ mod tests {
                 vitals.advance(wake + 30, 35., &rules),
                 Some(Consciousness::Active)
             );
-            tick = wake + 31;
+            // Test the escalation cap using full-strength blows after the wake protection ends.
+            tick = wake + 30 + u64::from(rules.post_wake_protection_ticks);
         }
     }
 
@@ -237,5 +249,23 @@ mod tests {
             Some(Consciousness::KnockedOut)
         );
         assert_eq!(fresh.health, 0.);
+    }
+    #[test]
+    fn post_wake_protection_fades_without_restarting_when_hit() {
+        let rules = HealthRules::bundled().unwrap();
+        let mut v = Vitals::new(&rules);
+        assert_eq!(v.advance(1, 40., &rules), Some(Consciousness::KnockedOut));
+        assert_eq!(
+            v.advance(181, 100., &rules),
+            Some(Consciousness::Recovering)
+        );
+        assert_eq!(v.advance(211, 100., &rules), Some(Consciousness::Active));
+        assert_eq!(v.effective_damage(211, 80., &rules), 0.);
+        assert_eq!(v.advance(212, 80., &rules), None);
+        assert!(v.health > 99.);
+        let before = v.health;
+        assert_eq!(v.advance(331, 50., &rules), None);
+        assert_eq!(v.health, before - 25.);
+        assert_eq!(v.advance(451, 40., &rules), Some(Consciousness::KnockedOut));
     }
 }

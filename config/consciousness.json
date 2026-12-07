@@ -9,6 +9,7 @@
   "max_ko_ticks": 540,
   "wake_health": 100.0,
   "wake_ticks": 30,
+  "post_wake_protection_ticks": 240,
   "mash_interval_ticks": 30,
   "mash_reduction_ticks": 3,
   "mash_health": 5.0
