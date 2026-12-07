@@ -74,10 +74,10 @@ impl Duel {
             return;
         }
         if !held {
-            let held_target = self.grips.state(who, hand).map(|g| g.target);
+            let grip = self.grips.state(who, hand);
             self.grips.release(&mut self.world, who, hand);
-            if let Some(target) = held_target {
-                self.throw_if_released(who, target);
+            if let Some(grip) = grip {
+                self.throw_if_released(who, hand, grip);
             }
         }
         let fighter = &mut self.fighters[who as usize];

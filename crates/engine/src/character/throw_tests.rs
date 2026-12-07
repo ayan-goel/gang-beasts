@@ -92,3 +92,41 @@ fn a_knocked_out_fighter_can_be_picked_up_and_thrown() {
     assert!(dropped < 1.2, "a plain release travelled {dropped}");
     assert_eq!(no_tumble, 0.);
 }
+
+#[test]
+fn an_overhead_throw_follows_the_releasing_hand_relative_to_its_support() {
+    let owner = FighterId::First;
+    let target = FighterId::Second;
+    for (side, deck_speed) in [(-1., 0.), (1., 0.), (-1., 5.), (0., 5.)] {
+        let mut game = lifted_victim();
+        for _ in 0..150 {
+            game.step();
+            if pelvis(&game, target).y - pelvis(&game, owner).y > 0.25 {
+                break;
+            }
+        }
+        assert!(pelvis(&game, target).y - pelvis(&game, owner).y > 0.25);
+        let chest = game.fighters[0].bodies[BodyPart::Chest.index()];
+        let heading = game.world.bodies[chest].rotation() * -Vector::z();
+        let forward = vector![heading.x, 0., heading.z].normalize();
+        let right = forward.cross(&Vector::y());
+        game.set_input(owner, [right.x, right.z], true).unwrap();
+        let carriage = right * deck_speed;
+        game.fighters[0].walking.state.support_velocity = carriage.into();
+        let hand = game.fighters[0].bodies[Hand::Right.body().index()];
+        game.world.bodies[hand].set_linvel(carriage + right * (4. * side), true);
+        game.world.bodies[hand].set_angvel(Vector::zeros(), true);
+        let hip = game.fighters[1].bodies[BodyPart::Pelvis.index()];
+        let before = *game.world.bodies[hip].linvel();
+        game.set_hand(owner, Hand::Left, false);
+        assert_eq!(*game.world.bodies[hip].linvel(), before);
+        game.set_hand(owner, Hand::Right, false);
+        let bonus = game.world.bodies[hip].linvel() - before;
+        let intended = if side == 0. { forward } else { right * side };
+        assert!(
+            (bonus.dot(&intended) - game.combat.throw.forward_speed_m_s).abs() < 0.001,
+            "{side}, {deck_speed}: {bonus:?}"
+        );
+        assert!((bonus.y - game.combat.throw.upward_speed_m_s).abs() < 0.001);
+    }
+}

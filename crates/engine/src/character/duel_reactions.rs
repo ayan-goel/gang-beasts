@@ -142,7 +142,13 @@ impl Duel {
     /// Throw `target` if `owner` just let go of its last hold while lifting it
     /// clear of the owner's hips. A single release of one hand while the other
     /// still holds is not a throw, so the bonus applies once per throw.
-    pub(super) fn throw_if_released(&mut self, owner: super::FighterId, target: super::FighterId) {
+    pub(super) fn throw_if_released(
+        &mut self,
+        owner: super::FighterId,
+        hand: crate::Hand,
+        grip: crate::GripState,
+    ) {
+        let target = grip.target;
         let still_holding = [crate::Hand::Left, crate::Hand::Right]
             .into_iter()
             .any(|h| {
@@ -173,10 +179,30 @@ impl Duel {
         let chest =
             &self.world.bodies[self.fighters[owner as usize].bodies[BodyPart::Chest.index()]];
         let facing = chest.rotation() * -Vector::z();
-        let Some(forward) = vector![facing.x, 0., facing.z].try_normalize(1e-3) else {
+        let fighter = &self.fighters[owner as usize];
+        let palm = &self.world.bodies[fighter.bodies[hand.body().index()]];
+        let release_point = palm.position() * Point::from(grip.hand_anchor);
+        // A moving deck already carries both bodies. Only the swing relative to that
+        // support should steer the release assist, or a stationary lift will throw sideways.
+        let motion = palm.velocity_at_point(&release_point)
+            - Vector::from(fighter.walking.state.support_velocity);
+        let swing = vector![motion.x, 0., motion.z];
+        let swing_direction = swing.try_normalize(1e-3);
+        let Some(forward) = vector![facing.x, 0., facing.z]
+            .try_normalize(1e-3)
+            .or(swing_direction)
+        else {
             return;
         };
-        let change = forward * rules.forward_speed_m_s + Vector::y() * rules.upward_speed_m_s;
+        // The wrists can swing back toward the chest during a stationary overhead lift.
+        // Keep its forward toss unless the player is driving the carry or turn.
+        let weight = if fighter.walking.has_movement_input() {
+            (swing.norm() / rules.full_swing_speed_m_s).min(1.)
+        } else {
+            0.
+        };
+        let direction = forward.lerp(&swing_direction.unwrap_or(forward), weight);
+        let change = direction * rules.forward_speed_m_s + Vector::y() * rules.upward_speed_m_s;
         // Mass-proportional impulses give every limb the same velocity change,
         // so the body flies as a unit instead of being torn at the joints.
         for &body in &self.fighters[target as usize].bodies {

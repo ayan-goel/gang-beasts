@@ -59,6 +59,7 @@ pub(crate) struct ToneTuning {
 #[serde(deny_unknown_fields)]
 pub(crate) struct ThrowTuning {
     pub forward_speed_m_s: f32,
+    pub full_swing_speed_m_s: f32,
     pub upward_speed_m_s: f32,
     /// How far above the lifter's pelvis the target's pelvis must be.
     pub minimum_lift_m: f32,
@@ -178,6 +179,7 @@ impl CombatTuning {
             && (1..=180).contains(&r.stagger_ticks)
             && r.steady_ticks <= 600
             && within(t.throw.forward_speed_m_s, 0., 8.)
+            && within(t.throw.full_swing_speed_m_s, 0.5, 12.)
             && within(t.throw.upward_speed_m_s, 0., 6.)
             && within(t.throw.minimum_lift_m, 0., 1.5)
             && t.throw.tumble_ticks <= 180
