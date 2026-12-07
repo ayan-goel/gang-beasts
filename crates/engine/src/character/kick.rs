@@ -15,6 +15,7 @@ struct Rules {
     torque_caps_nm: [f32; 3],
     stamina_cost: f32,
     drop: DropRules,
+    slide: SlideRules,
 }
 
 #[derive(Clone, Copy, serde::Deserialize)]
@@ -31,6 +32,15 @@ pub(super) struct DropRules {
     pub miss_damage_per_n_s: f32,
 }
 
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SlideRules {
+    hold_ticks: u8,
+    duration_ticks: u8,
+    minimum_speed_m_s: f32,
+    leg_pitch: [f32; 3],
+}
+
 struct Dive {
     age: u8,
     attack: u64,
@@ -45,6 +55,7 @@ pub(super) struct Kick {
     left: bool,
     attack: u64,
     charge: u8,
+    slide_left: u8,
     spent_jump: bool,
     dive: Option<Dive>,
     pub miss_damage: f32,
@@ -75,6 +86,17 @@ impl Kick {
         {
             return Err(CharacterError::Invalid("invalid kick timing or effort"));
         }
+        if !(2..=rules.chamber_ticks).contains(&rules.slide.hold_ticks)
+            || !(1..=90).contains(&rules.slide.duration_ticks)
+            || !(0.5..=6.).contains(&rules.slide.minimum_speed_m_s)
+            || !rules
+                .slide
+                .leg_pitch
+                .into_iter()
+                .all(|a| (-2.4..=1.5).contains(&a))
+        {
+            return Err(CharacterError::Invalid("invalid slide settings"));
+        }
         let d = rules.drop;
         if !(2..=rules.chamber_ticks).contains(&d.hold_ticks)
             || !(1..=90).contains(&d.strike_ticks)
@@ -96,6 +118,7 @@ impl Kick {
             left: false,
             attack: 0,
             charge: 0,
+            slide_left: 0,
             spent_jump: false,
             dive: None,
             miss_damage: 0.,
@@ -110,11 +133,13 @@ impl Kick {
         self.pending |= held && !self.held && self.age == 0 && self.dive.is_none();
         self.held = held;
         if !held {
+            self.slide_left = 0;
             self.charge = 0;
         }
     }
 
     pub fn clear(&mut self) {
+        self.slide_left = 0;
         self.held = false;
         self.charge = 0;
         self.pending = false;
@@ -134,6 +159,32 @@ impl Kick {
             [LeftThigh, LeftShin, LeftFoot]
         } else {
             [RightThigh, RightShin, RightFoot]
+        }
+    }
+
+    pub fn sliding(&self) -> bool {
+        self.slide_left > 0
+    }
+
+    pub fn try_slide(
+        &mut self,
+        walking: &super::walking_controller::WalkingController,
+        velocity: Vector<Real>,
+    ) {
+        let rules = &self.rules.slide;
+        if self.held
+            && self.age > 0
+            && self.age <= self.rules.chamber_ticks
+            && self.charge >= rules.hold_ticks - 1
+            && walking.running()
+            && !walking.jumping()
+            && walking.state.feet.contains(&true)
+        {
+            let relative = velocity - Vector::from(walking.state.support_velocity);
+            if relative.dot(&walking.movement_intent()) >= rules.minimum_speed_m_s {
+                self.slide_left = rules.duration_ticks;
+                self.age = self.rules.chamber_ticks + self.rules.extend_ticks + 1;
+            }
         }
     }
 
@@ -213,7 +264,13 @@ impl Kick {
             });
             self.age = 0;
         }
-        if self.dive.is_some() {
+        if self.dive.is_some() || self.sliding() {
+            let pitch = if self.sliding() {
+                self.slide_left -= 1;
+                self.rules.slide.leg_pitch
+            } else {
+                drop.leg_pitch
+            };
             for leg in [
                 [BodyPart::LeftThigh, BodyPart::LeftShin, BodyPart::LeftFoot],
                 [
@@ -222,7 +279,7 @@ impl Kick {
                     BodyPart::RightFoot,
                 ],
             ] {
-                self.pose_leg(leg, drop.leg_pitch, 1., definition, motors, targets);
+                self.pose_leg(leg, pitch, 1., definition, motors, targets);
             }
             return;
         }

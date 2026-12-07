@@ -30,8 +30,9 @@ impl MotorPresets {
         walking: &mut WalkingController,
         hands: &mut Hands,
         enabled: bool,
+        coasting: bool,
     ) -> [Rotation<Real>; 14] {
-        let mut targets = walking.advance_frame(rig, enabled);
+        let mut targets = walking.advance_frame(rig, enabled, coasting);
         self.blend(motors, walking.state.motor_strength);
         if enabled && walking.state.recovery_strength == 0.0 {
             arm_pose::apply(

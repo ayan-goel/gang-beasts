@@ -123,3 +123,82 @@ fn a_worn_down_fighter_can_knock_itself_out_on_a_missed_dropkick() {
     }
     panic!("missed the opponent but never paid the landing cost");
 }
+
+#[test]
+fn holding_kick_on_a_run_coasts_into_a_low_slide_then_returns_control() {
+    let id = FighterId::First;
+    let mut game = Duel::skyline(crate::PhysicsConfig::default()).unwrap();
+    for _ in 0..60 {
+        game.step();
+    }
+    game.set_input(id, [0., -1.], true).unwrap();
+    for _ in 0..42 {
+        game.step();
+    }
+    let hip = game.fighters[0].bodies[BodyPart::Pelvis.index()];
+    let start = *game.world.bodies[hip].translation();
+    game.set_kick(id, true);
+    let mut coasting = 0;
+    let mut lowest = start.y;
+    for _ in 0..38 {
+        game.step();
+        if game.fighters[0].kick.sliding() && game.fighters[0].walking.state.acceleration == [0.; 3]
+        {
+            coasting += 1;
+        }
+        lowest = lowest.min(game.world.bodies[hip].translation().y);
+        assert!(game.fighters[0].kick.drop_attack().is_none());
+    }
+    let distance = start.z - game.world.bodies[hip].translation().z;
+    assert!(
+        coasting > 15 && distance > 0.6 && lowest < start.y - 0.18,
+        "coasting {coasting} ticks, travelled {distance}, hips {} to {lowest}",
+        start.y
+    );
+    game.clear_kick(id);
+    game.set_input(id, [1., 0.], false).unwrap();
+    let before = game.world.bodies[hip].translation().x;
+    for _ in 0..180 {
+        game.step();
+    }
+    assert!(!game.fighters[0].kick.sliding());
+    assert!(game.world.bodies[hip].translation().x > before + 1.);
+}
+
+#[test]
+fn a_slide_requires_a_held_running_kick_and_clears_on_release_or_focus_loss() {
+    let id = FighterId::First;
+    for (running, hold, clear) in [
+        (false, true, false),
+        (true, false, false),
+        (true, true, false),
+        (true, true, true),
+    ] {
+        let mut g = Duel::skyline(crate::PhysicsConfig::default()).unwrap();
+        for _ in 0..60 {
+            g.step();
+        }
+        g.set_input(id, [0., -1.], running).unwrap();
+        for _ in 0..42 {
+            g.step();
+        }
+        g.set_kick(id, true);
+        if !hold {
+            g.set_kick(id, false);
+        }
+        for _ in 0..10 {
+            g.step();
+        }
+        assert_eq!(g.fighters[0].kick.sliding(), running && hold);
+        if clear {
+            g.clear_kick(id);
+        } else {
+            g.set_kick(id, false);
+        }
+        assert!(!g.fighters[0].kick.sliding());
+        for _ in 0..30 {
+            g.step();
+            assert!(!g.fighters[0].kick.sliding());
+        }
+    }
+}

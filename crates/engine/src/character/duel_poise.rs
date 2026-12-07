@@ -78,6 +78,7 @@ impl Duel {
             };
             if self.vitals[i].phase != Consciousness::Active
                 || fighter.walking.state.recovery_strength > 0.
+                || fighter.kick.sliding()
                 || self.pulls[i].held
                 || [Hand::Left, Hand::Right]
                     .into_iter()

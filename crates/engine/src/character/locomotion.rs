@@ -173,6 +173,7 @@ impl LocomotionRagdoll {
             &mut self.controller,
             &mut self.hands,
             enabled,
+            false,
         );
         self.pose.step_with_targets(&targets);
     }

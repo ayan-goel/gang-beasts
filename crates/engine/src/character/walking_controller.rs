@@ -89,6 +89,10 @@ impl WalkingController {
     pub(super) fn movement_intent(&self) -> Vector<Real> {
         self.intent
     }
+    pub fn running(&self) -> bool {
+        self.running && self.has_movement_input()
+    }
+
     pub fn has_movement_input(&self) -> bool {
         self.intent.norm_squared() > 0.
     }
@@ -147,9 +151,14 @@ impl WalkingController {
     }
     #[cfg(test)]
     pub fn advance(&mut self, rig: &mut PassiveRagdoll, enabled: bool) -> [Rotation<Real>; 14] {
-        self.advance_frame(&mut rig.frame(), enabled)
+        self.advance_frame(&mut rig.frame(), enabled, false)
     }
-    pub fn advance_frame(&mut self, rig: &mut WriteRig<'_>, enabled: bool) -> [Rotation<Real>; 14] {
+    pub fn advance_frame(
+        &mut self,
+        rig: &mut WriteRig<'_>,
+        enabled: bool,
+        coasting: bool,
+    ) -> [Rotation<Real>; 14] {
         self.sampled_motion = false;
         let idle = self.intent.norm_squared() == 0.0 && self.braking_ticks == 0;
         self.braking_ticks = self.braking_ticks.saturating_sub(1);
@@ -181,6 +190,27 @@ impl WalkingController {
         });
         self.state.feet = supports.map(|support| support.is_some());
         let count = supports.iter().flatten().count();
+        let support_velocity = || {
+            supports
+                .iter()
+                .flatten()
+                .fold(Vector::zeros(), |sum, support| sum + support.velocity)
+                / count.max(1) as f32
+        };
+        if coasting {
+            self.state.support_velocity = support_velocity().into();
+            // A slide carries the run-up through contact and friction. Ground drive or a
+            // queued jump would add momentum while the fighter is sitting on the deck.
+            self.jump.clear_input();
+            self.step_approach = Default::default();
+            self.swing_completion.finish();
+            self.pose_motion = Default::default();
+            self.support_motion = Default::default();
+            self.reversal = Default::default();
+            self.blend = 0.;
+            self.state.motor_strength = 0.;
+            return [Rotation::identity(); 14];
+        }
         let trunk_up = [BodyPart::Pelvis, BodyPart::Chest, BodyPart::Head]
             .map(|p| (rig.world.bodies[rig.parts.bodies[p.index()]].rotation() * Vector::y()).y)
             .into_iter()
@@ -261,11 +291,7 @@ impl WalkingController {
         if !idle {
             self.state.motor_strength = 1.0;
         }
-        let surface = supports
-            .iter()
-            .flatten()
-            .fold(Vector::zeros(), |sum, support| sum + support.velocity)
-            / count as f32;
+        let surface = support_velocity();
         self.state.support_velocity = surface.into();
         let mut velocity = Vector::zeros();
         let mut center = Vector::zeros();

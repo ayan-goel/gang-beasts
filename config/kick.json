@@ -2,6 +2,10 @@
   "chamber_ticks": 7, "extend_ticks": 12, "recovery_ticks": 19,
   "chamber_pitch": [0.75, -1.5, 0.12], "extend_pitch": [1.22, -0.12, 0.18],
   "stiffness": 160, "damping": 5, "torque_caps_nm": [75, 60, 22], "stamina_cost": 5,
+  "slide": {
+    "hold_ticks": 5, "duration_ticks": 34, "minimum_speed_m_s": 2.0,
+    "leg_pitch": [1.42, -0.35, 0.12]
+  },
   "drop": {
     "hold_ticks": 3, "strike_ticks": 34, "recovery_ticks": 23, "extra_stamina": 9,
     "leg_pitch": [1.44, -0.12, 0.2], "forward_boost_m_s": 1.45,

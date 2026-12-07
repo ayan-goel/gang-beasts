@@ -147,6 +147,7 @@ impl Fighter {
             &mut self.walking,
             &mut self.hands,
             true,
+            self.kick.sliding(),
         );
         // Only on the ground and outside get-ups: hanging, climbing, mid-air
         // reaches and the scripted get-up were tuned around loose arms.
@@ -181,6 +182,10 @@ impl Fighter {
         if !pulling
             && (self.walking.state.recovery_strength == 0. || self.kick.drop_rules().is_some())
         {
+            self.kick.try_slide(
+                &self.walking,
+                *rig.world.bodies[self.bodies[BodyPart::Pelvis.index()]].linvel(),
+            );
             self.kick.drive(
                 definition,
                 &mut self.motors,
@@ -230,7 +235,7 @@ impl Fighter {
             &mut rig,
             &self.motors,
             &targets,
-            Some(&mut self.balance),
+            (!self.kick.sliding()).then_some(&mut self.balance),
             true,
         );
     }
