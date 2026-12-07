@@ -63,6 +63,39 @@ pub(super) fn drive(
     }
 }
 
+pub(super) fn handstand(
+    world: &mut PhysicsWorld,
+    bodies: &[RigidBodyHandle; 15],
+    landing: &Landing,
+    crossing: bool,
+    cap: f32,
+    tuning: MantleTuning,
+    gravity_y: f32,
+) {
+    let mass: f32 = bodies.iter().map(|&h| world.bodies[h].mass()).sum();
+    let edge = landing.edge + landing.lateral;
+    // Bring the legs up outside the wall first. Their inward swing then pivots the
+    // body around the existing hand joint until the player chooses to release it.
+    let (hip_depth, shin_depth) = if crossing {
+        (0.22, 0.75)
+    } else {
+        (-0.40, -0.66)
+    };
+    for (part, depth, height, share) in [
+        (BodyPart::Pelvis, hip_depth, 0.55, 0.4),
+        (BodyPart::LeftShin, shin_depth, 0.88, 0.3),
+        (BodyPart::RightShin, shin_depth, 0.88, 0.3),
+    ] {
+        let body = &world.bodies[bodies[part.index()]];
+        let goal = edge + landing.inward * depth + Vector::y() * height;
+        let target_velocity = world.bodies[landing.body].velocity_at_point(&goal)
+            + ((goal - body.center_of_mass()) * 5.).cap_magnitude(tuning.speed_m_s);
+        let force = ((target_velocity - body.linvel()) * 8. - Vector::y() * gravity_y) * mass;
+        world.bodies[bodies[part.index()]]
+            .apply_impulse(force.cap_magnitude(cap) * (share * TICK_SECONDS), true);
+    }
+}
+
 pub(super) fn tuck(
     definition: &CharacterDefinition,
     targets: &mut [Rotation<Real>; 14],

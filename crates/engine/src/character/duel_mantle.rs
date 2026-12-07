@@ -5,6 +5,7 @@ use rapier3d::prelude::*;
 #[derive(Clone, Copy, Default)]
 pub(super) struct Pull {
     pub held: bool,
+    pub handstand: bool,
     support: Option<RigidBodyHandle>,
     crossing: bool,
     driven_ticks: u16,
@@ -49,6 +50,7 @@ impl Duel {
             *pull = Pull {
                 held: true,
                 support: Some(landing.body),
+                handstand: pull.handstand,
                 ..Default::default()
             };
         }
@@ -63,7 +65,8 @@ impl Duel {
         pull.crossing |= height > 0.2;
         // Shallow torso contact can tip back off the lip as the hands release.
         // Keep the grip until the pelvis has room for the grounded get-up.
-        if pull.crossing
+        if !pull.handstand
+            && pull.crossing
             && height > 0.12
             && depth > 0.38
             && fighter.weight_on(&self.world, landing.body)
@@ -87,6 +90,18 @@ impl Duel {
         } else {
             tuning.one_hand_force_n
         };
+        if pull.handstand {
+            super::super::mantle_drive::handstand(
+                &mut self.world,
+                &fighter.bodies,
+                &landing,
+                pull.crossing,
+                cap,
+                tuning,
+                self.physics.gravity_y,
+            );
+            return true;
+        }
         super::super::mantle_drive::drive(
             &mut self.world,
             &fighter.bodies,

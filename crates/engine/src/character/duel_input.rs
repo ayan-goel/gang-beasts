@@ -30,6 +30,9 @@ impl Duel {
     }
     pub fn set_headbutt(&mut self, who: FighterId, held: bool) {
         self.vitals[who as usize].wake_input(WakeButton::Headbutt, held);
+        if !held {
+            self.pulls[who as usize].handstand = false;
+        }
         if !held
             || (self.accepts_input(who)
                 && self.fighters[who as usize].walking.state.recovery_strength == 0.)
@@ -42,6 +45,7 @@ impl Duel {
     pub fn clear_headbutt(&mut self, who: FighterId) {
         self.vitals[who as usize].cancel_wake_input(WakeButton::Headbutt);
         self.fighters[who as usize].headbutt.clear_input();
+        self.pulls[who as usize].handstand = false;
     }
     pub fn set_lift(&mut self, who: FighterId, held: bool) {
         self.lifting[who as usize] = held && self.accepts_input(who);
@@ -49,14 +53,17 @@ impl Duel {
     pub fn set_jump(&mut self, who: FighterId, held: bool) {
         self.vitals[who as usize].wake_input(WakeButton::Jump, held);
         if self.accepts_input(who) {
-            if held {
-                self.pulls[who as usize].held = true;
-            } else {
-                self.pulls[who as usize] = Default::default();
-            }
             let on_lip = [Hand::Left, Hand::Right]
                 .into_iter()
                 .any(|h| self.grips.lip_anchor(who, h).is_some());
+            let pull = &mut self.pulls[who as usize];
+            if held && !pull.held {
+                pull.held = true;
+                pull.handstand =
+                    on_lip && self.vitals[who as usize].button_held(WakeButton::Headbutt);
+            } else if !held {
+                *pull = Default::default();
+            }
             if held && on_lip {
                 self.fighters[who as usize].walking.clear_jump_input();
             } else {

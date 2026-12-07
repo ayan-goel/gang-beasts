@@ -110,6 +110,10 @@ impl Vitals {
         }
     }
 
+    pub(crate) fn button_held(&self, button: WakeButton) -> bool {
+        self.held_buttons & (1 << button as u8) != 0
+    }
+
     pub(crate) fn wake_input(&mut self, button: WakeButton, down: bool) {
         let bit = 1 << button as u8;
         if down {

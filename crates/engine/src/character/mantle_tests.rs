@@ -170,3 +170,61 @@ fn opposite_steering_moves_the_hips_along_the_lip_during_a_one_hand_pull() {
         "hip positions {positions:?}"
     );
 }
+
+#[test]
+fn handstand_swings_both_feet_over_the_lip_until_the_player_lets_go() {
+    let mut both =
+        super::ledge_tests::falling_at(&[Hand::Left, Hand::Right], 0.57, std::f32::consts::PI);
+    for _ in 0..100 {
+        both.step();
+    }
+    assert_eq!(both.arena_grip(CORAL, Hand::Right), Some(1));
+    for mut g in [hanging(), both] {
+        g.set_headbutt(CORAL, true);
+        for _ in 0..3 {
+            g.step();
+        }
+        g.set_jump(CORAL, true);
+        let mut ready = 0;
+        for _ in 0..200 {
+            g.step();
+            let poses = g.body_states(CORAL);
+            let head = poses[BodyPart::Head.index()].state.position;
+            let over = [BodyPart::LeftFoot, BodyPart::RightFoot]
+                .iter()
+                .all(|part| {
+                    let foot = poses[part.index()].state.position;
+                    foot[1] > head[1] + 0.12 && foot[2] > -9.65
+                });
+            assert!(
+                [Hand::Left, Hand::Right]
+                    .iter()
+                    .any(|&h| g.arena_grip(CORAL, h) == Some(1))
+            );
+            ready = if over { ready + 1 } else { 0 };
+            if ready >= 5 {
+                break;
+            }
+        }
+        assert!(ready >= 5, "legs never crossed above the head");
+        for h in [Hand::Left, Hand::Right] {
+            g.set_hand(CORAL, h, false);
+        }
+        g.set_jump(CORAL, false);
+        g.set_headbutt(CORAL, false);
+        for _ in 0..180 {
+            g.step();
+        }
+        assert!(hips(&g)[1] > 0.55 && hips(&g)[2] > -10.);
+        assert!(g.fighters[0].walking.state.feet.contains(&true));
+    }
+}
+
+#[test]
+fn pressing_headbutt_after_jump_keeps_the_ordinary_pull() {
+    let mut g = hanging();
+    g.set_jump(CORAL, true);
+    g.set_headbutt(CORAL, true);
+    g.step();
+    assert!(!g.pulls[0].handstand);
+}

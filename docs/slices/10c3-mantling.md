@@ -27,3 +27,7 @@ The versioned grip configuration sets a 760 N ceiling for one hand, 960 N for tw
 | Passenger load | A second physical fighter hangs from the climber. Both grips persist through the comparison window. After 18 ticks the solo climber is at least 6 cm higher. |
 
 Native reproduction: `cargo test --release --locked -p brawler-engine --lib mantle_`. Browser reproduction: `npm --prefix web run test:e2e -- skyline-mantle.spec.ts`. Network latency cases and human rescue playtests remain open.
+
+### Handstand mantle
+
+Keep a grip on the lip, hold headbutt and then hold jump. The hands bear the load while the shins swing up and inward. Release both grips once the feet pass over the landing. The hold uses the same stamina, clearance and break limits as a normal pull. The input order and manual release follow the community guides [The Moves of Gang Beasts](https://steamcommunity.com/sharedfiles/filedetails/?id=2026772241) and [Gang Beasts Controls + Moves](https://steamcommunity.com/sharedfiles/filedetails/?id=2693889024).
