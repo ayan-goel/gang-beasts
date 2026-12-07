@@ -32,7 +32,7 @@ impl Duel {
 
             let loaded = [BodyPart::LeftFoot, BodyPart::RightFoot].map(|part| {
                 let sole = &self.world.bodies[fighter.bodies[part.index()]];
-                floor_impulse(&self.world, sole.colliders()[0]) >= 0.25
+                floor_load(&self.world, sole.colliders()[0]).impulse >= 0.25
             });
             // Require a new load on a sole. The cooldown coalesces a two-foot plant
             // and suppresses rapid contact chatter on a dragging foot.
@@ -45,38 +45,63 @@ impl Duel {
         }
     }
 
-    /// Most recent qualifying fixed-surface landing, as round tick and upward impulse in N·s.
+    /// Most recent qualifying landing on a solid deck, as round tick and upward impulse in N·s.
     pub fn last_landing(&self, id: FighterId) -> Option<(u64, u8)> {
         self.landings[id as usize]
     }
 
-    pub(super) fn record_landings(&mut self, approach: &[f32; 8]) {
+    pub(super) fn record_landings(&mut self, approach: &[f32; 8]) -> [f32; 8] {
+        let mut damage = [0.; 8];
+        let moving_deck = self.world.has_active_kinematics();
         for &id in self.fighter_ids() {
             let slot = id as usize;
             let last = self.landings[slot];
             // Resting weight and rolling contacts can span many solves. Require downward
             // motion before impact and give each fall a quarter second to settle.
-            if approach[slot] > -1.5 || last.is_some_and(|(tick, _)| self.tick - tick < 15) {
+            if (!moving_deck && approach[slot] > -1.5)
+                || last.is_some_and(|(tick, _)| self.tick - tick < 15)
+            {
                 continue;
             }
             let rig = &self.fighters[slot].bodies;
             if !self.world.bodies[rig[BodyPart::Pelvis.index()]].is_enabled() {
                 continue;
             }
-            let impulse: f32 = rig
-                .iter()
-                .flat_map(|&h| self.world.bodies[h].colliders())
-                .map(|&handle| floor_impulse(&self.world, handle))
-                .sum();
-            if impulse >= 12. {
-                self.landings[slot] = Some((self.tick, impulse.round().min(255.) as u8));
+            let mut load = FloorLoad::default();
+            for handle in rig.iter().flat_map(|&h| self.world.bodies[h].colliders()) {
+                let part = floor_load(&self.world, *handle);
+                load.impulse += part.impulse;
+                load.weighted_surface_velocity += part.weighted_surface_velocity;
+            }
+            if load.impulse < 12. {
+                continue;
+            }
+            let closing = load.weighted_surface_velocity / load.impulse - approach[slot];
+            if closing < 1.5 {
+                continue;
+            }
+            self.landings[slot] = Some((self.tick, load.impulse.round().min(255.) as u8));
+            // A missed dive already assesses its own landing. All limbs of an ordinary
+            // fall share this contact event so knees buckling cannot charge it again.
+            if self.fighters[slot].kick.drop_rules().is_none() {
+                let rules = &self.combat.landing;
+                let excess = (closing - rules.safe_speed_m_s).max(0.);
+                let absorbed = (load.impulse / rules.full_impulse_n_s).min(1.);
+                damage[slot] = (excess * rules.damage_per_m_s * absorbed).min(rules.maximum_damage);
             }
         }
+        damage
     }
 }
 
-fn floor_impulse(world: &PhysicsWorld, limb: rapier3d::prelude::ColliderHandle) -> f32 {
-    let mut up = 0.;
+#[derive(Default)]
+struct FloorLoad {
+    impulse: f32,
+    weighted_surface_velocity: f32,
+}
+
+fn floor_load(world: &PhysicsWorld, limb: rapier3d::prelude::ColliderHandle) -> FloorLoad {
+    let mut load = FloorLoad::default();
     for pair in world
         .narrow_phase
         .contact_pairs_with(limb)
@@ -93,7 +118,7 @@ fn floor_impulse(world: &PhysicsWorld, limb: rapier3d::prelude::ColliderHandle) 
             || !surface.is_enabled()
             || surface
                 .parent()
-                .is_some_and(|h| !world.bodies[h].is_fixed())
+                .is_some_and(|h| world.bodies[h].is_dynamic())
         {
             continue;
         }
@@ -104,9 +129,25 @@ fn floor_impulse(world: &PhysicsWorld, limb: rapier3d::prelude::ColliderHandle) 
                 manifold.data.normal.y
             };
             if normal_y >= 0.7 {
-                up += normal_y * manifold.points.iter().map(|p| p.data.impulse).sum::<f32>();
+                for point in &manifold.points {
+                    let impulse = normal_y * point.data.impulse;
+                    load.impulse += impulse;
+                    if let Some(deck) = surface
+                        .parent()
+                        .map(|h| &world.bodies[h])
+                        .filter(|b| b.is_kinematic())
+                    {
+                        let local = if first {
+                            point.local_p2
+                        } else {
+                            point.local_p1
+                        };
+                        let at = surface.position() * local;
+                        load.weighted_surface_velocity += impulse * deck.velocity_at_point(&at).y;
+                    }
+                }
             }
         }
     }
-    up
+    load
 }

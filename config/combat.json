@@ -47,6 +47,12 @@
       4.0
     ]
   },
+  "landing": {
+    "safe_speed_m_s": 5.5,
+    "full_impulse_n_s": 65.0,
+    "damage_per_m_s": 5.0,
+    "maximum_damage": 60.0
+  },
   "throw": {
     "forward_speed_m_s": 3.0,
     "full_swing_speed_m_s": 3.0,

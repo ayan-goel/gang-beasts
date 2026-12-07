@@ -22,6 +22,10 @@ pub(crate) struct PhysicsWorld {
 }
 
 impl PhysicsWorld {
+    pub fn has_active_kinematics(&self) -> bool {
+        !self.islands.active_kinematic_bodies().is_empty()
+    }
+
     #[cfg(test)]
     pub fn remove_collider(&mut self, handle: ColliderHandle) -> Option<Collider> {
         self.colliders

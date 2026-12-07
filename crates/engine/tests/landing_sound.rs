@@ -31,6 +31,11 @@ fn a_jump_lands_once_after_descent_and_ordinary_walking_stays_quiet() {
             }
         }
         assert_eq!(events.len(), 1, "{events:?}");
+        assert_eq!(
+            game.vitals(coral).health,
+            100.,
+            "ordinary jumps land safely"
+        );
         assert_ne!(game.last_landing(coral), prior);
         assert_eq!(game.last_landing(blue), None);
     }
