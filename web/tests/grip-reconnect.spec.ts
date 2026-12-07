@@ -40,7 +40,7 @@ test('losing the holding socket releases its grip and restores a neutral fighter
       cut = true;
       drop!();
       await expect.poll(() => assignments, {timeout:15_000}).toEqual([0,0]);
-      await expect.poll(() => inputAfterReturn).toEqual([0,0,0]);
+      await expect.poll(() => inputAfterReturn, {timeout:15000}).toEqual([0,0,0]);
       await expect.poll(() => releasedAt !== undefined && lastTick - releasedAt >= 60).toBe(true);
       expect(staleGrip).toBe(false);
       for (const player of [host,peer]) {

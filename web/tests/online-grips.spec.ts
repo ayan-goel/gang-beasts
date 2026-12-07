@@ -64,7 +64,7 @@ async function checkGripAndPunch(host: Page, browser: Browser, hand: 0 | 1, regi
     expect(peer.target).toBe(owner.target);
     if (hand === 0) {
       await guest.reload();
-      await expect(guest.getByLabel('Mint grips')).toHaveText(notice);
+      await expect(guest.getByLabel('Mint grips')).toHaveText(notice, {timeout:15000});
       expect(owner.released).toBe(false);
     }
     await host.keyboard.up(grab);

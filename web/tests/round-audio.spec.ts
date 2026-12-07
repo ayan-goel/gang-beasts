@@ -12,7 +12,7 @@ test('the local countdown, ring-outs and match result sound once through a first
     await expect.poll(async () => (await roundPitches(page)).filter(hz => hz === 660).length).toBe(round);
     await page.keyboard.down('ShiftLeft');
     await page.keyboard.down('KeyA');
-    try { await expect(page.getByLabel('Blue score')).toHaveText(String(round),{timeout:25000}); }
+    try { await expect(page.getByRole('region',{name:'Scoreboard',exact:true}).getByLabel('Blue score')).toHaveText(String(round),{timeout:25000}); }
     finally { await page.keyboard.up('KeyA'); await page.keyboard.up('ShiftLeft'); }
   }
   await expect(page.getByRole('heading',{name:'Blue wins the series!'})).toBeVisible({timeout:15000});
@@ -43,7 +43,9 @@ test('both private clients hear a scored round and reconnecting during results k
     disconnect();
     await expect.poll(() => connections).toBe(2);
     await expect(host.getByLabel('Round phase')).toHaveText('Round results');
+    expect(await roundPitches(host)).toEqual([440,440,660,554]);
     await expect(host.getByLabel('Round number')).toHaveText('Round 2',{timeout:15000});
-    await expect.poll(() => roundPitches(host)).toEqual([440,440,660,554,440]);
+    await expect(host.getByLabel('Round phase')).toHaveText('Playing',{timeout:10000});
+    await expect.poll(() => roundPitches(host)).toEqual([440,440,660,554,440,440,440,660]);
   });
 });

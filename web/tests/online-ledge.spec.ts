@@ -53,8 +53,8 @@ async function walkOntoWestPanel(host: Page) {
         !Buffer.isBuffer(message) || message[0] !== 1) { forward(() => server.send(message)); return; }
       const x = latest.bodies.get(3)!.position[0];
       if (stage === 'out' && x <= -10.76) stage = 'back';
-      if (stage === 'back' && x >= -10.38) stage = 'parked';
-      const direction = stage === 'out' ? -1 : stage === 'back' ? Math.min(.8, Math.max(.12, (-10.38-x)*2)) : 0;
+      if (stage === 'back' && x >= -10.5) stage = 'parked';
+      const direction = stage === 'out' ? -1 : stage === 'back' ? Math.min(.8, Math.max(.12, (-10.5-x)*2)) : 0;
       const outgoing = Buffer.from(message);
       outgoing.writeInt8(Math.round(127*direction),10);
       outgoing.writeInt8(0,11);
@@ -72,7 +72,8 @@ test('a player catches the roof after the west collapse and pulls up in both vie
     await expect.poll(() => states[0]!.tick, {timeout: 125_000, intervals:[250]}).toBeGreaterThanOrEqual(7120);
     await host.keyboard.down('KeyJ');
     await host.keyboard.down('KeyK');
-    await expect.poll(() => states.every(s => s.heldBelow), {timeout: 7000, intervals:[40]}).toBe(true);
+    await expect.poll(() => states.map(s => ({tick:s.tick, x:s.x, y:s.y, heldBelow:s.heldBelow})),
+      {timeout:7000,intervals:[40]}).toEqual(states.map(() => expect.objectContaining({heldBelow:true})));
     await expect(host.getByText('Hold Space to pull up', {exact: true})).toHaveCount(0);
     await expect(guest.getByLabel('Mint grips')).toContainText('roof edge');
     await expect(guest.getByText('Hold Space to pull up', {exact: true})).toHaveCount(0);
@@ -96,7 +97,7 @@ test('a player catches the roof after the west collapse and pulls up in both vie
     }
     await expect(host.getByText('Hold Space to pull up', {exact: true})).toHaveCount(0);
     for (const [i, page] of views.entries()) {
-      const hidden = await silhouettePixels(page, hangFrames[i]!, [243, 142, 102]);
+      const hidden = await silhouettePixels(page, hangFrames[i]!, [255, 80, 71]);
       expect(hidden.count).toBeGreaterThan(40);
       expect(hidden.height).toBeGreaterThan(8);
     }

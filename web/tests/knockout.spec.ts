@@ -37,8 +37,12 @@ test('real strikes, unconscious fall and physical get-up agree with native acros
       });
     } finally { duel.free(); }
   }, trace.map(({direction,taps}) => ({direction,taps})));
-  const timeline = frames.flatMap((f, i) => f.changes.map(([id,phase]) => [i+1,id,phase]));
-  expect(timeline).toEqual([[396,1,'knocked_out'],[576,1,'recovering'],[606,1,'active']]);
+  const timeline = frames.flatMap((f, i) => f.changes.map(([id,phase]) => ({tick:i+1,id,phase})));
+  expect(timeline.map(({id,phase}) => [id,phase])).toEqual([[1,'knocked_out'],[1,'recovering'],[1,'active']]);
+  expect(timeline[0]!.tick).toBe(138);
+  const recoveryTick = timeline[1]!.tick;
+  expect(recoveryTick - timeline[0]!.tick).toBe(180);
+  expect(timeline[2]!.tick - recoveryTick).toBe(30);
   for (const [index, frame] of frames.entries()) {
     if (!frame.changes.length) continue;
     // Check the transition tick and the first solve under the new motor policy.
@@ -69,7 +73,7 @@ test('real strikes, unconscious fall and physical get-up agree with native acros
   }
   expect(maximumHealthError).toBeLessThan(1e-5);
   expect(maximumBodyError).toBeLessThan(1e-5);
-  expect(frames[575]!.bodies[1]![29]!).toBeLessThan(0.4);
+  expect(frames[recoveryTick-2]!.bodies[1]![29]!).toBeLessThan(0.4);
   expect(frames[780]!.bodies[1]![29]!).toBeGreaterThan(0.75);
 });
 

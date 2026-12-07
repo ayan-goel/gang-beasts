@@ -20,6 +20,7 @@ test('both players see the opponent carry swing momentum through an airborne rel
     await expect(host.getByText('Hold E to lift. Release your gripping hands to throw.')).toHaveCount(0);
     await expect(guest.getByText('Hold J or K to grab back with a free hand.')).toHaveCount(0);
     const base = owner.at(-1)!;
+    await host.keyboard.down('KeyD');
     await host.keyboard.down('KeyE');
     await expect.poll(() => {
       const latest = owner.at(-1)!;
@@ -28,6 +29,7 @@ test('both players see the opponent carry swing momentum through an airborne rel
     await host.keyboard.up('KeyJ');
     await host.keyboard.up('KeyK');
     await host.keyboard.up('KeyE');
+    await host.keyboard.up('KeyD');
     for (const samples of views) {
       const released = () => samples.find(s => s.tick > base.tick && free(s));
       await expect.poll(() => {

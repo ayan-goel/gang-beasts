@@ -4,7 +4,7 @@ import { expect, test } from './support/skylineTest';
 // The local warning follows 5,400 physics ticks on the render clock. Use the Mac GPU for this real-time scene.
 if (process.platform === 'darwin') test.use({launchOptions:{args:['--use-gl=angle','--use-angle=metal']}});
 
-test('muting Skyline persists on reload and into private rooms', async ({page}) => {
+test('local mute survives a reload and a visit to private rooms', async ({page}) => {
   await page.goto('/play/');
   const mute = page.getByRole('button', {name:'Mute game audio'});
   await expect(mute).toHaveAttribute('aria-pressed','false');
@@ -14,6 +14,9 @@ test('muting Skyline persists on reload and into private rooms', async ({page}) 
   await page.reload();
   await expect(mute).toHaveAttribute('aria-pressed','true');
   await page.getByRole('link', {name:'Private rooms'}).click();
+  await expect(page.getByLabel('Player name')).toBeVisible();
+  await expect(mute).toHaveCount(0);
+  await page.goBack();
   await expect(mute).toHaveAttribute('aria-pressed','true');
   await mute.click();
   await expect(mute).toHaveAttribute('aria-pressed','false');

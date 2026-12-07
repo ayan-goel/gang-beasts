@@ -69,6 +69,8 @@ npm --prefix web run test:e2e
 npm --prefix web run build
 ```
 
+On a larger machine, `npm --prefix web run test:e2e:sharded -- 4` runs the whole browser suite in four isolated groups. Each group uses one browser worker, its own frontend and backend, and a separate results directory. On Linux, the groups use disjoint CPU sets. The default reserves about eight available CPUs per group. Set `BRAWLER_TEST_PORT` to move the consecutive port pairs from their default starting port of 5180.
+
 Browser integration tests start their own local server if needed. For WebKit private-room playtests, use the [local HTTPS setup](docs/slices/19g-graphics-recovery.md#local-https-reproduction). They compare a 600-tick WASM trace against the native release fixture and test canvas resize containment. The production static bundle is in `web/dist`; its directory indexes serve the main menu, local play, private rooms and the diagnostic playground.
 
 The [jump benchmark](docs/slices/15i-snapshot-clock.md#measuring-a-standing-jump) and [punch benchmark](docs/slices/15j-punch-feedback.md#measurement) each run 20 fresh private matches and can enforce the 150 ms p95 response target against the production build.

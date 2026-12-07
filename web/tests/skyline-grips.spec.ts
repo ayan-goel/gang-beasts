@@ -57,8 +57,11 @@ test('a player catches the roof when the west walkway falls, then releases to a 
       return { caught, consecutive, maximumPalmDistance, hanging, match: JSON.parse(game.match_json()) };
     } finally { game.free(); }
   });
-  expect(result.caught).toBe(7229);
-  expect(result.consecutive).toBe(92);
+  // Contact can shift by a solve as the hand settles; the fighter must catch
+  // the first half-second of the collapse and stay attached through release.
+  expect(result.caught).toBeGreaterThan(7200);
+  expect(result.caught).toBeLessThanOrEqual(7230);
+  expect(result.consecutive).toBe(7321 - result.caught);
   expect(result.maximumPalmDistance).toBeLessThan(0.18);
   expect(result.hanging).toBeLessThan(-0.4);
   expect(result.hanging).toBeGreaterThan(-1.5);

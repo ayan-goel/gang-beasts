@@ -16,7 +16,7 @@ test('two same-tick Skyline falls display a draw and carry zero points into roun
     // Schedule the same two world-space run commands as the native room so render timing cannot separate the falls.
     wasm.LocalDuel.prototype.step = function(this: LocalDuel) {
       if (this.tick() === 38n) this.set_input(1, 1, 0, true);
-      if (this.tick() === 221n) this.set_input(0, -1, 0, true);
+      if (this.tick() === 38n) this.set_input(0, -1, 0, true);
       step.call(this);
     };
   });
@@ -25,8 +25,8 @@ test('two same-tick Skyline falls display a draw and carry zero points into roun
   await expect.poll(() => roundPitches(page)).toEqual([440,440,660,294]);
   for (const phase of ['Round results', 'Countdown']) {
     await expect(page.getByLabel('Round phase')).toHaveText(phase, {timeout:10_000});
-    await expect(page.getByLabel('Coral score')).toHaveText('0');
-    await expect(page.getByLabel('Blue score')).toHaveText('0');
+    await expect(page.getByRole('region',{name:'Scoreboard',exact:true}).getByLabel('Coral score')).toHaveText('0');
+    await expect(page.getByRole('region',{name:'Scoreboard',exact:true}).getByLabel('Blue score')).toHaveText('0');
   }
   await expect(page.getByLabel('Round number')).toHaveText('Round 2');
 });

@@ -22,6 +22,7 @@ pub(super) struct Capabilities {
     pub(super) footsteps: bool,
     pub(super) landings: bool,
     pub(super) timing: bool,
+    pub(super) flow: bool,
 }
 
 pub(super) async fn upgrade(
@@ -68,6 +69,7 @@ pub(super) async fn upgrade(
         footsteps: has("footsteps=1"),
         landings: has("landings=1"),
         timing: has("timing=1"),
+        flow: has("flow=1"),
     };
     // Each admitted seat reserves a read buffer, and every game input fits within one message.
     Ok(ws

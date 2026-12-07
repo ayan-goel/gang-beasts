@@ -16,11 +16,12 @@ export class RoundCues {
     this.previous = match;
     this.observedAt = now;
     // The first visible state after a stall establishes the clock without replaying missed beats.
-    if (!previous || gap > 500) return;
+    if (!previous) return;
     if (match.epoch !== previous.epoch) {
-      if (previous.phase === 'round_results' && match.phase === 'countdown' && beat(match.remaining) === 3) return 'count';
+      if (previous.phase === 'round_results' && match.phase === 'countdown' && match.remaining >= 150 && match.remaining <= 180) return 'count';
       return;
     }
+    if (gap > 500) return;
     if (previous.phase === 'countdown') {
       if (match.phase === 'playing') return 'go';
       if (match.phase === 'countdown' && beat(match.remaining) < beat(previous.remaining)) return 'count';

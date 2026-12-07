@@ -31,3 +31,7 @@
 .match-menu-dialog > h2 { font-size:2.15em;line-height:1;font-weight:800;letter-spacing:-.065em; }
 .match-menu-dialog::backdrop { background:rgb(50 27 52 / 65%); }
 .match-menu-return { border:2px solid #351d37;border-radius:.5rem;box-shadow:2px 3px #351d37; }
+
+@media (max-width: 360px) {
+  .match-menu-dialog { padding-inline: 8px; }
+}

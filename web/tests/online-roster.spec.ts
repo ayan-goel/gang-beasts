@@ -89,7 +89,12 @@ test('eight ready browsers share the rooftop and agree on the surviving fighterâ
       await player.keyboard.down('ShiftLeft');
       await player.keyboard.down(key);
       try {
-        await expect(host.getByLabel('Fighter ' + (offset + 2) + ' eliminated')).toHaveText('Out', {timeout:25_000});
+        // The final elimination replaces the live HUD with the round verdict in the same snapshot.
+        if (offset === exits.length-1) {
+          await expect(host.getByRole('status').filter({hasText:'Fighter 1 wins the round'})).toBeVisible({timeout:25_000});
+        } else {
+          await expect(host.getByLabel('Fighter ' + (offset + 2) + ' eliminated')).toHaveText('Out', {timeout:25_000});
+        }
       } finally {
         await player.keyboard.up(key);
         await player.keyboard.up('ShiftLeft');

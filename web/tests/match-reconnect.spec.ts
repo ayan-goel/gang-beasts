@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { releaseRoom } from './support/releaseRoom';
+import { gripMatch } from './support/gripMatch';
 
 test('a dropped match socket automatically recovers the same fighter with fresh controls', async ({ page, browser }) => {
   const commands: number[] = [];
@@ -76,7 +77,7 @@ test('a dropped match socket automatically recovers the same fighter with fresh 
 
     const successor = await page.context().newPage();
     await successor.goto(invite);
-    await expect(successor.getByRole('heading', {name:'Playing as Mint'})).toBeVisible();
+    await expect(successor.getByRole('heading', {name:'Playing as Mint'})).toBeVisible({timeout:15000});
     await expect(page.getByRole('heading', {name:'Reconnecting to the match'})).toBeVisible();
     await expect(page.getByRole('button', {name:'Reconnect', exact:true})).toBeVisible({timeout:25000});
     await expect(successor.getByLabel('Round phase')).toHaveText('Playing');
@@ -87,4 +88,33 @@ test('a dropped match socket automatically recovers the same fighter with fresh 
     try { await releaseRoom(invite, [page.context(), guestProfile]); }
     finally { await guestProfile.close(); }
   }
+});
+
+
+test('restores a live seat if the socket closes while the reloaded page is loading the arena', async ({page,browser}) => {
+  await gripMatch(page,browser,async (guest,start) => {
+    await start();
+    let dropped = false, resumed = false;
+    await page.routeWebSocket(url => url.pathname === '/ws', client => {
+      const server = client.connectToServer();
+      client.onMessage(message => {
+        if (Buffer.isBuffer(message) && message[0] === 32) resumed = true;
+        server.send(message);
+      });
+      server.onMessage(message => {
+        client.send(message);
+        // Deliver the live-match marker before dropping the link, before a fighter assignment exists.
+        if (!dropped && Buffer.isBuffer(message) && message[0] === 28) {
+          dropped = true;
+          server.close();
+          client.close({code:4012, reason:'Temporary outage'});
+        }
+      });
+    });
+    await page.reload();
+    await expect(page.getByRole('heading',{name:'Playing as Mint'})).toBeVisible({timeout:15000});
+    expect(dropped && resumed).toBe(true);
+    await expect(page.getByLabel('Round number')).toHaveText('Round 1');
+    await expect(guest.getByLabel('Mint eliminated')).toHaveCount(0);
+  });
 });

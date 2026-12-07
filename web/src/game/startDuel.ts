@@ -56,6 +56,7 @@ export function startDuel(container: HTMLElement, publish: (snapshot: DuelState)
   let hits: [number, number] = [0, 0];
   let latest: DuelHit | undefined;
   let previous = performance.now();
+  let solveMs = 1.5;
   let displayed = 0;
   let disposed = false;
   const resetClock = () => { clock.clearDebt(); previous = performance.now(); };
@@ -151,15 +152,22 @@ export function startDuel(container: HTMLElement, publish: (snapshot: DuelState)
       snapshot();
     };
     const animate = (now: number) => {
-      if (renderer.graphicsInterrupted) {
+      // Paused poses only change when graphics are restored, assets load or the
+      // viewport changes. Leave the renderer available to a second live client.
+      if (renderer.graphicsInterrupted || document.hidden || (paused && !renderer.needsRedraw)) {
+        previous = now;
         frame = requestAnimationFrame(animate);
         return;
       }
       const previousHit = latest;
-      if (!paused && (!skyline || !document.hidden)) {
+      if (!paused) {
         const waitingTicks = match?.phase === 'countdown' || match?.phase === 'round_results' ? match.remaining : 0;
-        const steps = clock.advance((now - previous) / 1000, waitingTicks);
+        const steps = clock.advance((now - previous) / 1000, waitingTicks, solveMs);
+        const begin = performance.now();
         for (let i = 0; i < steps; i++) step();
+        if (steps && !waitingTicks) {
+          solveMs = .8 * solveMs + .2 * ((performance.now() - begin) / steps);
+        }
       }
       if (skyline && !paused) {
         const next: MatchView = JSON.parse(duel.match_json()!);
@@ -170,13 +178,18 @@ export function startDuel(container: HTMLElement, publish: (snapshot: DuelState)
         }
         match = next;
       }
+      const previousPracticeStatus = practice?.status;
       render((now - previous) / 1000);
       if (practice?.finished && !paused) {
         paused = true;
         inputs.forEach(input => input.clear());
       }
       previous = now;
-      if (now - displayed >= 100 || latest !== previousHit) { snapshot(); displayed = now; }
+      // A terminal practice result pauses rendering, so publish it on the same frame.
+      if (now - displayed >= 100 || latest !== previousHit || practice?.status !== previousPracticeStatus) {
+        snapshot();
+        displayed = now;
+      }
       frame = requestAnimationFrame(animate);
     };
     render();

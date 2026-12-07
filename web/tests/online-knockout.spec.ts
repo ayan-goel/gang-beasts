@@ -45,6 +45,7 @@ async function engage(page: Page, slot: 0 | 1) {
       let taps = 0;
       if (!stopped && !slot && distance < 1.1) {
         for (const [i,button] of [buttons.leftHand,buttons.rightHand,buttons.headbutt].entries()) {
+          if (i === 2 && frame.fighters[1]!.health >= 90) continue;
           if (frame.tick-last[i]! >= (i===2 ? 42 : 39)) {
             taps |= button;
             last[i] = frame.tick;

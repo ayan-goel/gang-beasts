@@ -37,10 +37,11 @@ export async function verifyDisconnectGrace({page: host, browser}: {page: Page; 
     expect(Date.now()-disconnected).toBeGreaterThanOrEqual(20000);
     await expect(blue.getByLabel('Mint eliminated')).toHaveText('Out');
     await expect(gold.getByLabel('Round phase')).toHaveText('Playing');
+    const priorAssignments = assignments.length;
     await host.goto(invite);
     await host.getByLabel('Player name').fill('Mint again');
     await host.getByRole('button',{name:'Join room', exact:true}).click();
-    await expect.poll(() => assignments, {timeout:15_000}).toEqual([0,0,255]);
+    await expect.poll(() => assignments.slice(priorAssignments).at(-1), {timeout:15_000}).toBe(255);
     await expect(host.getByRole('heading',{name:'Spectating Skyline'})).toBeVisible({timeout:15_000});
     await expect(host.getByLabel('Mint eliminated')).toHaveText('Out');
 

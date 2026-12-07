@@ -1,6 +1,6 @@
 import { MovementInput } from '../game/MovementInput';
 import { bindMovementInput } from '../game/bindMovementInput';
-import { InputSampler } from '../net/InputSampler';
+import type { InputSampler } from '../net/InputSampler';
 import { bindCameraOrbit } from '../game/bindCameraOrbit';
 import type { GroupCamera } from '../rendering/GroupCamera';
 import type { MatchFeed } from './MatchFeed';
@@ -11,13 +11,12 @@ export function bindRemoteControls(canvas: HTMLCanvasElement, feed: MatchFeed, c
     canvas.focus({preventScroll:true});
     return unbindOrbit;
   }
-  let sampler = new InputSampler();
   let active = false;
   let lastSent = -Infinity;
   let actionSendUntil = -Infinity;
   const playing = () => feed.latest?.phase === 1 && feed.latest.fighters[feed.own!]!.consciousness !== 3;
   const button = (name: Parameters<InputSampler['setButton']>[0], down: boolean) => {
-    try { sampler.setButton(name, down); } catch { sampler.neutralize(); }
+    try { feed.inputs.setButton(name, down); } catch { feed.inputs.neutralize(); }
   };
   const press = (name: 'jump' | 'leftHand' | 'rightHand' | 'headbutt', held: boolean) => {
     button(name,held);
@@ -27,7 +26,7 @@ export function bindRemoteControls(canvas: HTMLCanvasElement, feed: MatchFeed, c
     }
   };
   const movement = new MovementInput({
-    setInput(x,z,run) { sampler.setMovement(...camera.movement(x,z)); button('run',run); },
+    setInput(x,z,run) { feed.inputs.setMovement(...camera.movement(x,z)); button('run',run); },
     setJump: held => press('jump',held),
     clearJumpInput: () => button('jump',false),
     setHand: (side,held) => press(side === 0 ? 'leftHand' : 'rightHand',held),
@@ -38,21 +37,20 @@ export function bindRemoteControls(canvas: HTMLCanvasElement, feed: MatchFeed, c
   const unbind = bindMovementInput(canvas,movement);
   const transmit = () => {
     const [x,z] = movement.command;
-    sampler.setMovement(...camera.movement(x,z));
+    feed.inputs.setMovement(...camera.movement(x,z));
     lastSent = performance.now();
-    if (feed.latest) for (const packet of sampler.sample(feed.latest.tick)) feed.transmit(packet);
+    if (feed.latest) for (const packet of feed.inputs.sample(feed.latest.tick)) feed.transmit(packet);
   };
   const neutralize = () => {
     actionSendUntil = -Infinity;
     movement.clear();
-    sampler.neutralize();
+    feed.inputs.neutralize();
     if (active && playing()) transmit();
     active = false;
   };
   feed.onRoundChange = () => {
     actionSendUntil = -Infinity;
     movement.clear();
-    sampler = new InputSampler();
     lastSent = -Infinity;
     active = false;
   };
@@ -62,7 +60,7 @@ export function bindRemoteControls(canvas: HTMLCanvasElement, feed: MatchFeed, c
       return;
     }
     active = true;
-    // Jump, hand and headbutt presses share one immediate send per fresh publication. Chorded edges stay in the sampler.
+    // Jump, hand and headbutt presses share one immediate send per fresh publication. Chorded edges stay in the feed.inputs.
     actionSendUntil = performance.now() + 100;
     // Coalesce queued publications after a stall. Fresh network frames provide the input cadence.
     if (performance.now() - lastSent >= 25) transmit();

@@ -14,6 +14,8 @@
     "test": "vitest",
     "pretest:e2e": "npm run wasm",
     "test:e2e": "playwright test",
+    "pretest:e2e:sharded": "npm run wasm",
+    "test:e2e:sharded": "node scripts/browser-shards.mjs",
     "benchmark:endurance": "node benchmarks/endurance/run.mjs",
     "prebenchmark:render": "npm run build",
     "benchmark:render": "node benchmarks/renderProfile.mjs",

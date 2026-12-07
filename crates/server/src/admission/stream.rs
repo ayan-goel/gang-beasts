@@ -8,6 +8,7 @@ use super::{
 };
 use axum::extract::ws::{Message, WebSocket};
 use std::{
+    collections::VecDeque,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -27,6 +28,10 @@ pub(super) async fn play(
     if capabilities.timing && !send(socket, vec![35, 1]).await {
         return;
     }
+    if capabilities.flow && !send(socket, vec![40, 1]).await {
+        return;
+    }
+    let mut outstanding = VecDeque::new();
     let mut frames = game.client.publications();
     // Keep ownership and heartbeat checks alive even when the worker stops publishing.
     let mut timer = interval(Duration::from_millis(250));
@@ -44,13 +49,19 @@ pub(super) async fn play(
             message = socket.recv() => {
                 if since.elapsed() >= Duration::from_secs(1) { since = Instant::now(); received = 0; }
                 received += 1;
-                let user_activity = matches!(&message, Some(Ok(Message::Binary(bytes))) if bytes.first() != Some(&36));
+                let user_activity = matches!(&message, Some(Ok(Message::Binary(bytes))) if !matches!(bytes.first(), Some(36 | 41)));
                 if received > 120 || binding.host(&mut state.directory.lock().unwrap(), user_activity).is_none() { return; }
                 match message {
                     Some(Ok(Message::Pong(bytes))) => heartbeat.pong(&bytes, Instant::now()),
                     Some(Ok(Message::Ping(_))) => (),
                     Some(Ok(Message::Binary(bytes))) => match bytes.as_ref() {
                         [18,1,1] => (),
+                        [41,1,a,b,c,d] if capabilities.flow => {
+                            let seen = u32::from_le_bytes([*a,*b,*c,*d]);
+                            if let Some(index) = outstanding.iter().position(|&tick| tick == seen) {
+                                outstanding.drain(..=index);
+                            }
+                        }
                         [36, 1, a, b, c, d] if capabilities.timing => {
                             if !send(socket, vec![37, 1, *a, *b, *c, *d]).await { return; }
                         },
@@ -88,6 +99,12 @@ pub(super) async fn play(
         };
         if game.client.series_complete() || game.client.returning_to_lobby() {
             return;
+        }
+        // A cold WebGL client can pause JS long enough to fill Chromium's socket pipe.
+        // Leave room for ping/pong and coalesce intermediate poses in the publication watch.
+        // Twelve full eight-player frames fit below 64 KiB, even before compact encoding.
+        if outstanding.len() >= 12 {
+            continue;
         }
         let Some(frame) = frames.borrow_and_update().clone() else {
             continue;
@@ -129,6 +146,9 @@ pub(super) async fn play(
         };
         if !send(socket, bytes).await {
             return;
+        }
+        if capabilities.flow {
+            outstanding.push_back(frame.tick() as u32);
         }
         tick = Some(frame.tick());
     }

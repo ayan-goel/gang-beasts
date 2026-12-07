@@ -38,7 +38,8 @@ for (const muted of [false, true]) test('shared-keyboard combat shows the knocko
       if (!finished && distance < 1.1) {
         const tick = Number(this.tick());
         if (tick >= nextSwing) { tap(left ? 'KeyJ' : 'KeyK'); left = !left; nextSwing = tick+15; }
-        if (tick >= nextHeadbutt) { tap('KeyQ'); nextHeadbutt = tick+42; }
+        // Land an ordinary jab first so the impact cue is observable before a headbutt ends the exchange.
+        if (JSON.parse(this.condition_json(1)).health < 90 && tick >= nextHeadbutt) { tap('KeyQ'); nextHeadbutt = tick+42; }
       }
       return step.call(this);
     };
