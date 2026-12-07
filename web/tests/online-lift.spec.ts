@@ -29,14 +29,21 @@ test('both players see the opponent carry swing momentum through an airborne rel
         const latest = owner.at(-1)!;
         return heldWithBoth(latest) && latest.center[1] > base.center[1] + .035 && latest.clearance > .005;
       }, {intervals:[10],timeout:7000}).toBe(true);
-      const liftedAt = owner.at(-1)!.tick;
+      const lift = owner.at(-1)!;
       await host.keyboard.down('KeyD');
-      await expect.poll(() => {
-        const last = owner.at(-1)!, earlier = owner.at(-2)!;
-        if (earlier.tick <= liftedAt || last.tick <= earlier.tick || !heldWithBoth(earlier) || !heldWithBoth(last) || last.clearance <= .005) return false;
-        const seconds = (last.tick - earlier.tick) / 60;
-        return Math.hypot(last.center[0]-earlier.center[0], last.center[2]-earlier.center[2]) > .08 * seconds;
-      }, {intervals:[10],timeout:7000}).toBe(true);
+      // A lifted body can sway a few millimetres while the movement key is still
+      // in transit. Wait for actual carry travel and a continuing swing in both views.
+      await expect.poll(() => views.every(samples => {
+        const tail = samples.slice(-3);
+        if (tail.length !== 3 || !tail.every(s => s.tick > lift.tick && heldWithBoth(s) && s.clearance > .005)) return false;
+        const [a,b,c] = tail as [LiftSample,LiftSample,LiftSample];
+        const dx = c.center[0] - lift.center[0], dz = c.center[2] - lift.center[2];
+        const travel = Math.hypot(dx,dz);
+        if (travel < .06) return false;
+        const along = (from: LiftSample,to: LiftSample) =>
+          ((to.center[0]-from.center[0])*dx + (to.center[2]-from.center[2])*dz) / travel;
+        return along(a,b) > .2*(b.tick-a.tick)/60 && along(b,c) > .2*(c.tick-b.tick)/60;
+      }), {intervals:[10],timeout:7000}).toBe(true);
     } finally {
       await host.keyboard.up('KeyJ');
       await host.keyboard.up('KeyK');
