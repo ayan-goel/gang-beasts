@@ -156,3 +156,34 @@ it('joins the head, trunk and all four limbs in one continuous team-colored shel
   expect(bones.size).toBe(rig.bodies.length);
   skin.dispose();
 });
+
+it('closes only the downed fighter’s eyes and opens them in two stages', async () => {
+  const model = await load();
+  const first = new FighterSkin(model, rig, '#ff533f', 0), peer = new FighterSkin(model,rig,'#24aeeb',1);
+  const geometry = first.mesh.geometry, rest = geometry.getAttribute('position');
+  const uv = geometry.getAttribute('uv');
+  const index = first.mesh.morphTargetDictionary!.ClosedEyes!;
+  const deltas = geometry.morphAttributes.position![index]!;
+  const eye = Array.from({length:rest.count}, (_,i) => i).filter(i => rest.getY(i) > 1.3
+    && rest.getX(i) < 0 && Math.floor(16 * uv.getX(i)) === 1);
+  expect(eye.length).toBeGreaterThan(100);
+  const eyeHeight = () => {
+    const influence = first.mesh.morphTargetInfluences![index]!;
+    const y = eye.map(i => rest.getY(i) + influence * deltas.getY(i));
+    return Math.max(...y) - Math.min(...y);
+  };
+  const open = eyeHeight();
+  first.setCondition('knocked_out');
+  const closed = eyeHeight();
+  expect(closed).toBeLessThan(open * .25);
+  expect(peer.mesh.morphTargetInfluences![index]).toBe(0);
+  for (let i=0; i<rest.count; i++) if (Math.floor(16 * uv.getX(i)) === 0 || rest.getY(i) < 1.3) {
+    if (deltas.getX(i) || deltas.getY(i) || deltas.getZ(i)) throw new Error('Eyelid changed a body or wrist vertex');
+  }
+  first.setCondition('recovering');
+  expect(eyeHeight()).toBeGreaterThan(closed);
+  expect(eyeHeight()).toBeLessThan(open);
+  first.setCondition('active');
+  expect(eyeHeight()).toBe(open);
+  first.dispose(); peer.dispose();
+});

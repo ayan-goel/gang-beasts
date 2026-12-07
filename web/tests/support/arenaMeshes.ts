@@ -38,3 +38,14 @@ export function arenaMeshes(page: Page) {
     });
   }, authoredMeshes.map(mesh => mesh.name));
 }
+
+export function eyeClosure(page: Page) {
+  return page.evaluate(() => {
+    const scene = window.skylineScenes.map(ref => ref.deref()).find(s => s?.getObjectByName('RoofCrew'));
+    return scene?.getObjectsByProperty('name','RoofCrew').map(object => {
+      const mesh = object as Mesh;
+      const eyes = mesh.morphTargetDictionary?.ClosedEyes;
+      return eyes === undefined ? null : mesh.morphTargetInfluences?.[eyes];
+    });
+  });
+}

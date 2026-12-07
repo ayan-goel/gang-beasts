@@ -114,8 +114,15 @@ def build():
         cuff(mesh,side)
         x, y = .020+side*.107, 1.46+side*.007
         front = -surface_radius((x,y,0),(0,0,-1))
+        eye_start = len(mesh.points)
         mesh.oval((x,y,front+.003),(.043,.051,.018),'head',INK,24)
+        glint_start = len(mesh.points)
         mesh.oval((x-.012,y+.016,front-.013),(.010,.012,.004),'head',CREAM,16)
+        for i in range(eye_start, len(mesh.points)):
+            (px,py,_), _ = mesh.points[i]
+            # Flatten the original eye into a shallow arc and tuck its glint inside the head.
+            lid_y = y-.006 + .12*(py-y) + .006*((px-x)/.043)**2
+            mesh.eye_deltas[i] = (0., lid_y-py, .042 if i >= glint_start else 0.)
     # Sculpt with open armpits so the forearms stay free, then bring the mitts
     # toward the physical palms in bind space. The sewn shoulder stays in place.
     for i, ((x,y,z), influences) in enumerate(mesh.points):

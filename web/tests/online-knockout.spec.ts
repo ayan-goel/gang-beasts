@@ -1,3 +1,4 @@
+import {eyeClosure, observeArenaMeshes} from './support/arenaMeshes';
 import { expect, test, type Page } from '@playwright/test';
 import { buttons, encodeInput, quantizeDirection } from '../src/net/inputFrame';
 import { decodeSnapshot, type Snapshot } from '../src/net/snapshot';
@@ -74,7 +75,7 @@ test('both players see and hear a server-owned knockout and recovery caused by r
   try {
     const guest = await profile.newPage();
     const pages = [host,guest];
-    await Promise.all(pages.map(observeWarningAudio));
+    await Promise.all(pages.flatMap(p => [observeWarningAudio(p), observeArenaMeshes(p)]));
     const traces = await Promise.all([engage(host,0), engage(guest,1)]);
     await host.goto('/rooms/');
     await host.getByLabel('Player name').fill('Mint');
@@ -88,8 +89,10 @@ test('both players see and hear a server-owned knockout and recovery caused by r
     await expect.poll(() => traces.every(trace => trace.phases.includes(1)),{timeout:85_000}).toBe(true);
     await Promise.all(pages.map(async p => {
       await expect(p.getByText('Blue knocked out',{exact:true})).toBeVisible();
+      await expect.poll(() => eyeClosure(p)).toEqual([0,1]);
       await expect.poll(() => p.getByText('Blue getting up',{exact:true}).isVisible(), {intervals:[50],timeout:6000}).toBe(true);
       await expect(p.getByText('Blue getting up',{exact:true})).toHaveCount(0);
+      await expect.poll(() => eyeClosure(p)).toEqual([0,0]);
       expect(await impactCount(p)).toBeGreaterThan(0);
       await expect.poll(() => warningSamples(p)).toEqual([{wave:'triangle',state:'running'}, {wave:'sine',state:'running'}]);
     }));

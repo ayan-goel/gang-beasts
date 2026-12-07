@@ -264,8 +264,10 @@ export class FixtureScene {
     this.playerPoses = players;
     this.skyline!.update(props, match.hazard, dt, players, match);
     this.rig!.root.visible = match.visible[0]!;
+    if (this.rig instanceof FighterSkin) this.rig.setCondition(match.conditions?.[0]);
     this.opponents.forEach((rig, i) => {
       rig.root.visible = match.visible[i + 1]!;
+      if (rig instanceof FighterSkin) rig.setCondition(match.conditions?.[i+1]);
       if (rig.root.visible) rig.update(players[i + 1]!, -1);
     });
     const present = follow != null && match.visible[follow] ? [players[follow]!] : players.filter((_, slot) => match.visible[slot]);
