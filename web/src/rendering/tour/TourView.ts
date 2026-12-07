@@ -58,7 +58,7 @@ export class TourView {
       group.name = obj.art ?? obj.kind;
       this.root.add(group);
       this.obstacles.add(obj.half,group);
-      if (!['shark','palm','lava-vent','tail-fin','cockpit','beacon'].includes(obj.art ?? '')) {
+      if (!['shark','palm','lava-vent','tail-fin','cockpit','beacon','rail','bench'].includes(obj.art ?? '')) {
         const body = bodyMaterial(obj,palette,texture);
         body.receiveShadow = body.castShadow = true;
         group.add(body);
