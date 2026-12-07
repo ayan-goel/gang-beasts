@@ -258,11 +258,31 @@ fn holding_one_wall_contact_cannot_climb_indefinitely_and_releasing_it_drops_the
     let mut g = wall_encounter();
     let grip = g.grips.wall_anchor(CORAL, Hand::Left).unwrap();
     let height = (g.world.bodies[grip.1].position() * grip.2).y;
+    let mut braced_ticks = 0;
+    let wall = g.world.bodies[grip.1].colliders()[0];
     for _ in 0..90 {
         g.step();
+        if [BodyPart::LeftFoot, BodyPart::RightFoot]
+            .iter()
+            .any(|part| {
+                let sole = g.world.bodies[g.fighters[0].bodies[part.index()]].colliders()[0];
+                g.world
+                    .narrow_phase
+                    .contact_pair(sole, wall)
+                    .is_some_and(|pair| {
+                        pair.has_any_active_contact && pair.total_impulse_magnitude() > 0.01
+                    })
+            })
+        {
+            braced_ticks += 1;
+        }
         assert!(hips(&g)[1] < height + 0.3);
         assert_eq!(g.grips.wall_anchor(CORAL, Hand::Left), Some(grip));
     }
+    assert!(
+        braced_ticks >= 3,
+        "loaded sole-to-wall contacts on {braced_ticks} ticks"
+    );
     g.set_hand(CORAL, Hand::Left, false);
     for _ in 0..90 {
         g.step();
@@ -411,4 +431,43 @@ fn an_expired_double_tap_window_does_not_add_a_spring_to_a_normal_pull() {
         }
         assert_eq!(delayed.body_states(CORAL), control.body_states(CORAL));
     }
+}
+
+#[test]
+fn only_a_foot_within_reach_of_the_wall_braces_and_its_pelvis_takes_the_reaction() {
+    use rapier3d::prelude::*;
+    let mut game = wall_encounter();
+    let (object, _, anchor) = game.grips.wall_anchor(CORAL, Hand::Left).unwrap();
+    let landing = game
+        .arena
+        .as_ref()
+        .unwrap()
+        .landing(&game.world, object, anchor, Vector::zeros(), game.tick + 1)
+        .unwrap();
+    let bodies = game.fighters[0].bodies;
+    let tuning = game.grips.mantle_tuning();
+    let left = bodies[BodyPart::LeftFoot.index()];
+    let right = bodies[BodyPart::RightFoot.index()];
+    let hip = bodies[BodyPart::Pelvis.index()];
+    let inward = landing.inward;
+    // Isolate one pending brace from the hoist and gravity so its momentum can be measured.
+    for (foot, gap) in [(left, 0.06), (right, 0.65)] {
+        let at = landing.edge - Vector::y() * 0.85 - inward * (0.14 + gap);
+        game.world.bodies[foot].set_position(Isometry::translation(at.x, at.y, at.z), true);
+        game.world.bodies[foot].set_linvel(Vector::zeros(), true);
+        game.world.bodies[foot].set_angvel(Vector::zeros(), true);
+    }
+    game.world
+        .bodies
+        .propagate_modified_body_positions_to_colliders(&mut game.world.colliders);
+    let p = *game.world.bodies[hip].linvel();
+    super::super::mantle_drive::brace_feet(&mut game.world, &bodies, &landing, tuning);
+    let foot_impulse = game.world.bodies[left].linvel() * game.world.bodies[left].mass();
+    assert!(
+        foot_impulse.dot(&inward) > 0.1
+            && foot_impulse.norm() <= tuning.foot_brace_force_n * crate::TICK_SECONDS + 1e-5
+    );
+    assert_eq!(*game.world.bodies[right].linvel(), Vector::zeros());
+    let reaction = (game.world.bodies[hip].linvel() - p) * game.world.bodies[hip].mass();
+    assert!((foot_impulse + reaction).norm() < 1e-5);
 }

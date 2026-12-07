@@ -51,6 +51,8 @@ pub(crate) struct MantleTuning {
     pub speed_m_s: f32,
     pub stamina_per_s: f32,
     pub maximum_ticks: u16,
+    pub foot_reach_m: f32,
+    pub foot_brace_force_n: f32,
     pub spring_speed_m_s: f32,
     pub spring_window_ticks: u16,
     pub spring_retained_fraction: f32,
@@ -63,6 +65,8 @@ impl MantleTuning {
             && (0.1..=3.).contains(&self.speed_m_s)
             && (0.1..=30.).contains(&self.stamina_per_s)
             && (1..=360).contains(&self.maximum_ticks)
+            && (0.0..=0.65).contains(&self.foot_reach_m)
+            && (0.0..=100.).contains(&self.foot_brace_force_n)
             && (0.1..=4.).contains(&self.spring_speed_m_s)
             && (1..=60).contains(&self.spring_window_ticks)
             && (0.1..=0.95).contains(&self.spring_retained_fraction)

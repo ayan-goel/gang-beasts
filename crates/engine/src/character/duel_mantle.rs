@@ -6,6 +6,7 @@ use rapier3d::prelude::*;
 pub(super) struct Pull {
     pub held: bool,
     pub handstand: bool,
+    pub braced_feet: [bool; 2],
     support: Option<RigidBodyHandle>,
     crossing: bool,
     driven_ticks: u16,
@@ -117,6 +118,7 @@ impl Duel {
 
     pub(super) fn pull_from_ledge(&mut self, id: FighterId) -> bool {
         let i = id as usize;
+        self.pulls[i].braced_feet = [false; 2];
         if !self.pulls[i].held {
             return false;
         }
@@ -235,7 +237,10 @@ impl Duel {
     ) {
         let fighter = &self.fighters[id as usize];
         let world = &mut self.world;
-        let speed = self.grips.mantle_tuning().speed_m_s;
+        let tuning = self.grips.mantle_tuning();
+        self.pulls[id as usize].braced_feet =
+            super::super::mantle_drive::brace_feet(world, &fighter.bodies, landing, tuning);
+        let speed = tuning.speed_m_s;
         let mass: f32 = fighter.bodies.iter().map(|&h| world.bodies[h].mass()).sum();
         let hip = fighter.bodies[BodyPart::Pelvis.index()];
         let chest = fighter.bodies[BodyPart::Chest.index()];

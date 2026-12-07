@@ -14,6 +14,7 @@ use rapier3d::prelude::*;
 pub(super) enum Control<'a> {
     Active {
         pulling: bool,
+        braced_feet: [bool; 2],
         stamina: &'a mut f32,
         lifting: bool,
         attached: [bool; 2],
@@ -110,14 +111,15 @@ impl Fighter {
             parts: self.parts(definition, physics, tick),
             world,
         };
-        let (pulling, lifting, attached, arena, stamina) = match control {
+        let (pulling, lifting, attached, arena, stamina, braced_feet) = match control {
             Control::Active {
                 pulling,
+                braced_feet,
                 lifting,
                 attached,
                 arena,
                 stamina,
-            } => (pulling, lifting, attached, arena, stamina),
+            } => (pulling, lifting, attached, arena, stamina, braced_feet),
             Control::Incapacitated { effort, crumple } => {
                 // Only internal pose motors wake during the ramp. Ground assistance
                 // and player actions resume after the timed transition completes.
@@ -238,7 +240,7 @@ impl Fighter {
                         crate::HandPhase::Reach | crate::HandPhase::Idle
                     )
             });
-            super::mantle_drive::tuck(definition, &mut targets, bracing);
+            super::mantle_drive::tuck(definition, &mut targets, bracing, braced_feet);
         }
         implicit_motor::drive(
             &mut rig,

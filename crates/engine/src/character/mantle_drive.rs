@@ -63,6 +63,57 @@ pub(super) fn drive(
     }
 }
 
+pub(super) fn brace_feet(
+    world: &mut PhysicsWorld,
+    bodies: &[RigidBodyHandle; 15],
+    landing: &Landing,
+    tuning: MantleTuning,
+) -> [bool; 2] {
+    let mut reaching = [false; 2];
+    let surface = world.bodies[landing.body].colliders()[0];
+    for (side, (part, shin)) in [
+        (BodyPart::LeftFoot, BodyPart::LeftShin),
+        (BodyPart::RightFoot, BodyPart::RightShin),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let foot = bodies[part.index()];
+        let sole = &world.colliders[world.bodies[foot].colliders()[0]];
+        let wall = &world.colliders[surface];
+        let Ok(Some(contact)) = rapier3d::parry::query::contact(
+            sole.position(),
+            sole.shape(),
+            wall.position(),
+            wall.shape(),
+            tuning.foot_reach_m,
+        ) else {
+            continue;
+        };
+        if contact.normal1.dot(&landing.inward) < 0.75 {
+            continue;
+        }
+        reaching[side] = true;
+        let normal = *contact.normal1;
+        let relative = world.bodies[foot].velocity_at_point(&contact.point1)
+            - world.bodies[landing.body].velocity_at_point(&contact.point2);
+        let speed = (0.45 + 5. * contact.dist.max(0.)).min(1.5);
+        let lower_leg_mass = world.bodies[foot].mass() + world.bodies[bodies[shin.index()]].mass();
+        let push = ((speed - relative.dot(&normal)) * lower_leg_mass)
+            .clamp(0., tuning.foot_brace_force_n * TICK_SECONDS);
+        // Extending a leg is internal work. Only Rapier's actual contact and friction
+        // with the wall can support the fighter; an outstretched foot cannot lift it in air.
+        let impulse = normal * push;
+        world.bodies[foot].apply_impulse_at_point(impulse, contact.point1, true);
+        world.bodies[bodies[BodyPart::Pelvis.index()]].apply_impulse_at_point(
+            -impulse,
+            contact.point1,
+            true,
+        );
+    }
+    reaching
+}
+
 pub(super) fn handstand(
     world: &mut PhysicsWorld,
     bodies: &[RigidBodyHandle; 15],
@@ -100,11 +151,14 @@ pub(super) fn tuck(
     definition: &CharacterDefinition,
     targets: &mut [Rotation<Real>; 14],
     bracing: [bool; 2],
+    braced_feet: [bool; 2],
 ) {
     use BodyPart::*;
     for (index, joint) in definition.joints.iter().enumerate() {
         let pitch: f32 = match joint.child {
             LeftThigh | RightThigh => 1.1,
+            LeftShin if braced_feet[0] => -1.3,
+            RightShin if braced_feet[1] => -1.3,
             LeftShin | RightShin => -1.8,
             LeftUpperArm if bracing[0] => 1.3,
             RightUpperArm if bracing[1] => 1.3,
