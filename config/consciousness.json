@@ -7,6 +7,7 @@
   "first_ko_ticks": 180,
   "extra_ko_ticks": 60,
   "max_ko_ticks": 540,
+  "active_ticks_per_penalty_tick": 10,
   "wake_health": 100.0,
   "wake_ticks": 30,
   "post_wake_protection_ticks": 240,

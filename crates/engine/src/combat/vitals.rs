@@ -12,9 +12,10 @@ pub(crate) struct HealthRules {
     /// Gang Beasts' developers describe the same rule at 40 points of 100; it
     /// is what makes a clean headbutt, or a hit from behind, put someone down.
     instant_knockout_damage: f32,
-    first_ko_ticks: u16,
+    pub(crate) first_ko_ticks: u16,
     extra_ko_ticks: u16,
     max_ko_ticks: u16,
+    active_ticks_per_penalty_tick: u16,
     wake_health: f32,
     wake_ticks: u16,
     post_wake_protection_ticks: u16,
@@ -36,6 +37,7 @@ impl HealthRules {
             || !(1..=3600).contains(&rules.max_ko_ticks)
             || !(1..=rules.max_ko_ticks).contains(&rules.first_ko_ticks)
             || rules.extra_ko_ticks > rules.max_ko_ticks
+            || rules.active_ticks_per_penalty_tick == 0
             || !(1..=180).contains(&rules.wake_ticks)
             || !(1..=1800).contains(&rules.post_wake_protection_ticks)
             || !(1..=600).contains(&rules.mash_interval_ticks)
@@ -49,10 +51,14 @@ impl HealthRules {
         Ok(rules)
     }
 
-    pub(crate) fn ko_ticks(&self, count: u32) -> u64 {
-        (u64::from(self.first_ko_ticks)
-            + u64::from(count.saturating_sub(1)) * u64::from(self.extra_ko_ticks))
-        .min(self.max_ko_ticks.into())
+    fn next_knockout_ticks(&self, previous_duration: u16, active_ticks: u64) -> u16 {
+        let next = previous_duration
+            .saturating_add(self.extra_ko_ticks)
+            .min(self.max_ko_ticks);
+        let decay = active_ticks / u64::from(self.active_ticks_per_penalty_tick);
+        u64::from(next)
+            .saturating_sub(decay)
+            .max(u64::from(self.first_ko_ticks)) as u16
     }
 }
 
@@ -85,6 +91,7 @@ pub struct Vitals {
     wake_presses: u8,
     next_mash: u64,
     recovery_credit: u16,
+    knockout_duration: u16,
 }
 
 impl Vitals {
@@ -99,6 +106,7 @@ impl Vitals {
             wake_presses: 0,
             next_mash: 0,
             recovery_credit: 0,
+            knockout_duration: 0,
         }
     }
 
@@ -160,6 +168,12 @@ impl Vitals {
                 self.health = 0.;
                 self.recovery_credit = 0;
                 self.next_mash = tick;
+                // Freeze the deadline on impact so time spent down or getting up cannot forgive another KO.
+                self.knockout_duration = if self.knockouts == 0 {
+                    rules.first_ko_ticks
+                } else {
+                    rules.next_knockout_ticks(self.knockout_duration, elapsed)
+                };
                 self.knockouts = self.knockouts.saturating_add(1);
                 Consciousness::KnockedOut
             }
@@ -172,7 +186,8 @@ impl Vitals {
             }
             // Contacts during the down and wake phases cannot restart either deadline.
             Consciousness::KnockedOut
-                if elapsed + u64::from(self.recovery_credit) >= rules.ko_ticks(self.knockouts)
+                if elapsed + u64::from(self.recovery_credit)
+                    >= u64::from(self.knockout_duration)
                     || self.health >= rules.max_health =>
             {
                 self.health = rules.wake_health;
@@ -201,12 +216,12 @@ mod tests {
         let mut previous = 0;
         for n in 1..=13 {
             assert_eq!(
-                vitals.advance(tick, 100., &rules),
+                vitals.advance(tick, 2000., &rules),
                 Some(Consciousness::KnockedOut)
             );
             assert_eq!(vitals.knockouts, n);
             // Each knockdown keeps a fighter down longer than the last, to the cap.
-            let down = rules.ko_ticks(n);
+            let down = u64::from(vitals.knockout_duration);
             assert_eq!(down, (180 + 60 * u64::from(n - 1)).min(540));
             assert!(down > previous || down == 540);
             previous = down;
@@ -228,9 +243,32 @@ mod tests {
                 vitals.advance(wake + 30, 35., &rules),
                 Some(Consciousness::Active)
             );
-            // Test the escalation cap using full-strength blows after the wake protection ends.
-            tick = wake + 30 + u64::from(rules.post_wake_protection_ticks);
+            // The next hit must overcome wake protection before the first penalty tick decays.
+            tick = wake + 30 + 5;
         }
+    }
+
+    #[test]
+    fn time_back_on_your_feet_shortens_the_next_knockout_without_erasing_the_count() {
+        let rules = HealthRules::bundled().unwrap();
+        let mut v = Vitals::new(&rules);
+        // Five conscious seconds remove half a second from the usual four-second second KO.
+        for (tick, damage, next) in [
+            (1, 40., Consciousness::KnockedOut),
+            (181, 0., Consciousness::Recovering),
+            (211, 0., Consciousness::Active),
+            (511, 40., Consciousness::KnockedOut),
+            (721, 0., Consciousness::Recovering),
+            (751, 0., Consciousness::Active),
+            (4351, 40., Consciousness::KnockedOut),
+        ] {
+            assert_eq!(v.advance(tick - 1, 0., &rules), None);
+            assert_eq!(v.advance(tick, damage, &rules), Some(next));
+        }
+        assert_eq!(v.knockouts, 3);
+        assert_eq!(v.knockout_duration, rules.first_ko_ticks);
+        assert_eq!(v.advance(4530, 0., &rules), None);
+        assert_eq!(v.advance(4531, 0., &rules), Some(Consciousness::Recovering));
     }
 
     #[test]

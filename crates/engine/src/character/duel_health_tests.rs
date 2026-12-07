@@ -31,7 +31,8 @@ fn a_physical_hit_disables_motor_drive_and_actions_until_the_wake_ramp_finishes(
     d.set_jump(victim, true);
     d.set_hand(victim, Hand::Right, true);
     // The three downed inputs share a single recovery credit.
-    let down = d.health_rules.ko_ticks(1) - u64::from(d.health_rules.mash_reduction_ticks);
+    let down =
+        u64::from(d.health_rules.first_ko_ticks) - u64::from(d.health_rules.mash_reduction_ticks);
     let cap = |d: &Duel| {
         joints
             .iter()
