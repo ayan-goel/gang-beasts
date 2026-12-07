@@ -15,7 +15,7 @@ pub(super) enum Control<'a> {
     Active {
         pulling: bool,
         stamina: &'a mut f32,
-        lifting: [bool; 2],
+        lifting: bool,
         attached: [bool; 2],
         arena: Option<&'a crate::arena::Skyline>,
     },
@@ -212,12 +212,21 @@ impl Fighter {
             super::ledge_reach::aim(&mut rig, map, &self.hands, attached, &mut self.motors);
             super::prop_reach::aim(rig.read(), map, &self.hands, &mut targets);
         }
-        if lifting.contains(&true) {
+        if lifting {
+            // A free-hand punch and a get-up still own their arm motors while Lift is held.
+            let raise = [Hand::Left, Hand::Right].map(|hand| {
+                attached[hand as usize]
+                    || (!attached.contains(&true)
+                        && self.walking.state.recovery_strength == 0.
+                        && self.hands.state(hand).phase == crate::HandPhase::Idle)
+            });
             super::lifting::apply(
                 &mut rig,
                 &self.hands.tuning,
-                lifting,
+                raise,
+                attached,
                 &self.balance.config,
+                &mut self.motors,
                 &mut targets,
             );
         }

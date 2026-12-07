@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import {decodeSnapshot} from '../src/net/snapshot';
 import { approachOpponent, gripMatch } from './support/gripMatch';
 import { observeLift, type LiftSample } from './support/liftTrace';
 
@@ -79,5 +80,29 @@ test('the held fighter can grab back and keep the attachment after the lifter le
     await guest.keyboard.up('KeyJ');
     await guest.keyboard.up('KeyK');
     await Promise.all([host,guest].map(page => expect(page.getByLabel('Blue grips')).toHaveCount(0)));
+  });
+});
+
+test('both clients see empty hands rise and lower with the lift key', async ({page:host,browser}) => {
+  await gripMatch(host,browser,async (guest,start) => {
+    const heights = [host,guest].map(player => {
+      const palms = [0,0];
+      player.on('websocket', socket => socket.on('framereceived', ({payload}) => {
+        if (!Buffer.isBuffer(payload) || payload[0] !== 2) return;
+        const frame = decodeSnapshot(payload);
+        const chest = frame.bodies.get(2)!.position[1];
+        palms[0] = frame.bodies.get(8)!.position[1] - chest;
+        palms[1] = frame.bodies.get(9)!.position[1] - chest;
+      }));
+      return palms;
+    });
+    await start();
+    await host.keyboard.down('KeyE');
+    try {
+      await expect.poll(() => Math.min(...heights.flat())).toBeGreaterThan(.15);
+    } finally {
+      await host.keyboard.up('KeyE');
+    }
+    await expect.poll(() => Math.max(...heights.flat())).toBeLessThan(-.2);
   });
 });

@@ -5,28 +5,31 @@ use rapier3d::prelude::*;
 pub(super) fn apply(
     rig: &mut WriteRig<'_>,
     tuning: &HandTuning,
-    lifting: [bool; 2],
+    raise: [bool; 2],
+    attached: [bool; 2],
     balance: &super::BalanceConfig,
+    motors: &mut super::MotorConfig,
     targets: &mut [Rotation<Real>; 14],
 ) {
     let chest = rig.parts.bodies[BodyPart::Chest.index()];
     // Bracing on another unsupported fighter could propel the pair in midair.
-    let grounded = [BodyPart::LeftFoot, BodyPart::RightFoot]
-        .into_iter()
-        .any(|foot| {
-            super::support::foot_support(
-                rig.world,
-                rig.parts.bodies[foot.index()],
-                &rig.parts.bodies,
-                balance,
-            )
-            .is_some_and(|s| {
-                s.body
-                    .is_none_or(|body| !rig.world.bodies[body].is_dynamic())
-            })
-        });
+    let grounded = attached.contains(&true)
+        && [BodyPart::LeftFoot, BodyPart::RightFoot]
+            .into_iter()
+            .any(|foot| {
+                super::support::foot_support(
+                    rig.world,
+                    rig.parts.bodies[foot.index()],
+                    &rig.parts.bodies,
+                    balance,
+                )
+                .is_some_and(|s| {
+                    s.body
+                        .is_none_or(|body| !rig.world.bodies[body].is_dynamic())
+                })
+            });
     for hand in [Hand::Left, Hand::Right] {
-        if !lifting[hand as usize] {
+        if !raise[hand as usize] {
             continue;
         }
         for (part, pitch) in hand.parts().into_iter().zip(tuning.lift_pose_rad) {
@@ -39,8 +42,18 @@ pub(super) fn apply(
                 .unwrap();
             let [min, max] = rig.parts.definition.joints[index].angular_limits[0];
             targets[index] = Rotation::from_euler_angles(pitch.clamp(min, max), 0., 0.);
+            if !attached[hand as usize] {
+                let motor = motors
+                    .joints
+                    .iter_mut()
+                    .find(|motor| motor.child == part)
+                    .unwrap();
+                motor.stiffness_nm_per_rad = tuning.stiffness_nm_per_rad;
+                motor.damping_nm_s_per_rad = tuning.damping_nm_s_per_rad;
+                motor.max_torque_nm = tuning.max_torque_nm;
+            }
         }
-        if !grounded {
+        if !grounded || !attached[hand as usize] {
             continue;
         }
         let fist = rig.parts.bodies[hand.body().index()];

@@ -202,7 +202,7 @@ impl Duel {
                     let attached = [Hand::Left, Hand::Right].map(|h| self.grips.attached(id, h));
                     Control::Active {
                         pulling,
-                        lifting: attached.map(|held| held && self.lifting[id as usize] && !pulling),
+                        lifting: self.lifting[id as usize] && !pulling,
                         attached,
                         stamina: self.grips.stamina_mut(id),
                         arena: self.arena.as_ref(),

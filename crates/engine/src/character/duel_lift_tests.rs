@@ -22,16 +22,33 @@ fn encounter() -> Duel {
 }
 
 #[test]
-fn lift_with_empty_hands_leaves_both_rigs_unchanged() {
-    let mut active = Duel::new(PhysicsConfig::default()).unwrap();
-    let mut idle = Duel::new(PhysicsConfig::default()).unwrap();
-    active.set_lift(FighterId::First, true);
+fn empty_hand_lift_raises_both_palms_and_releases_back_to_idle() {
+    let mut game = super::punch_drive_tests::facing(3., 0.);
+    let owner = FighterId::First;
+    let height = |g: &Duel, hand: Hand| {
+        let pose = g.body_states(owner);
+        pose[hand.body().index()].state.position[1]
+            - pose[BodyPart::Chest.index()].state.position[1]
+    };
+    game.set_lift(owner, true);
     for _ in 0..60 {
-        active.step();
-        idle.step();
-        for id in [FighterId::First, FighterId::Second] {
-            assert_eq!(active.body_states(id), idle.body_states(id));
-        }
+        game.step();
+    }
+    for hand in [Hand::Left, Hand::Right] {
+        assert!(
+            height(&game, hand) > 0.15,
+            "{hand:?} at {}",
+            height(&game, hand)
+        );
+        assert!(game.grip(owner, hand).is_none());
+    }
+    assert_eq!(game.stamina(owner), 100.);
+    game.set_lift(owner, false);
+    for _ in 0..90 {
+        game.step();
+    }
+    for hand in [Hand::Left, Hand::Right] {
+        assert!(height(&game, hand) < -0.2);
     }
 }
 
@@ -120,7 +137,9 @@ fn lifting_assistance_is_capped_per_attached_hand_and_stops_on_support_loss() {
                 &mut rig,
                 &owner.hands.tuning,
                 hands,
+                hands,
                 &crate::character::BalanceConfig::bundled().unwrap(),
+                &mut crate::MotorConfig::standing().unwrap(),
                 &mut targets,
             );
             let impulse = momentum(&rig) - before;
