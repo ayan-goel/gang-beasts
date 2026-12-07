@@ -47,6 +47,7 @@ pub struct Duel {
     impact: crate::combat::ImpactTuning,
     lifting: Vec<bool>,
     pulls: Vec<mantle::Pull>,
+    springs: [mantle::LedgeSpring; 8],
     vitals: Vec<crate::Vitals>,
     health_rules: crate::combat::HealthRules,
     changes: Vec<(FighterId, crate::Consciousness)>,
@@ -130,6 +131,7 @@ impl Duel {
             impact: crate::combat::ImpactTuning::bundled()?,
             lifting: vec![false; count],
             pulls: vec![Default::default(); count],
+            springs: Default::default(),
             vitals: vec![crate::Vitals::new(&health_rules); count],
             health_rules,
             changes: Vec::with_capacity(count),
@@ -198,6 +200,7 @@ impl Duel {
             let control = match vitals.phase {
                 crate::Consciousness::Eliminated => continue,
                 crate::Consciousness::Active => {
+                    self.spring_from_ledge(id);
                     let pulling = self.pull_from_ledge(id);
                     let attached = [Hand::Left, Hand::Right].map(|h| self.grips.attached(id, h));
                     Control::Active {

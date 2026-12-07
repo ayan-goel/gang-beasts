@@ -14,20 +14,7 @@ pub(super) fn apply(
     let chest = rig.parts.bodies[BodyPart::Chest.index()];
     // Bracing on another unsupported fighter could propel the pair in midair.
     let grounded = attached.contains(&true)
-        && [BodyPart::LeftFoot, BodyPart::RightFoot]
-            .into_iter()
-            .any(|foot| {
-                super::support::foot_support(
-                    rig.world,
-                    rig.parts.bodies[foot.index()],
-                    &rig.parts.bodies,
-                    balance,
-                )
-                .is_some_and(|s| {
-                    s.body
-                        .is_none_or(|body| !rig.world.bodies[body].is_dynamic())
-                })
-            });
+        && super::support::stage_footing(rig.world, &rig.parts.bodies, balance);
     for hand in [Hand::Left, Hand::Right] {
         if !raise[hand as usize] {
             continue;

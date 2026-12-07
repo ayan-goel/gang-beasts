@@ -15,7 +15,10 @@
     "two_hand_force_n": 960.0,
     "speed_m_s": 2.2,
     "stamina_per_s": 6.0,
-    "maximum_ticks": 240
+    "maximum_ticks": 240,
+    "spring_window_ticks": 18,
+    "spring_speed_m_s": 3.8,
+    "spring_retained_fraction": 0.7
   },
   "costs": {
     "maximum_stamina": 100.0,

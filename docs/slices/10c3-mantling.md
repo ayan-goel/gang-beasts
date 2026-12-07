@@ -35,3 +35,7 @@ Keep a grip on the lip, hold headbutt and then hold jump. The hands bear the loa
 ### Alternating hands on a wall
 
 Hold jump with one palm attached to a solid structural wall. Release and re-grab with the other hand to reach above the supporting grip. A fixed handhold can pull the body level with that hand. To gain further height, the next hand must make physical contact higher up. At the upper edge, the same clearance and weight-transfer checks as a ledge pull-up take over. Loose props and decorative facades supply no wall-climb assistance. [Control reference: Tips for a noob?](https://steamcommunity.com/app/285900/discussions/0/1620599015883468212/)
+
+### Ledge springs
+
+Tap jump twice in quick succession while hanging to spring upward through the held hand. Further taps give less lift until a foot finds solid ground. Holding jump still performs the ordinary pull-up. The timing window and impulse are local tuning. [Move reference: Steam climbing discussion](https://steamcommunity.com/app/285900/discussions/0/1620599015883468212/)

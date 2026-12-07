@@ -272,6 +272,10 @@ impl Fighter {
         }
     }
 
+    pub fn has_stage_footing(&self, world: &PhysicsWorld) -> bool {
+        super::support::stage_footing(world, &self.bodies, &self.balance.config)
+    }
+
     pub fn weight_on(&self, world: &PhysicsWorld, surface: RigidBodyHandle) -> bool {
         use super::BodyPart::*;
         [

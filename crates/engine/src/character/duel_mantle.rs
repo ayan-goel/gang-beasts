@@ -12,6 +12,30 @@ pub(super) struct Pull {
     wall_height: Option<f32>,
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct LedgeSpring {
+    last_press: Option<(u64, RigidBodyHandle)>,
+    pending: bool,
+    strength: f32,
+}
+
+impl Default for LedgeSpring {
+    fn default() -> Self {
+        Self {
+            last_press: None,
+            pending: false,
+            strength: 1.,
+        }
+    }
+}
+
+impl LedgeSpring {
+    pub fn clear_input(&mut self) {
+        self.last_press = None;
+        self.pending = false;
+    }
+}
+
 impl Duel {
     fn landing(&self, id: FighterId) -> Option<(Landing, Option<Point<Real>>)> {
         let map = self.arena.as_ref()?;
@@ -36,6 +60,59 @@ impl Duel {
         let landing = map.landing(&self.world, object, anchor, movement, self.tick + 1)?;
         let below_rim = at.y < landing.edge.y - 0.1;
         Some((landing, below_rim.then_some(at)))
+    }
+
+    pub(super) fn register_spring_press(&mut self, id: FighterId) {
+        let Some((landing, None)) = self.landing(id) else {
+            return;
+        };
+        let spring = &mut self.springs[id as usize];
+        let window = u64::from(self.grips.mantle_tuning().spring_window_ticks);
+        spring.pending |= spring.last_press.is_some_and(|(at, body)| {
+            body == landing.body && self.tick > at && self.tick - at <= window
+        });
+        spring.last_press = Some((self.tick, landing.body));
+    }
+
+    pub(super) fn spring_from_ledge(&mut self, id: FighterId) {
+        let i = id as usize;
+        if self.springs[i].last_press.is_none() && self.springs[i].strength == 1. {
+            return;
+        }
+        let fighter = &self.fighters[i];
+        if fighter.walking.state.feet.contains(&true) && fighter.has_stage_footing(&self.world) {
+            self.springs[i] = LedgeSpring::default();
+            return;
+        }
+        if !std::mem::take(&mut self.springs[i].pending) {
+            return;
+        }
+        let Some((landing, None)) = self.landing(id) else {
+            return;
+        };
+        let hip = *self.world.bodies[fighter.bodies[BodyPart::Pelvis.index()]].center_of_mass();
+        if hip.y >= landing.edge.y
+            || self.springs[i].last_press.map(|(_, b)| b) != Some(landing.body)
+            || !landing.clear(&self.world, &fighter.bodies, hip)
+        {
+            return;
+        }
+        let rules = self.grips.mantle_tuning();
+        let speed = rules.spring_speed_m_s * self.springs[i].strength;
+        // Only an attached palm can brace this short pull. Keep the impulse in the
+        // torso and legs so the existing joint can swing, load up or break naturally.
+        for part in [
+            BodyPart::Pelvis,
+            BodyPart::Chest,
+            BodyPart::LeftThigh,
+            BodyPart::RightThigh,
+            BodyPart::LeftShin,
+            BodyPart::RightShin,
+        ] {
+            let body = &mut self.world.bodies[fighter.bodies[part.index()]];
+            body.apply_impulse(Vector::y() * (speed * body.mass()), true);
+        }
+        self.springs[i].strength *= rules.spring_retained_fraction;
     }
 
     pub(super) fn pull_from_ledge(&mut self, id: FighterId) -> bool {

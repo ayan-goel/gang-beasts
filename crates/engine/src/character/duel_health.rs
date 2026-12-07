@@ -33,6 +33,7 @@ impl Duel {
                     self.fighters[i].walking.reset();
                     self.lifting[i] = false;
                     self.pulls[i] = Default::default();
+                    self.springs[i].clear_input();
                 }
                 self.changes.push((id, next));
             }

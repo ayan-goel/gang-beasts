@@ -325,3 +325,90 @@ fn a_fighter_climbs_a_tall_wall_by_alternating_physical_handholds() {
     assert!(hips(&g)[1] > 3.25, "hips after crest {:?}", hips(&g));
     assert!(g.fighters[0].walking.state.feet.contains(&true));
 }
+
+#[test]
+fn successive_ledge_springs_lose_height_until_the_feet_land() {
+    let spring_peak = |g: &mut Duel| {
+        let y = hips(g)[1];
+        g.set_jump(CORAL, true);
+        g.set_jump(CORAL, false);
+        g.step();
+        g.set_jump(CORAL, true);
+        g.set_jump(CORAL, false);
+        let mut peak = 0f32;
+        for _ in 0..20 {
+            g.step();
+            peak = peak.max(hips(g)[1] - y);
+        }
+        peak
+    };
+    let mut first = hanging();
+    let full = spring_peak(&mut first);
+    // Start each measurement at the same physical hang so residual swing cannot
+    // be mistaken for stronger assistance. Carry only the fatigue from real taps.
+    let mut second = hanging();
+    second.springs[0] = first.springs[0];
+    second.clear_jump(CORAL);
+    let tired = spring_peak(&mut second);
+    assert!(
+        full > 0.06 && tired < full - 0.01,
+        "spring heights {full} then {tired}"
+    );
+    second.set_jump(CORAL, true);
+    for _ in 0..300 {
+        second.step();
+    }
+    assert!(second.fighters[0].has_stage_footing(&second.world));
+    let mut rested = hanging();
+    rested.springs[0] = second.springs[0];
+    assert!((spring_peak(&mut rested) - full).abs() < 1e-5);
+}
+
+#[test]
+fn a_cancelled_or_unanchored_repeat_cannot_spring_in_midair() {
+    let mut control = hanging();
+    let mut game = hanging();
+    for g in [&mut control, &mut game] {
+        g.set_jump(CORAL, true);
+        g.set_jump(CORAL, false);
+        g.step();
+    }
+    game.set_jump(CORAL, true);
+    game.clear_jump(CORAL);
+    for _ in 0..12 {
+        control.step();
+        game.step();
+    }
+    assert_eq!(control.body_states(CORAL), game.body_states(CORAL));
+    for g in [&mut control, &mut game] {
+        g.clear_hands(CORAL);
+    }
+    game.set_jump(CORAL, true);
+    game.set_jump(CORAL, false);
+    game.step();
+    control.step();
+    for _ in 0..12 {
+        control.step();
+        game.step();
+    }
+    assert_eq!(control.body_states(CORAL), game.body_states(CORAL));
+}
+
+#[test]
+fn an_expired_double_tap_window_does_not_add_a_spring_to_a_normal_pull() {
+    let mut delayed = hanging();
+    let mut control = hanging();
+    delayed.set_jump(CORAL, true);
+    delayed.set_jump(CORAL, false);
+    for _ in 0..24 {
+        delayed.step();
+        control.step();
+    }
+    for _ in 0..18 {
+        for g in [&mut delayed, &mut control] {
+            g.set_jump(CORAL, true);
+            g.step();
+        }
+        assert_eq!(delayed.body_states(CORAL), control.body_states(CORAL));
+    }
+}
