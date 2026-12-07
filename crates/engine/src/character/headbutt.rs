@@ -16,6 +16,9 @@ struct Rules {
     torque_cap_nm: [f32; 2],
     stamina_cost: f32,
     damage_scale: f32,
+    charge_ticks: u8,
+    charged_pitch: [f32; 2],
+    charged_multiplier: f32,
     /// Forward trunk velocity sought during the first strike ticks. Neck and
     /// chest pitch alone moved the head about 10 cm, so a headbutt only reached
     /// an opponent already chest to chest.
@@ -29,6 +32,9 @@ pub(super) struct Headbutt {
     held: bool,
     pending: bool,
     age: u8,
+    followup_held_ticks: u8,
+    followup: bool,
+    charge: u8,
     pub attack_id: u64,
 }
 
@@ -42,6 +48,7 @@ impl Headbutt {
                 .windup_pitch
                 .into_iter()
                 .chain(rules.strike_pitch)
+                .chain(rules.charged_pitch)
                 .all(|n| (-0.5..=0.5).contains(&n))
             || !rules
                 .stiffness
@@ -54,6 +61,8 @@ impl Headbutt {
                 .all(|n| (0.0..=150.).contains(&n))
             || !(0.0..=100.).contains(&rules.stamina_cost)
             || !(0.01..=4.).contains(&rules.damage_scale)
+            || !(1..=60).contains(&rules.charge_ticks)
+            || !(1.0..=2.5).contains(&rules.charged_multiplier)
             || !(0.0..=5.).contains(&rules.lunge_speed_m_s)
             || rules.lunge_ticks > rules.strike_ticks
             || !(0.0..=40.).contains(&rules.lunge_impulse_cap_n_s)
@@ -65,37 +74,66 @@ impl Headbutt {
             held: false,
             pending: false,
             age: 0,
+            charge: 0,
+            followup_held_ticks: 0,
+            followup: false,
             attack_id: 0,
         })
     }
     fn duration(&self) -> u8 {
         self.rules.windup_ticks + self.rules.strike_ticks + self.rules.recovery_ticks
     }
-    pub fn input(&mut self, down: bool) {
-        if down && !self.held && (self.age == 0 || self.age == self.duration()) {
-            self.pending = true;
+    pub fn input(&mut self, down: bool, grounded: bool) {
+        if down && !self.held {
+            if self.pending || (self.age > 0 && self.age <= self.rules.windup_ticks) {
+                // The tap and second press can both arrive before the next physics tick.
+                self.followup = grounded;
+            } else if self.age == 0 || self.age == self.duration() {
+                self.pending = true;
+            }
         }
         self.held = down;
+        if !down {
+            self.followup = false;
+            self.followup_held_ticks = 0;
+        }
     }
     pub fn clear_input(&mut self) {
-        self.held = false;
+        self.input(false, false);
         self.pending = false;
+        // Cancelling a stored charge must not turn a disconnect into a release attack.
+        if self.charge > 0 && self.age == self.rules.windup_ticks {
+            self.age = self.rules.windup_ticks + self.rules.strike_ticks + 1;
+            self.charge = 0;
+        }
     }
     pub fn cancel(&mut self) {
         self.clear_input();
         self.age = 0;
     }
+    fn charge_fraction(&self) -> f32 {
+        f32::from(self.charge) / f32::from(self.rules.charge_ticks)
+    }
+    fn multiplier(&self) -> f32 {
+        if self.charge == self.rules.charge_ticks {
+            self.rules.charged_multiplier
+        } else {
+            1.
+        }
+    }
     pub fn strike(&self) -> Option<(u64, f32)> {
         (self.age > self.rules.windup_ticks
             && self.age <= self.rules.windup_ticks + self.rules.strike_ticks)
-            .then_some((self.attack_id, self.rules.damage_scale))
+            .then_some((self.attack_id, self.rules.damage_scale * self.multiplier()))
     }
 
     /// `(speed, impulse cap)` while the lunge window of the strike is open.
     pub fn lunge(&self) -> Option<(f32, f32)> {
         let into = self.age.checked_sub(self.rules.windup_ticks)?;
-        (into >= 1 && into <= self.rules.lunge_ticks)
-            .then_some((self.rules.lunge_speed_m_s, self.rules.lunge_impulse_cap_n_s))
+        (into >= 1 && into <= self.rules.lunge_ticks).then_some((
+            self.rules.lunge_speed_m_s * self.multiplier(),
+            self.rules.lunge_impulse_cap_n_s * self.multiplier(),
+        ))
     }
 
     pub fn drive(
@@ -106,11 +144,21 @@ impl Headbutt {
         stamina: &mut f32,
         hands: &mut Hands,
     ) {
+        if self.followup {
+            self.followup_held_ticks = self.followup_held_ticks.saturating_add(1);
+        }
         // Spend stamina when the solver accepts the tap so a canceled input costs nothing.
         if std::mem::take(&mut self.pending) && *stamina >= self.rules.stamina_cost {
             *stamina -= self.rules.stamina_cost;
             self.attack_id = hands.allocate_attack();
+            self.charge = 0;
             self.age = 1;
+        } else if self.age == self.rules.windup_ticks
+            && self.followup_held_ticks >= 2
+            && self.charge < self.rules.charge_ticks
+        {
+            // Consecutive pressed-and-released taps cannot sustain the second hold.
+            self.charge += 1;
         } else if self.age > 0 && self.age < self.duration() {
             self.age += 1;
         } else {
@@ -119,7 +167,11 @@ impl Headbutt {
         }
         let end = self.rules.windup_ticks + self.rules.strike_ticks;
         let pitch = if self.age <= self.rules.windup_ticks {
-            self.rules.windup_pitch
+            std::array::from_fn(|i| {
+                self.rules.windup_pitch[i]
+                    + (self.rules.charged_pitch[i] - self.rules.windup_pitch[i])
+                        * self.charge_fraction()
+            })
         } else {
             self.rules.strike_pitch
         };

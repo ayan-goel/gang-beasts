@@ -116,3 +116,73 @@ fn cancellation_cooldown_stamina_and_countdown_gate_queued_attacks() {
     }
     assert_eq!(match_game.fighters[0].headbutt.attack_id, 0);
 }
+
+#[test]
+fn only_a_tap_followed_by_a_hold_during_windup_charges_the_standing_headbutt() {
+    let attack = |release: bool, second_press: Option<usize>| {
+        let mut duel = facing_fighters(0.41);
+        let id = FighterId::First;
+        duel.set_headbutt(id, true);
+        let mut start = None;
+        let mut multiplier = 0.;
+        let mut hits = Vec::new();
+        for tick in 0..70 {
+            if tick == 0 && release {
+                duel.set_headbutt(id, false);
+            }
+            if second_press == Some(tick) {
+                duel.set_headbutt(id, true);
+            }
+            duel.step();
+            if let Some((_, scale)) = duel.fighters[0].headbutt.strike() {
+                start.get_or_insert(tick + 1);
+                multiplier = scale;
+            }
+            hits.extend_from_slice(duel.hits());
+        }
+        assert_eq!(
+            hits.len(),
+            1,
+            "release {release}, second press {second_press:?}: {hits:?}"
+        );
+        assert_eq!(hits[0].source, crate::StrikeSource::Headbutt);
+        (start.unwrap(), multiplier, hits[0].damage)
+    };
+    let tap = attack(true, None);
+    assert_eq!(tap.0, 7);
+    assert_eq!(attack(false, None), tap);
+    assert_eq!(attack(true, Some(8)), tap);
+    for press in [0, 2] {
+        let charged = attack(true, Some(press));
+        assert!(
+            charged.0 > tap.0 && charged.1 > tap.1 && charged.2 > tap.2,
+            "{charged:?} vs {tap:?}"
+        );
+    }
+}
+
+#[test]
+fn cancelling_a_partly_charged_headbutt_does_not_launch_it() {
+    let mut game = facing_fighters(0.41);
+    let id = FighterId::First;
+    game.set_headbutt(id, true);
+    game.set_headbutt(id, false);
+    game.step();
+    game.set_headbutt(id, true);
+    for _ in 0..10 {
+        game.step();
+        assert!(game.hits().is_empty());
+    }
+    game.clear_headbutt(id);
+    for _ in 0..45 {
+        game.step();
+        assert!(game.fighters[0].headbutt.strike().is_none());
+        assert!(game.hits().is_empty());
+    }
+    game.set_headbutt(id, true);
+    game.set_headbutt(id, false);
+    for _ in 0..7 {
+        game.step();
+    }
+    assert_eq!(game.fighters[0].headbutt.strike(), Some((2, 1.)));
+}

@@ -3,5 +3,6 @@
   "windup_pitch": [0.32, 0.20], "strike_pitch": [-0.50, -0.48],
   "stiffness": [170, 260], "damping": [4, 7], "torque_cap_nm": [34, 80],
   "stamina_cost": 6, "damage_scale": 1.0,
+  "charge_ticks": 9, "charged_pitch": [0.49, 0.39], "charged_multiplier": 1.35,
   "lunge_speed_m_s": 1.2, "lunge_ticks": 4, "lunge_impulse_cap_n_s": 6.0
 }

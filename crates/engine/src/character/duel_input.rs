@@ -34,7 +34,9 @@ impl Duel {
             || (self.accepts_input(who)
                 && self.fighters[who as usize].walking.state.recovery_strength == 0.)
         {
-            self.fighters[who as usize].headbutt.input(held);
+            let fighter = &mut self.fighters[who as usize];
+            let grounded = fighter.walking.state.feet.contains(&true) && !fighter.walking.jumping();
+            fighter.headbutt.input(held, grounded);
         }
     }
     pub fn clear_headbutt(&mut self, who: FighterId) {
