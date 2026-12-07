@@ -85,3 +85,22 @@ test('an empty, narrow arena overview keeps the far roof corners inside the clip
     }
   }
 });
+
+test('a fast outward throw leaves room ahead on a narrow screen without zooming for a return swing', () => {
+  function distance(speed: number, reducedMotion = false, overview = false) {
+    const camera = new PerspectiveCamera(45, .55, .1, 150);
+    const group = new GroupCamera(rig.bodies);
+    group.reducedMotion = reducedMotion;
+    const thrown = fighter(3, 0, 0);
+    thrown[2 * 14 + 7] = speed;
+    group.update(camera, [fighter(-3, 0, 0), thrown], overview, 1 / 60);
+    return camera.position.length();
+  }
+  const still = distance(0);
+  expect(distance(9)).toBeGreaterThan(still + 1);
+  expect(distance(-9)).toBeCloseTo(still, 6);
+  expect(distance(1)).toBeCloseTo(still, 6);
+  expect(distance(100)).toBeCloseTo(distance(20), 6);
+  expect(distance(9, true)).toBeCloseTo(distance(0, true), 6);
+  expect(distance(9, false, true)).toBeCloseTo(distance(0, false, true), 6);
+});

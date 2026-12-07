@@ -108,7 +108,7 @@ export class GroupCamera {
       const horizontal = Math.cos(pitch);
       direction.set(-right.z*horizontal,Math.sin(pitch),right.x*horizontal);
       up.crossVectors(direction,right);
-      this.fit.measure(this.pivot,direction,right,up,verticalSlope,camera.aspect,players,overview);
+      this.fit.measure(this.pivot,direction,right,up,verticalSlope,camera.aspect,players,overview,!this.reducedMotion);
       const required = this.fit.distance;
       let distance = this.framingDistance(required, weight);
       const hit = this.obstacles?.cast(this.pivot,direction,distance,radius);

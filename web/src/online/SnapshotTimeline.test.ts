@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { BodyPose, Snapshot } from '../net/snapshot';
 import { SnapshotTimeline } from './SnapshotTimeline';
-import { writePose } from './samplePose';
+import { writeLinearVelocity, writePose } from './samplePose';
 
 const dt = 1000/60;
 function frame(tick: number, x: number, round = 1n, rotation: BodyPose['rotation'] = [0,0,0,1]): Snapshot {
@@ -168,4 +168,22 @@ it('catches up to fresh poses and round state after queued snapshots arrive toge
     expect(next).toBeGreaterThan(previous);
     previous = next;
   }
+});
+
+it('derives camera velocity from authoritative tick spacing and clears it on cuts and stalls', () => {
+  const timeline = new SnapshotTimeline();
+  timeline.push(frame(0xfffffffe, 0), 0);
+  timeline.push(frame(0, .2), 2 * dt);
+  const velocity = new Float32Array(3);
+  const read = (time: number) => {
+    writeLinearVelocity(timeline.sample(time)!, 1, velocity, 0);
+    return Array.from(velocity);
+  };
+  expect(read(6 * dt)).toEqual([6, 0, 0]);
+  timeline.push(frame(2, 20), 4 * dt);
+  expect(read(8 * dt)).toEqual([0, 0, 0]);
+  timeline.push(frame(4, 20.2), 6 * dt);
+  expect(read(40 * dt)).toEqual([0, 0, 0]);
+  timeline.push(frame(6, -8, 2n), 41 * dt);
+  expect(read(41 * dt)).toEqual([0, 0, 0]);
 });
