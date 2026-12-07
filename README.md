@@ -89,7 +89,7 @@ Choose **Local sparring** for a two-fighter encounter on one keyboard. Resume to
 
 Choose **Strike practice** to punch a suspended 2 kg pad. Resume, then use either hand. The pad can swing and twist. The displacement readout measures horizontal distance from its resting line. Reset hangs the pad at rest again.
 
-Choose **Low stairs** to inspect the same three 10 cm risers as the native traversal test. Resume and walk forward with W or ↑. The current controller trips on the second riser in the scripted approach. [Fixture and reproduction](docs/slices/06c2b4b-stairs.md)
+Choose **Low stairs** to inspect the same three 10 cm risers as the native traversal test. Resume and walk forward with W or ↑. The standard approach climbs all three risers. The same foot-placement check works on moving decks. [Fixture and reproduction](docs/slices/06c2b4b-stairs.md)
 
 Pause to enable exact single-step. Reset reconstructs the fixture and preserves the paused/running mode. Slow motion changes playback cadence without changing physics dt. The upward impulse is queued once for the next tick. Enable **Show colliders** to inspect Rapier geometry.
 

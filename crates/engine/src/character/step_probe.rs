@@ -14,7 +14,8 @@ struct FootProbe {
 impl FootProbe {
     fn sees_low_tread(&self, world: &PhysicsWorld, support: &BalanceConfig) -> bool {
         let margin = support.maximum_contact_distance_m;
-        let filter = QueryFilter::only_fixed()
+        // Moving arena decks can support a planted foot. Loose props and other fighters can roll away.
+        let filter = QueryFilter::exclude_dynamic()
             .exclude_sensors()
             .groups(self.groups);
         let ray = Ray::new(self.sole + Vector::y() * margin, self.direction);
