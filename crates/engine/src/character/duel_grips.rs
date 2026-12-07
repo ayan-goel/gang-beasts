@@ -80,7 +80,11 @@ impl Grips {
                     .impulse_joints
                     .get(grip.joint)
                     .expect("owned grip joint");
-                Some(super::grip_joint::force(&joint.data, iterations))
+                Some(if grip.ledge {
+                    super::grip_joint::ledge_load(world, joint, iterations)
+                } else {
+                    super::grip_joint::force(&joint.data, iterations)
+                })
             });
             let ledges = self.slots[id]
                 .each_ref()
