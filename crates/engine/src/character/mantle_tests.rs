@@ -471,3 +471,55 @@ fn only_a_foot_within_reach_of_the_wall_braces_and_its_pelvis_takes_the_reaction
     let reaction = (game.world.bodies[hip].linvel() - p) * game.world.bodies[hip].mass();
     assert!((foot_impulse + reaction).norm() < 1e-5);
 }
+
+#[test]
+fn a_double_pressed_free_hand_punches_once_and_catches_higher_on_the_wall() {
+    let height = |double: bool| {
+        let mut g = wall_encounter();
+        for _ in 0..10 {
+            g.step();
+        }
+        g.set_hand(CORAL, Hand::Right, true);
+        if double {
+            g.set_hand(CORAL, Hand::Right, false);
+        }
+        g.step();
+        let swing = g.hand_state(CORAL, Hand::Right).attack_id;
+        if double {
+            g.set_hand(CORAL, Hand::Right, true);
+        }
+        for _ in 0..90 {
+            g.step();
+            assert_eq!(g.hand_state(CORAL, Hand::Right).attack_id, swing);
+            assert!(g.grips.wall_anchor(CORAL, Hand::Left).is_some());
+            if let Some((_, wall, palm)) = g.grips.wall_anchor(CORAL, Hand::Right) {
+                return (g.world.bodies[wall].position() * palm).y;
+            }
+        }
+        panic!("free hand missed the wall; double press {double}");
+    };
+    let ordinary = height(false);
+    let high = height(true);
+    assert!(
+        high > ordinary + 0.07,
+        "ordinary hold {ordinary}, punch-grab {high}"
+    );
+}
+
+#[test]
+fn a_punch_grab_belongs_to_one_hand_and_ends_on_release_or_focus_loss() {
+    let mut g = wall_encounter();
+    for clear in [false, true] {
+        g.set_hand(CORAL, Hand::Right, true);
+        g.set_hand(CORAL, Hand::Right, false);
+        g.set_hand(CORAL, Hand::Right, true);
+        assert!(g.fighters[0].hands.punch_grab(Hand::Right));
+        assert!(!g.fighters[0].hands.punch_grab(Hand::Left));
+        if clear {
+            g.clear_hands(CORAL);
+        } else {
+            g.set_hand(CORAL, Hand::Right, false);
+        }
+        assert!(!g.fighters[0].hands.punch_grab(Hand::Right));
+    }
+}

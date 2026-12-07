@@ -49,6 +49,7 @@ struct Action {
     pending: bool,
     age: u8,
     targeted: bool,
+    punch_grab: bool,
 }
 
 pub(crate) struct Hands {
@@ -93,14 +94,26 @@ impl Hands {
     pub fn held(&self, hand: Hand) -> bool {
         self.actions[hand as usize].held
     }
+    pub fn punch_grab(&self, hand: Hand) -> bool {
+        self.actions[hand as usize].punch_grab
+    }
+
     pub fn state(&self, hand: Hand) -> HandState {
         self.actions[hand as usize].state
     }
 
     pub fn set(&mut self, hand: Hand, held: bool) {
         let action = &mut self.actions[hand as usize];
-        if held && !action.held && (action.age == 0 || action.age == self.tuning.length()) {
-            action.pending = true;
+        if held && !action.held {
+            if action.pending || (action.age > 0 && action.age <= self.tuning.windup_ticks) {
+                // A tap followed by a held second press raises this punching hand’s
+                // next wall reach without opening another strike or shortening its cooldown.
+                action.punch_grab = true;
+            } else if action.age == 0 || action.age == self.tuning.length() {
+                action.pending = true;
+            }
+        } else if !held {
+            action.punch_grab = false;
         }
         action.held = held;
     }
@@ -109,6 +122,7 @@ impl Hands {
         for action in &mut self.actions {
             action.pending = false;
             action.held = false;
+            action.punch_grab = false;
             // Focus loss retracts a reach, but an accepted strike retains its cooldown.
             if action.state.phase == HandPhase::Reach {
                 *action = Action::default();

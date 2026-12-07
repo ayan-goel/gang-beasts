@@ -254,6 +254,7 @@ impl Duel {
         world.bodies[hip].apply_impulse(impulse * 0.70, true);
         world.bodies[chest].apply_impulse(impulse * 0.30, true);
         for hand in [Hand::Left, Hand::Right] {
+            let punch_grab = fighter.hands.punch_grab(hand);
             if attached[hand as usize] || fighter.hands.state(hand).phase != crate::HandPhase::Reach
             {
                 continue;
@@ -261,7 +262,12 @@ impl Duel {
             let wrist = fighter.bodies[hand.body().index()];
             let palm = *world.bodies[wrist].center_of_mass();
             let depth = (anchor - palm).dot(&landing.inward);
-            let height = (anchor.y + 0.45).min(landing.edge.y) - palm.y;
+            let extra = if punch_grab {
+                tuning.punch_grab_height_m
+            } else {
+                0.
+            };
+            let height = (anchor.y + 0.45 + extra).min(landing.edge.y) - palm.y;
             let goal = palm + landing.inward * (depth - 0.045) + Vector::y() * height;
             let reach = (goal - palm) * fighter.hands.tuning.stiffness_nm_per_rad * 3.
                 + (world.bodies[landing.body].velocity_at_point(&goal)

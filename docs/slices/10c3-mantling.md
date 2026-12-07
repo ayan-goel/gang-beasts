@@ -41,3 +41,5 @@ Hold jump with one palm attached to a solid structural wall. Release and re-grab
 Tap jump twice in quick succession while hanging to spring upward through the held hand. Further taps give less lift until a foot finds solid ground. Holding jump still performs the ordinary pull-up. The timing window and impulse are local tuning. [Move reference: Steam climbing discussion](https://steamcommunity.com/app/285900/discussions/0/1620599015883468212/)
 
 While ascending a wall, the climber extends each nearby foot toward its solid face. Opposing impulses at the foot and pelvis move the leg; actual contact supplies the brace. The reachable gap and force cap are game tuning. [Source: Boneloaf’s 0.3.0 climbing notes](https://steamcommunity.com/games/285900/announcements/detail/377538916262790720).
+
+A punch-grab starts with a tap of the free hand followed immediately by a second press held through the punch. The free palm aims higher on the same wall after its strike. The wrist must still reach the wall before a new grip is created. [Move source: Steam grip-mechanics discussion](https://steamcommunity.com/app/285900/discussions/0/483367798515475159/).

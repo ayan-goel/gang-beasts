@@ -16,6 +16,7 @@
     "speed_m_s": 2.2,
     "stamina_per_s": 6.0,
     "maximum_ticks": 240,
+    "punch_grab_height_m": 0.15,
     "foot_reach_m": 0.52,
     "foot_brace_force_n": 30.0,
     "spring_window_ticks": 18,

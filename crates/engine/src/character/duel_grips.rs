@@ -306,7 +306,12 @@ impl Grips {
                         let top = arena.expect("wall grip requires arena").definition.objects
                             [usize::from(object - 1)]
                         .half[1];
-                        body == c.body && b.y < (anchor.y + 0.12).min(top - 0.09)
+                        let extra = if fighter.hands.punch_grab(hand) {
+                            self.tuning.mantle.punch_grab_height_m
+                        } else {
+                            0.
+                        };
+                        body == c.body && b.y < (anchor.y + 0.12 + extra).min(top - 0.09)
                     })
                 {
                     continue;
