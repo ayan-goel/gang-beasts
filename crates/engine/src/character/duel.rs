@@ -258,12 +258,19 @@ impl Duel {
             self.arena.as_ref(),
             self.tick,
         );
-        self.grips
-            .settle(&mut self.world, self.physics.solver_iterations, |id| {
+        self.grips.settle(
+            &mut self.world,
+            self.physics.solver_iterations,
+            |id, world| {
                 let slot = id as usize;
-                self.vitals[slot].phase == crate::Consciousness::Active
-                    && self.fighters[slot].walking.state.feet.contains(&true)
-            });
+                if self.vitals[slot].phase != crate::Consciousness::Active {
+                    return None;
+                }
+                let fighter = &self.fighters[slot];
+                let hip = &world.bodies[fighter.bodies[crate::BodyPart::Pelvis.index()]];
+                fighter.walking.supported_walk_fraction(*hip.linvel())
+            },
+        );
         if let Some(frame) = contacts {
             frame.resolve(
                 &self.world,

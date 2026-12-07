@@ -217,6 +217,7 @@ fn one_fighter_can_hold_with_both_hands_and_release_only_one() {
         (left.target, right.target),
         (owner.opponent(), owner.opponent())
     );
+    duel.set_input(owner, [0.; 2], false).unwrap();
     let full = duel.stamina(owner);
     duel.step();
     assert!(full - duel.stamina(owner) >= 7. / 60. - 1e-5);

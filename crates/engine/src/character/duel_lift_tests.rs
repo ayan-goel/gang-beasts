@@ -160,3 +160,43 @@ fn lifting_assistance_is_capped_per_attached_hand_and_stops_on_support_loss() {
         }
     }
 }
+
+#[test]
+fn walking_with_a_grab_reduces_base_fatigue_while_the_grip_still_carries_load() {
+    let owner = FighterId::First;
+    let mut game = encounter();
+    game.set_input(owner, [1., 0.], false).unwrap();
+    let mut moving_ticks_with_savings = 0;
+    for _ in 0..70 {
+        let before = game.stamina(owner);
+        game.step();
+        let Some(left) = game.grip(owner, Hand::Left) else {
+            break;
+        };
+        let Some(right) = game.grip(owner, Hand::Right) else {
+            break;
+        };
+        let load_cost = [left.load_n, right.load_n]
+            .iter()
+            .map(|n| 4. * (n / 392.4 - 1.).max(0.))
+            .sum::<f32>()
+            .min(12.);
+        let base_cost = (before - game.stamina(owner)) / crate::TICK_SECONDS - load_cost;
+        assert!(
+            base_cost > 5.24 && base_cost <= 7.001,
+            "two-hand base cost {base_cost}"
+        );
+        if game.body_states(owner)[BodyPart::Pelvis.index()]
+            .state
+            .linear_velocity[0]
+            > 0.5
+            && base_cost < 6.8
+        {
+            moving_ticks_with_savings += 1;
+        }
+    }
+    assert!(
+        moving_ticks_with_savings >= 3,
+        "discounted carrying ticks {moving_ticks_with_savings}"
+    );
+}

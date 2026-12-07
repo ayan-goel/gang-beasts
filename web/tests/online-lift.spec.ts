@@ -21,16 +21,28 @@ test('both players see the opponent carry swing momentum through an airborne rel
     await expect(host.getByText('Hold E to lift. Release your gripping hands to throw.')).toHaveCount(0);
     await expect(guest.getByText('Hold J or K to grab back with a free hand.')).toHaveCount(0);
     const base = owner.at(-1)!;
-    await host.keyboard.down('KeyD');
     await host.keyboard.down('KeyE');
-    await expect.poll(() => {
-      const latest = owner.at(-1)!;
-      return heldWithBoth(latest) && latest.center[1] > base.center[1] + .035 && latest.clearance > .005;
-    }, {intervals: [10], timeout: 7000}).toBe(true);
-    await host.keyboard.up('KeyJ');
-    await host.keyboard.up('KeyK');
-    await host.keyboard.up('KeyE');
-    await host.keyboard.up('KeyD');
+    try {
+      // Establish a supported lift before walking. If the opponent is still dragging,
+      // holding a direction can take both fighters off the roof before the throw starts.
+      await expect.poll(() => {
+        const latest = owner.at(-1)!;
+        return heldWithBoth(latest) && latest.center[1] > base.center[1] + .035 && latest.clearance > .005;
+      }, {intervals:[10],timeout:7000}).toBe(true);
+      const liftedAt = owner.at(-1)!.tick;
+      await host.keyboard.down('KeyD');
+      await expect.poll(() => {
+        const last = owner.at(-1)!, earlier = owner.at(-2)!;
+        if (earlier.tick <= liftedAt || last.tick <= earlier.tick || !heldWithBoth(earlier) || !heldWithBoth(last) || last.clearance <= .005) return false;
+        const seconds = (last.tick - earlier.tick) / 60;
+        return Math.hypot(last.center[0]-earlier.center[0], last.center[2]-earlier.center[2]) > .08 * seconds;
+      }, {intervals:[10],timeout:7000}).toBe(true);
+    } finally {
+      await host.keyboard.up('KeyJ');
+      await host.keyboard.up('KeyK');
+      await host.keyboard.up('KeyE');
+      await host.keyboard.up('KeyD');
+    }
     for (const samples of views) {
       const released = () => samples.find(s => s.tick > base.tick && free(s));
       await expect.poll(() => {

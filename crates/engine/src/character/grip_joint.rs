@@ -80,7 +80,7 @@ mod tests {
                 .collect();
             let loads = [last.first().copied(), last.get(1).copied()];
             if budget
-                .advance(loads, &tuning.costs, [ledge; 2], false)
+                .advance(loads, &tuning.costs, [ledge; 2], None)
                 .contains(&true)
             {
                 return (last, Some(tick));

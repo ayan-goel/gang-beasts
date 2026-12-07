@@ -89,6 +89,16 @@ impl WalkingController {
     pub(super) fn movement_intent(&self) -> Vector<Real> {
         self.intent
     }
+    pub fn supported_walk_fraction(&self, velocity: Vector<Real>) -> Option<f32> {
+        if !self.state.feet.contains(&true) {
+            return None;
+        }
+        // A moving deck, a shove against input, and pushing into a wall are not progress toward the requested heading.
+        let relative = velocity - Vector::from(self.state.support_velocity);
+        let progress = relative.dot(&self.intent) / self.config.walk_speed_m_s;
+        Some(progress.clamp(0., 1.))
+    }
+
     pub fn running(&self) -> bool {
         self.running && self.has_movement_input()
     }

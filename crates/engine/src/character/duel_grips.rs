@@ -70,7 +70,7 @@ impl Grips {
         &mut self,
         world: &mut PhysicsWorld,
         iterations: usize,
-        can_rest: impl Fn(FighterId) -> bool,
+        supported_walk_fraction: impl Fn(FighterId, &PhysicsWorld) -> Option<f32>,
     ) {
         for &owner in &FighterId::ALL[..self.slots.len()] {
             let id = owner as usize;
@@ -85,8 +85,12 @@ impl Grips {
             let ledges = self.slots[id]
                 .each_ref()
                 .map(|a| a.as_ref().is_some_and(|g| g.ledge));
-            let broken =
-                self.budgets[id].advance(loads, &self.tuning.costs, ledges, can_rest(owner));
+            let broken = self.budgets[id].advance(
+                loads,
+                &self.tuning.costs,
+                ledges,
+                supported_walk_fraction(owner, world),
+            );
             for hand in [Hand::Left, Hand::Right] {
                 let side = hand as usize;
                 if broken[side] {

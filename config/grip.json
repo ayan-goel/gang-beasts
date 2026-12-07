@@ -21,6 +21,7 @@
     "maximum_stamina": 100.0,
     "one_hand_per_s": 4.0,
     "two_hand_per_s": 7.0,
+    "walking_base_fraction": 0.75,
     "regeneration_per_s": 18.0,
     "recovery_delay_ticks": 30,
     "reference_force_n": 392.4,

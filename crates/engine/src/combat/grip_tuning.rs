@@ -30,6 +30,7 @@ pub(crate) struct GripCosts {
     pub maximum_stamina: f32,
     pub one_hand_per_s: f32,
     pub two_hand_per_s: f32,
+    pub walking_base_fraction: f32,
     pub regeneration_per_s: f32,
     pub recovery_delay_ticks: u16,
     pub reference_force_n: f32,
@@ -67,6 +68,7 @@ impl GripCosts {
         (1.0..=1000.).contains(&self.maximum_stamina)
             && (0.01..=100.).contains(&self.one_hand_per_s)
             && (self.one_hand_per_s..=100.).contains(&self.two_hand_per_s)
+            && (0.1..=1.).contains(&self.walking_base_fraction)
             && (0.01..=100.).contains(&self.regeneration_per_s)
             && self.recovery_delay_ticks <= 600
             && (1.0..=ceiling).contains(&self.reference_force_n)
