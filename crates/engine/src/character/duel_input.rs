@@ -64,7 +64,12 @@ impl Duel {
             } else if !held {
                 *pull = Default::default();
             }
-            if held && on_lip {
+            if held
+                && (on_lip
+                    || [Hand::Left, Hand::Right]
+                        .into_iter()
+                        .any(|h| self.grips.wall_anchor(who, h).is_some()))
+            {
                 self.fighters[who as usize].walking.clear_jump_input();
             } else {
                 self.fighters[who as usize].walking.set_jump(held);

@@ -31,3 +31,7 @@ Native reproduction: `cargo test --release --locked -p brawler-engine --lib mant
 ### Handstand mantle
 
 Keep a grip on the lip, hold headbutt and then hold jump. The hands bear the load while the shins swing up and inward. Release both grips once the feet pass over the landing. The hold uses the same stamina, clearance and break limits as a normal pull. The input order and manual release follow the community guides [The Moves of Gang Beasts](https://steamcommunity.com/sharedfiles/filedetails/?id=2026772241) and [Gang Beasts Controls + Moves](https://steamcommunity.com/sharedfiles/filedetails/?id=2693889024).
+
+### Alternating hands on a wall
+
+Hold jump with one palm attached to a solid structural wall. Release and re-grab with the other hand to reach above the supporting grip. A fixed handhold can pull the body level with that hand. To gain further height, the next hand must make physical contact higher up. At the upper edge, the same clearance and weight-transfer checks as a ledge pull-up take over. Loose props and decorative facades supply no wall-climb assistance. [Control reference: Tips for a noob?](https://steamcommunity.com/app/285900/discussions/0/1620599015883468212/)

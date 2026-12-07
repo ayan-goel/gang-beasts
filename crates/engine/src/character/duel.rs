@@ -257,6 +257,7 @@ impl Duel {
             &self.fighters,
             self.arena.as_ref(),
             self.tick,
+            |id| self.pulls[id as usize].held,
         );
         self.grips.settle(
             &mut self.world,

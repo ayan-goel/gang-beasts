@@ -228,3 +228,100 @@ fn pressing_headbutt_after_jump_keeps_the_ordinary_pull() {
     g.step();
     assert!(!g.pulls[0].handstand);
 }
+
+fn wall_encounter() -> Duel {
+    let mut map = crate::MapDefinition::skyline().unwrap();
+    map.spawns[0].position = [0., 0., 0.5];
+    map.spawns[0].yaw = 0.;
+    map.objects[1].center = [0., 1.4, -2.2];
+    map.objects[1].half = [2., 1.4, 2.0];
+    let mut g = Duel::on_map(crate::PhysicsConfig::default(), 2, Some(map), None).unwrap();
+    for _ in 0..60 {
+        g.step();
+    }
+    g.set_hand(CORAL, Hand::Left, true);
+    g.set_input(CORAL, [0., -1.], false).unwrap();
+    for _ in 0..150 {
+        g.step();
+        if g.grips.wall_anchor(CORAL, Hand::Left).is_some() {
+            break;
+        }
+    }
+    assert!(g.grips.wall_anchor(CORAL, Hand::Left).is_some());
+    g.set_input(CORAL, [0., 0.], false).unwrap();
+    g.set_jump(CORAL, true);
+    g
+}
+
+#[test]
+fn holding_one_wall_contact_cannot_climb_indefinitely_and_releasing_it_drops_the_fighter() {
+    let mut g = wall_encounter();
+    let grip = g.grips.wall_anchor(CORAL, Hand::Left).unwrap();
+    let height = (g.world.bodies[grip.1].position() * grip.2).y;
+    for _ in 0..90 {
+        g.step();
+        assert!(hips(&g)[1] < height + 0.3);
+        assert_eq!(g.grips.wall_anchor(CORAL, Hand::Left), Some(grip));
+    }
+    g.set_hand(CORAL, Hand::Left, false);
+    for _ in 0..90 {
+        g.step();
+    }
+    assert!(hips(&g)[1] < 1.);
+    assert_eq!(g.arena_grip(CORAL, Hand::Left), None);
+}
+
+#[test]
+fn a_fighter_climbs_a_tall_wall_by_alternating_physical_handholds() {
+    let mut g = wall_encounter();
+    let anchor = |g: &Duel, h: Hand| {
+        g.grips
+            .wall_anchor(CORAL, h)
+            .map(|(_, body, p)| (g.world.bodies[body].position() * p).y)
+    };
+    let mut high = anchor(&g, Hand::Left).unwrap();
+    let mut holding = Hand::Left;
+    let mut gained = 0;
+    for _ in 0..6 {
+        for _ in 0..10 {
+            g.step();
+        }
+        let next = if holding == Hand::Left {
+            Hand::Right
+        } else {
+            Hand::Left
+        };
+        g.set_hand(CORAL, next, true);
+        let mut reached = None;
+        for _ in 0..80 {
+            g.step();
+            if let Some(y) = anchor(&g, next) {
+                reached = Some(y);
+                break;
+            }
+        }
+        let y = reached.unwrap_or_else(|| {
+            panic!(
+                "next hand {next:?} missed from {high}, hips {:?}, stamina {}, grips {:?}, {:?}",
+                hips(&g),
+                g.stamina(CORAL),
+                g.arena_grip(CORAL, holding),
+                g.arena_grip(CORAL, next)
+            )
+        });
+        assert!(y > high + 0.10, "{high} to {y}");
+        gained += 1;
+        high = y;
+        g.set_hand(CORAL, holding, false);
+        holding = next;
+        if y > 2.70 {
+            break;
+        }
+    }
+    assert!(gained >= 2 && high > 2.70, "highest hand {high}");
+    for _ in 0..300 {
+        g.step();
+    }
+    assert!(hips(&g)[1] > 3.25, "hips after crest {:?}", hips(&g));
+    assert!(g.fighters[0].walking.state.feet.contains(&true));
+}

@@ -24,7 +24,7 @@ impl Skyline {
         let body = self.bodies[index];
         let surface = &world.bodies[body];
         // Controllers execute before the hazard transition in the same tick.
-        if !self.is_lip(object)
+        if (!self.is_lip(object) && self.definition.objects[index].kind != crate::ArenaKind::Vent)
             || !(surface.is_fixed()
                 || (surface.is_kinematic() && (surface.rotation() * Vector::y()).y > 0.72))
             || !surface.is_enabled()

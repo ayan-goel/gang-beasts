@@ -26,6 +26,7 @@ struct Attachment {
     target: Target,
     target_body: RigidBodyHandle,
     ledge: bool,
+    wall: bool,
     created_tick: u64,
     load_n: f32,
     hand_anchor: [f32; 3],
@@ -129,7 +130,22 @@ impl Grips {
     ) -> Option<(u16, RigidBodyHandle, Point<Real>)> {
         let a = self.slots[owner as usize][hand as usize].as_ref()?;
         match a.target {
-            Target::Arena(id) if a.ledge => Some((id, a.target_body, a.target_anchor.into())),
+            Target::Arena(id) if a.ledge && !a.wall => {
+                Some((id, a.target_body, a.target_anchor.into()))
+            }
+            _ => None,
+        }
+    }
+    pub fn wall_anchor(
+        &self,
+        owner: FighterId,
+        hand: Hand,
+    ) -> Option<(u16, RigidBodyHandle, Point<Real>)> {
+        let grip = self.slots[owner as usize][hand as usize].as_ref()?;
+        match grip.target {
+            Target::Arena(id) if grip.wall => {
+                Some((id, grip.target_body, grip.target_anchor.into()))
+            }
             _ => None,
         }
     }
@@ -197,7 +213,7 @@ impl Grips {
                 } else {
                     assist.range_m
                 };
-                let Some(c) = nearest(world, collider, owner, fighters, None, range) else {
+                let Some(c) = nearest(world, collider, owner, fighters, None, range, false) else {
                     continue;
                 };
                 let fist = fighter.bodies[hand.body().index()];
@@ -241,19 +257,27 @@ impl Grips {
         fighters: &[Fighter],
         arena: Option<&crate::arena::Skyline>,
         tick: u64,
+        climbing: impl Fn(FighterId) -> bool,
     ) {
         for &owner in &FighterId::ALL[..self.slots.len()] {
             let fighter = &fighters[owner as usize];
             for hand in [Hand::Left, Hand::Right] {
-                let slot = &mut self.slots[owner as usize][hand as usize];
                 let state = fighter.hands.state(hand);
-                if slot.is_some()
+                if self.slots[owner as usize][hand as usize].is_some()
                     || state.phase != HandPhase::Reach
                     || self.failed_attacks[owner as usize][hand as usize] == Some(state.attack_id)
                     || self.budgets[owner as usize].stamina <= 0.
                 {
                     continue;
                 }
+                let opposite = if hand == Hand::Left {
+                    Hand::Right
+                } else {
+                    Hand::Left
+                };
+                // Once the other palm holds the lip, a lower wall anchor would
+                // pin the climber below the landing during the final pull.
+                let climbing_wall = climbing(owner) && self.lip_anchor(owner, opposite).is_none();
                 let collider = fighter.hand_collider(world, hand);
                 let Some(c) = nearest(
                     world,
@@ -262,6 +286,7 @@ impl Grips {
                     fighters,
                     arena,
                     self.tuning.reach_gap_m,
+                    climbing_wall,
                 ) else {
                     continue;
                 };
@@ -272,21 +297,37 @@ impl Grips {
                 let b = world.bodies[c.body]
                     .position()
                     .inverse_transform_point(&c.point);
-                let ledge = match c.target {
-                    Target::Arena(id) => arena.is_some_and(|a| a.is_lip(id)),
-                    Target::Fighter(..) => false,
-                };
+                // While hoisting, let the free palm pass its old low contact. A new joint
+                // can form only after that palm physically reaches a higher patch of wall.
+                let other = self.wall_anchor(owner, opposite);
+                if c.wall
+                    && climbing(owner)
+                    && other.is_some_and(|(object, body, anchor)| {
+                        let top = arena.expect("wall grip requires arena").definition.objects
+                            [usize::from(object - 1)]
+                        .half[1];
+                        body == c.body && b.y < (anchor.y + 0.12).min(top - 0.09)
+                    })
+                {
+                    continue;
+                }
+                let ledge = c.wall
+                    || match c.target {
+                        Target::Arena(id) => arena.is_some_and(|a| a.is_lip(id)),
+                        Target::Fighter(..) => false,
+                    };
                 let mut joint = super::grip_joint::spring(a, b, &self.tuning);
                 if ledge {
                     super::grip_joint::limit_slip(&mut joint, self.tuning.reach_gap_m);
                 }
                 let handle = world.impulse_joints.insert(fist, c.body, joint, true);
-                *slot = Some(Attachment {
+                self.slots[owner as usize][hand as usize] = Some(Attachment {
                     attack_id: state.attack_id,
                     joint: handle,
                     target: c.target,
                     target_body: c.body,
                     ledge,
+                    wall: c.wall,
                     created_tick: tick,
                     load_n: 0.,
                     hand_anchor: a.coords.into(),

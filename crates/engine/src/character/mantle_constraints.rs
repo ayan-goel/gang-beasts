@@ -107,6 +107,7 @@ fn starting_a_pull_spends_effort_and_a_panel_losing_support_cannot_supply_it() {
         &panel.fighters,
         panel.arena.as_ref(),
         panel.tick,
+        |_| false,
     );
     assert_eq!(panel.arena_grip(CORAL, Hand::Left), Some(8));
     panel.set_jump(CORAL, true);
@@ -160,6 +161,7 @@ fn a_second_fighter_hanging_from_the_climber_loads_the_same_pull() {
         &loaded.fighters,
         loaded.arena.as_ref(),
         loaded.tick,
+        |_| false,
     );
     assert_eq!(
         loaded.grip(FighterId::Second, Hand::Left).unwrap().target,
