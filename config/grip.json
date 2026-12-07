@@ -22,6 +22,7 @@
     "one_hand_per_s": 4.0,
     "two_hand_per_s": 7.0,
     "regeneration_per_s": 18.0,
+    "recovery_delay_ticks": 30,
     "reference_force_n": 392.4,
     "load_rate": 4.0,
     "maximum_extra_per_s": 12.0,

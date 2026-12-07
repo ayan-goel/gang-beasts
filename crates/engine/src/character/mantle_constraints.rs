@@ -207,3 +207,15 @@ fn steering_toward_an_obstructed_landing_keeps_the_hand_and_saves_stamina() {
     assert!(game.pull_from_ledge(CORAL));
     assert!(game.stamina(CORAL) < stamina);
 }
+
+#[test]
+fn releasing_a_tiring_ledge_grip_cannot_refill_stamina_during_the_fall() {
+    let mut game = hanging();
+    let tired = game.stamina(CORAL);
+    assert!(tired < 100.);
+    game.clear_hands(CORAL);
+    for _ in 0..45 {
+        game.step();
+        assert_eq!(game.stamina(CORAL), tired);
+    }
+}

@@ -2,7 +2,7 @@
 
 ## Timing and ownership
 
-Each fighter starts with 100 stamina. At 60 Hz, charge 4 points/s for one attached hand or 7 points/s total for two. Charge the acquisition tick even when the solver has not yet loaded the new joint. An owner with both hands free regenerates 18 points/s up to the starting maximum. A conscious fighter retains an attached hand through physical get-up. The arm motor may change its pose while the hand remains constrained.
+Each fighter starts with 100 stamina. At 60 Hz, charge 4 points/s for one attached hand or 7 points/s total for two. Charge the acquisition tick even when the solver has not yet loaded the new joint. After half a second with both hands free, a conscious owner regenerates 18 points/s on foot support, up to the starting maximum. Releasing a grip in midair starts the delay, and stamina can refill on landing. A conscious fighter retains an attached hand through physical get-up. The arm motor may change its pose while the hand remains constrained.
 
 Each hand samples the norm of its three constraint motor impulses after the solve. Rapier 0.26 exposes the last solver substep’s impulses in N·s. Dividing by that substep’s duration gives an end-of-tick sample in N. The filter uses a time constant of 0.08 s and a fixed-tick weight of dt/(0.08 + dt). The sample excludes force transmitted through ordinary collisions or anatomical joints.
 

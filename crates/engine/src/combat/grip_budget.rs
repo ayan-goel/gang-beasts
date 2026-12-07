@@ -10,6 +10,7 @@ struct LoadHistory {
 pub(crate) struct GripBudget {
     pub stamina: f32,
     hands: [LoadHistory; 2],
+    recovery_wait: u16,
 }
 
 impl GripBudget {
@@ -17,6 +18,7 @@ impl GripBudget {
         Self {
             stamina: costs.maximum_stamina,
             hands: Default::default(),
+            recovery_wait: 0,
         }
     }
 
@@ -29,6 +31,7 @@ impl GripBudget {
         loads: [Option<f32>; 2],
         costs: &GripCosts,
         ledges: [bool; 2],
+        can_rest: bool,
     ) -> [bool; 2] {
         let count = loads.iter().flatten().count();
         let mut extra = 0.;
@@ -59,8 +62,16 @@ impl GripBudget {
                 broken[side] = history.overload_ticks >= window;
             }
         }
+        // Letting go for a tick and grabbing again must not repay the cost of hanging.
+        let rested = self.recovery_wait == 0 && can_rest;
+        self.recovery_wait = if count == 0 {
+            self.recovery_wait.saturating_sub(1)
+        } else {
+            costs.recovery_delay_ticks
+        };
         let rate = match count {
-            0 => costs.regeneration_per_s,
+            0 if rested => costs.regeneration_per_s,
+            0 => 0.,
             1 => -costs.one_hand_per_s - extra.min(costs.maximum_extra_per_s),
             _ => -costs.two_hand_per_s - extra.min(costs.maximum_extra_per_s),
         };
@@ -83,17 +94,17 @@ mod tests {
         for (loads, expected) in [([Some(0.), None], 96.), ([Some(0.); 2], 93.)] {
             let mut budget = GripBudget::new(&costs);
             for _ in 0..60 {
-                assert_eq!(budget.advance(loads, &costs, [false; 2]), [false; 2]);
+                assert_eq!(budget.advance(loads, &costs, [false; 2], true), [false; 2]);
             }
             assert!((budget.stamina - expected).abs() < 0.001);
             for _ in 0..60 {
-                budget.advance([None; 2], &costs, [false; 2]);
+                budget.advance([None; 2], &costs, [false; 2], true);
             }
             assert_eq!(budget.stamina, 100.);
         }
         let mut budget = GripBudget::new(&costs);
         for _ in 0..60 {
-            budget.advance([Some(1200.); 2], &costs, [false; 2]);
+            budget.advance([Some(1200.); 2], &costs, [false; 2], true);
         }
         assert!(budget.stamina >= 100. - 7. - costs.maximum_extra_per_s - 0.001);
         assert!(budget.stamina < 93.);
@@ -104,17 +115,20 @@ mod tests {
         let costs = GripTuning::bundled().unwrap().costs;
         let mut budget = GripBudget::new(&costs);
         let high = [Some(1200.), Some(390.)];
-        assert_eq!(budget.advance(high, &costs, [false; 2]), [false; 2]);
+        assert_eq!(budget.advance(high, &costs, [false; 2], true), [false; 2]);
         for _ in 0..16 {
             assert_eq!(
-                budget.advance([Some(0.); 2], &costs, [false; 2]),
+                budget.advance([Some(0.); 2], &costs, [false; 2], true),
                 [false; 2]
             );
         }
         for _ in 0..60 {
-            if budget.advance(high, &costs, [false; 2])[0] {
-                assert!(!budget.advance([None, Some(390.)], &costs, [false; 2])[1]);
-                assert_eq!(budget.advance(high, &costs, [false; 2]), [true, false]);
+            if budget.advance(high, &costs, [false; 2], true)[0] {
+                assert!(!budget.advance([None, Some(390.)], &costs, [false; 2], true)[1]);
+                assert_eq!(
+                    budget.advance(high, &costs, [false; 2], true),
+                    [true, false]
+                );
                 return;
             }
         }

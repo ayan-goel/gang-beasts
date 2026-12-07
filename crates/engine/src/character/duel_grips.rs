@@ -66,7 +66,12 @@ impl Grips {
         *stamina = (*stamina - cost).max(0.);
         enough
     }
-    pub fn settle(&mut self, world: &mut PhysicsWorld, iterations: usize) {
+    pub fn settle(
+        &mut self,
+        world: &mut PhysicsWorld,
+        iterations: usize,
+        can_rest: impl Fn(FighterId) -> bool,
+    ) {
         for &owner in &FighterId::ALL[..self.slots.len()] {
             let id = owner as usize;
             let loads = self.slots[id].each_ref().map(|slot| {
@@ -80,7 +85,8 @@ impl Grips {
             let ledges = self.slots[id]
                 .each_ref()
                 .map(|a| a.as_ref().is_some_and(|g| g.ledge));
-            let broken = self.budgets[id].advance(loads, &self.tuning.costs, ledges);
+            let broken =
+                self.budgets[id].advance(loads, &self.tuning.costs, ledges, can_rest(owner));
             for hand in [Hand::Left, Hand::Right] {
                 let side = hand as usize;
                 if broken[side] {

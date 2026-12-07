@@ -259,7 +259,11 @@ impl Duel {
             self.tick,
         );
         self.grips
-            .settle(&mut self.world, self.physics.solver_iterations);
+            .settle(&mut self.world, self.physics.solver_iterations, |id| {
+                let slot = id as usize;
+                self.vitals[slot].phase == crate::Consciousness::Active
+                    && self.fighters[slot].walking.state.feet.contains(&true)
+            });
         if let Some(frame) = contacts {
             frame.resolve(
                 &self.world,

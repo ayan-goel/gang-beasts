@@ -181,6 +181,11 @@ fn physical_grip_costs_stamina_and_exhaustion_requires_a_fresh_press() {
         exhausted,
         "continuous attached hand exhausted the owner's stamina"
     );
+    for _ in 0..30 {
+        duel.step();
+        assert!(duel.grip(owner, hand).is_none());
+        assert_eq!(duel.stamina(owner), 0.);
+    }
     for _ in 0..360 {
         duel.step();
         assert!(duel.grip(owner, hand).is_none());
