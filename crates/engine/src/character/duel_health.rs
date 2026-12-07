@@ -9,10 +9,11 @@ impl Duel {
         &self.changes
     }
 
-    pub(super) fn resolve_health(&mut self, mut damage: [f32; FighterId::ALL.len()]) {
+    pub(super) fn resolve_health(&mut self) {
         // All attackers complete contact resolution before anyone can lose control.
         self.hits
             .retain(|hit| self.vitals[hit.defender as usize].phase == Consciousness::Active);
+        let mut damage = [0.; FighterId::ALL.len()];
         for hit in &mut self.hits {
             let defender = hit.defender as usize;
             damage[defender] += hit.damage;

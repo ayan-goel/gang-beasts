@@ -104,7 +104,7 @@ fn losing_consciousness_releases_only_outgoing_grips_without_changing_body_state
     // Set the remaining health directly: incidental punches while the two walk
     // together now land reliably, so their damage is not a fixed quantity.
     d.vitals[1].health = 30.;
-    d.resolve_health([0.; FighterId::ALL.len()]);
+    d.resolve_health();
     assert_eq!(d.vitals(victim).phase, Consciousness::KnockedOut);
     assert!(d.grip(victim, Hand::Left).is_none());
     assert!(d.grip(FighterId::First, Hand::Left).is_some());
@@ -198,56 +198,4 @@ fn focus_loss_cancels_unsampled_recovery_presses() {
     game.clear_headbutt(id);
     game.step();
     assert_eq!(game.vitals(id).health, 0.);
-}
-
-#[test]
-fn hard_floor_landings_cost_health_once_and_a_worn_fighter_can_be_knocked_out() {
-    use rapier3d::prelude::*;
-    let drop_onto_deck = |relative_speed: f32, deck_velocity: f32, health: f32| {
-        let mut game = super::super::punch_drive_tests::facing(3., 0.);
-        let id = FighterId::First;
-        let floor = game
-            .world
-            .colliders
-            .iter()
-            .find(|(_, c)| c.parent().is_none())
-            .unwrap()
-            .0;
-        let pose = *game.world.colliders[floor].position();
-        let deck = game.world.bodies.insert(
-            RigidBodyBuilder::kinematic_velocity_based().linvel(Vector::y() * deck_velocity),
-        );
-        game.world
-            .colliders
-            .set_parent(floor, Some(deck), &mut game.world.bodies);
-        game.world.colliders[floor].set_position_wrt_parent(pose);
-        for handle in game.fighters[0].bodies {
-            let body = &mut game.world.bodies[handle];
-            body.set_translation(*body.translation() + Vector::y() * 0.35, true);
-            body.set_linvel(Vector::y() * (deck_velocity - relative_speed), true);
-        }
-        game.vitals[0].health = health;
-        let mut losses = 0;
-        let mut previous = health;
-        for _ in 0..35 {
-            game.step();
-            assert!(game.hits().is_empty());
-            let current = game.vitals(id).health;
-            if current < previous {
-                losses += 1;
-            }
-            previous = current;
-        }
-        (previous, losses, game.vitals(id).phase)
-    };
-    let safe = drop_onto_deck(1., -6., 100.);
-    assert_eq!(safe, (100., 0, Consciousness::Active));
-    let (health, losses, phase) = drop_onto_deck(8., 0., 100.);
-    assert!((50.0..95.0).contains(&health), "remaining health {health}");
-    assert_eq!((losses, phase), (1, Consciousness::Active));
-    for deck_velocity in [-3., 8.] {
-        let moving = drop_onto_deck(8., deck_velocity, 100.);
-        assert!((health - moving.0).abs() < 1., "{health} vs {moving:?}");
-    }
-    assert_eq!(drop_onto_deck(8., 0., 3.).2, Consciousness::KnockedOut);
 }

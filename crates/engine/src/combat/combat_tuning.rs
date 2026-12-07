@@ -13,7 +13,6 @@ pub(crate) struct CombatTuning {
     pub hits: HitTuning,
     pub reactions: ReactionTuning,
     pub throw: ThrowTuning,
-    pub landing: LandingTuning,
     pub tone: ToneTuning,
     pub knockdown: KnockdownTuning,
 }
@@ -47,15 +46,6 @@ pub(crate) struct ToneTuning {
     /// Applied only while knocked out or waking.
     pub limb_angular_damping: f32,
     pub trunk_angular_damping: f32,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct LandingTuning {
-    pub safe_speed_m_s: f32,
-    pub full_impulse_n_s: f32,
-    pub damage_per_m_s: f32,
-    pub maximum_damage: f32,
 }
 
 /// Release assistance for a fighter thrown from a lift.
@@ -188,10 +178,6 @@ impl CombatTuning {
             && within(r.headbutt_stagger, 0., 1.)
             && (1..=180).contains(&r.stagger_ticks)
             && r.steady_ticks <= 600
-            && within(t.landing.safe_speed_m_s, 1.5, 20.)
-            && within(t.landing.full_impulse_n_s, 12., 500.)
-            && within(t.landing.damage_per_m_s, 0., 20.)
-            && within(t.landing.maximum_damage, 0., 100.)
             && within(t.throw.forward_speed_m_s, 0., 8.)
             && within(t.throw.full_swing_speed_m_s, 0.5, 12.)
             && within(t.throw.upward_speed_m_s, 0., 6.)

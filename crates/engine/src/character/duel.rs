@@ -249,7 +249,7 @@ impl Duel {
         self.apply_poise();
         self.world.step();
         self.tick += 1;
-        let landing_damage = self.record_landings(&approach);
+        self.record_landings(&approach);
         self.record_footsteps();
         self.hits.clear();
         self.grips.acquire(
@@ -282,7 +282,7 @@ impl Duel {
             );
         }
         self.settle_dropkicks();
-        self.resolve_health(landing_damage);
+        self.resolve_health();
         self.react_to_hits();
         self.knockdown_outcomes();
         self.score_round();
