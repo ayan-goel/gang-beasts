@@ -33,7 +33,7 @@ export function LedgePracticePanel({ viewport }: { viewport: RefObject<HTMLDivEl
   const retry = () => { setStatus(undefined); setError(''); setStarted(false); setAttempt(n => n + 1); };
   return <section className="inspector-section" aria-label="Ledge rescue practice">
     <h3>Rescue Coral</h3>
-    <p className="hint">Hold J and K as the walkway drops. Once you catch the roof, keep your hands held and hold Space to pull yourself up. Release both hands to let go.</p>
+    <p className="hint">Hold J and K as the walkway drops. Once you catch the roof, keep your hands held and hold Space to pull yourself up. Steer along the ledge to shift your landing. Release both hands to let go.</p>
     {error ? <p role="alert">{error}</p> :
       <p role="status" aria-label="Rescue status">{status ? feedback[status] : 'Preparing the walkway…'}</p>}
     <div className="button-row">

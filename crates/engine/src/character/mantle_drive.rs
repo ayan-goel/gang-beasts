@@ -17,7 +17,7 @@ pub(super) fn drive(
     } else {
         (-0.32, 0.45)
     };
-    let target = landing.edge + landing.inward * depth + Vector::y() * height;
+    let target = landing.edge + landing.lateral + landing.inward * depth + Vector::y() * height;
     let velocity = ((target - hip.center_of_mass()) * 5.).cap_magnitude(tuning.speed_m_s);
     let mass: f32 = bodies.iter().map(|&h| world.bodies[h].mass()).sum();
     let force = ((velocity - hip.linvel()) * 8. - Vector::y() * gravity_y) * mass;

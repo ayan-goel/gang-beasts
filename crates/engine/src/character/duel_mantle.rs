@@ -15,7 +15,13 @@ impl Duel {
         let map = self.arena.as_ref()?;
         [Hand::Left, Hand::Right].into_iter().find_map(|hand| {
             let (object, _, anchor) = self.grips.lip_anchor(id, hand)?;
-            map.landing(&self.world, object, anchor, self.tick + 1)
+            map.landing(
+                &self.world,
+                object,
+                anchor,
+                self.fighters[id as usize].walking.movement_intent(),
+                self.tick + 1,
+            )
         })
     }
 

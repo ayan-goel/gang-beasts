@@ -34,8 +34,14 @@ pub(super) fn aim(
             .compute_local_aabb()
             .half_extents()
             .min();
-        let Some((lip, velocity)) = map.reachable_lip(rig.world, shoulder, palm, span, radius)
-        else {
+        let Some((lip, velocity)) = map.reachable_lip(
+            rig.world,
+            shoulder,
+            palm,
+            span,
+            radius,
+            !attached.contains(&true),
+        ) else {
             continue;
         };
         let torque = hands.tuning.max_torque_nm;

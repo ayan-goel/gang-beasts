@@ -145,3 +145,28 @@ fn nearby_catches_allow_the_fall_to_settle_before_the_player_pulls_up() {
         );
     }
 }
+
+#[test]
+fn opposite_steering_moves_the_hips_along_the_lip_during_a_one_hand_pull() {
+    let mut positions = Vec::new();
+    for side in [-1., 1.] {
+        let mut game = hanging();
+        game.set_input(CORAL, [side, 0.], false).unwrap();
+        game.set_jump(CORAL, true);
+        for _ in 0..24 {
+            game.step();
+        }
+        assert_eq!(game.arena_grip(CORAL, Hand::Left), Some(1));
+        positions.push(hips(&game)[0]);
+        game.set_input(CORAL, [0., 0.], false).unwrap();
+        for _ in 0..300 {
+            game.step();
+        }
+        assert!(game.fighters[0].walking.state.feet.contains(&true));
+        assert!(hips(&game)[2] > -10.);
+    }
+    assert!(
+        positions[1] - positions[0] > 0.1,
+        "hip positions {positions:?}"
+    );
+}
