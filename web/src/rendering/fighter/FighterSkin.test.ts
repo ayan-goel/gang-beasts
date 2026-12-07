@@ -128,3 +128,31 @@ it('gives the bean a broad head and low belly at gameplay scale', async () => {
   expect(bellyBottom).toBeLessThan(.51);
   skin.dispose();
 });
+
+it('joins the head, trunk and all four limbs in one continuous team-colored shell', async () => {
+  const skin = new FighterSkin(await load(), rig, '#ff533f', 0);
+  const geometry = skin.mesh.geometry;
+  const uv = geometry.getAttribute('uv'), joints = geometry.getAttribute('skinIndex');
+  const indices = geometry.index!;
+  const neighbors = new Map<number, number[]>();
+  for (let face = 0; face < indices.count; face += 3) {
+    const triangle = [0,1,2].map(corner => indices.getX(face + corner));
+    if (Math.floor(16 * uv.getX(triangle[0]!)) !== 0) continue;
+    for (const [i, vertex] of triangle.entries()) {
+      if (!neighbors.has(vertex)) neighbors.set(vertex, []);
+      neighbors.get(vertex)!.push(triangle[(i+1)%3]!, triangle[(i+2)%3]!);
+    }
+  }
+  const pending = [neighbors.keys().next().value!], visited = new Set<number>();
+  const bones = new Set<number>();
+  while (pending.length) {
+    const vertex = pending.pop()!;
+    if (visited.has(vertex)) continue;
+    visited.add(vertex);
+    bones.add(joints.getX(vertex));
+    pending.push(...neighbors.get(vertex)!);
+  }
+  expect(visited.size).toBe(neighbors.size);
+  expect(bones.size).toBe(rig.bodies.length);
+  skin.dispose();
+});

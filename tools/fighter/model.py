@@ -1,61 +1,127 @@
-"""Broadcast beans: one-piece pudding bodies, sugar eyes and striped wristbands.
-
-The head flows into a wide belly with no neck, and the arms and legs are
-short thick tubes ending in mitts and stubby feet, so a fighter reads as one
-solid lump in a fall. Proportions are this project's own.
-"""
+"""Original gumdrop fighters, with a pear-shaped body and seed eyes."""
+from math import cos, exp, pi, sin, sqrt
 from mesh import SuitMesh
+from surface import skin_surface
 
 TEAM, INK, CREAM = 0, 1, 6
 COLORS = ['ff533f','361c36','ffda94','bd7a76','703d56','432c49','fff8df','e49b51',
           'fff8df','361c36','361c36','361c36','ffda94','ff533f','ff533f','ff533f']
 
 
-def blend(a, b, weight):
-    return [(a, 1-weight), (b, weight)]
+def ease(value, lo, hi):
+    t = max(0., min(1., (value-lo)/(hi-lo)))
+    return t*t*(3-2*t)
+
+
+def ellipsoid(x,y,z, rx,ry,rz):
+    return (sqrt((x/rx)**2+(y/ry)**2+(z/rz)**2)-1)*min(rx,ry,rz)
+
+
+def join(a, b, radius):
+    weight = max(0., min(1., .5 + .5*(a-b)/radius))
+    return a + (b-a)*weight - radius*weight*(1-weight), weight
+
+
+def arm_axis(y):
+    sweep = 1-ease(y,.99,1.28)
+    return .264+.338*sweep, -.018-.052*sweep
+
+
+def arm_field(x,y,z):
+    ax, az = arm_axis(y)
+    sleeve = ellipsoid(abs(x)-ax,y-.98,z-az,.124,.317,.123)
+    mitt = ellipsoid(abs(x)-.602,y-.713,z+.083,.133,.125,.131)
+    return join(sleeve,mitt,.046)[0]
+
+
+def parts(x,y,z):
+    crown = exp(-((y-1.45)/.235)**2)
+    waist = exp(-((y-1.17)/.19)**2)
+    belly = exp(-((y-.77)/.28)**2)
+    trunk = ellipsoid(x-.022*crown, y-1.0, z+.066*crown+.054*belly,
+                      .346+.110*crown-.038*waist+.049*belly, .701,
+                      .269+.065*crown-.022*waist+.045*belly)
+    arm = arm_field(x,y,z)
+    leg = ellipsoid(abs(x)-.151,y-.398,z-.015,.154,.363,.151)
+    foot = ellipsoid(abs(x)-.159,y-.121,z+.055,.128,.116,.154)
+    leg, _ = join(leg,foot,.056)
+    upper, arm_weight = join(trunk,arm,.047)
+    distance, leg_weight = join(upper,leg,.060)
+    return distance, arm_weight*(1-leg_weight), leg_weight
+
+
+def field(x,y,z):
+    return parts(x,y,z)[0]
+
+
+def weights(x,y,z):
+    _, arm, leg = parts(x,y,z)
+    # The ankles must follow the legs even where the implicit hip blend reaches into the crotch.
+    leg = 1 - (1-leg)*ease(y,.435,.51)
+    side = 'left_' if x < 0 else 'right_'
+    trunk = 1-arm-leg
+    chest, head = ease(y,.84,1.04), ease(y,1.20,1.35)
+    forearm, upper = ease(y,.73,.82), ease(y,.91,1.025)
+    shin, thigh = ease(y,.115,.21), ease(y,.35,.47)
+    influences = [('pelvis',trunk*(1-chest)), ('chest',trunk*chest*(1-head)), ('head',trunk*head),
+                  (side+'hand',arm*(1-forearm)), (side+'forearm',arm*forearm*(1-upper)), (side+'upper_arm',arm*upper),
+                  (side+'foot',leg*(1-shin)), (side+'shin',leg*shin*(1-thigh)), (side+'thigh',leg*thigh)]
+    strongest = sorted(((name,w) for name,w in influences if w > .001),key=lambda item:-item[1])[:4]
+    total = sum(w for _,w in strongest)
+    return [(name,w/total) for name,w in strongest]
+
+
+def surface_radius(origin, direction, distance=field, limit=.6):
+    lo, hi = 0., limit
+    for _ in range(21):
+        r = (lo+hi)/2
+        if distance(*(a+r*b for a,b in zip(origin,direction))) < 0:
+            lo = r
+        else:
+            hi = r
+    return (lo+hi)/2
+
+
+def cuff(mesh, side):
+    # Trace the actual mitten sections so the four kit markings follow the hand when it bends.
+    sectors = 32
+    rows = []
+    for y in (.763,.773,.793,.803):
+        ax, az = arm_axis(y)
+        row = []
+        for i in range(sectors):
+            angle = 2*pi*i/sectors
+            direction = (cos(angle),0,sin(angle))
+            origin = (side*ax,y,az)
+            # Intersect only the arm here: a ray toward the belly would otherwise
+            # cross the opposite surface after traversing the gap under the arm.
+            r = surface_radius(origin,direction,arm_field,.18)+.002
+            point = (origin[0]+r*direction[0],y,az+r*direction[2])
+            row.append(len(mesh.points))
+            mesh.points.append((point,weights(*point)))
+        rows.append(row)
+    for j,(lower,upper) in enumerate(zip(rows,rows[1:])):
+        for i in range(sectors):
+            n = (i+1)%sectors
+            paint = 12+i*4//sectors if j==1 else INK
+            mesh.faces.extend([((lower[i],upper[i],lower[n]),paint),((lower[n],upper[i],upper[n]),paint)])
 
 
 def build():
     mesh = SuitMesh()
-    rows = []
-    for y, rx, rz, w in [
-        (.44,.09,.09,0),(.47,.18,.165,0),(.53,.255,.205,0),
-        (.64,.30,.24,0),(.77,.315,.25,.04),(.90,.305,.245,.3),
-        (1.02,.29,.235,.66),(1.13,.278,.228,.93),(1.22,.27,.225,1),
-        (1.30,.266,.23,1),(1.37,.266,.236,1),(1.43,.262,.236,1)]:
-        rows.append(((0,y,.006),(rx,rz),blend('pelvis','chest',w),TEAM))
-    mesh.rings(rows,48)
-
-    for sign, side in [(-1,'left'),(1,'right')]:
-        hand, forearm, arm = [side+'_'+part for part in ('hand','forearm','upper_arm')]
-        leg, shin, foot = [side+'_'+part for part in ('thigh','shin','foot')]
-        def cuff(sector, count):
-            return 12 + (sector * 4 // count)
-
-        rows = []
-        for y, x, r, weights, paint in [
-            (.545,.348,0.030,[(hand,1)],TEAM),(.56,.346,0.084,[(hand,1)],TEAM),
-            (.603,.344,0.121,[(hand,1)],TEAM),(.662,.34,0.129,[(hand,1)],TEAM),
-            (.706,.336,0.104,blend(hand,forearm,.25),INK),(.722,.335,0.106,blend(hand,forearm,.4),cuff),
-            (.747,.334,0.103,blend(hand,forearm,.7),INK),(.762,.334,0.094,[(forearm,1)],TEAM),
-            (.855,.334,0.095,[(forearm,1)],TEAM),(.963,.316,0.107,blend(forearm,arm,.55),TEAM),
-            (1.077,.287,0.125,[(arm,1)],TEAM),(1.152,.249,0.128,blend(arm,'chest',.18),TEAM),
-            (1.20,.212,0.087,blend(arm,'chest',.5),TEAM),(1.217,.191,0.040,[('chest',1)],TEAM)]:
-            rows.append(((sign*x,y,-.014),(r,r*.91),weights,paint))
-        mesh.rings(rows,28)
-        mesh.oval((sign*.28,.643,-.061),(.062,.074,.06),hand,TEAM,24)
-
-        rows = []
-        for y, x, z, rx, rz, weights in [
-            (.012,.143,-.056,0.063,0.086,[(foot,1)]),(.041,.143,-.054,0.091,0.116,[(foot,1)]),
-            (.108,.141,-.036,0.106,0.120,blend(foot,shin,.35)),(.20,.137,-.009,0.110,0.104,[(shin,1)]),
-            (.33,.13,.006,0.116,0.114,[(shin,1)]),(.42,.127,.004,0.125,0.127,blend(shin,leg,.68)),
-            (.54,.126,.006,0.140,0.148,[(leg,1)]),(.65,.119,.012,0.149,0.158,blend(leg,'pelvis',.36)),
-            (.73,.112,.012,0.130,0.133,blend(leg,'pelvis',.7))]:
-            rows.append(((sign*x,y,z),(rx,rz),weights,TEAM))
-        mesh.rings(rows,32)
-
-    mesh.oval((0,1.45,-.012),(.268,.27,.245),'head',TEAM,48)
-    for sign in (-1,1):
-        mesh.oval((sign*.108,1.473,-.243),(.065,.079,.035),'head',CREAM,24)
+    skin_surface(mesh,field,weights)
+    for side in (-1,1):
+        cuff(mesh,side)
+        x, y = .020+side*.107, 1.46+side*.007
+        front = -surface_radius((x,y,0),(0,0,-1))
+        mesh.oval((x,y,front+.003),(.043,.051,.018),'head',INK,24)
+        mesh.oval((x-.012,y+.016,front-.013),(.010,.012,.004),'head',CREAM,16)
+    # Sculpt with open armpits so the forearms stay free, then bring the mitts
+    # toward the physical palms in bind space. The sewn shoulder stays in place.
+    for i, ((x,y,z), influences) in enumerate(mesh.points):
+        arm_weight = sum(w for name,w in influences if name.endswith(('upper_arm','forearm','hand')))
+        sculpt_x, _ = arm_axis(y)
+        bind_x = .264 + .163*(1-ease(y,.82,1.30))
+        displacement = (sculpt_x-bind_x)*arm_weight
+        mesh.points[i] = ((x-displacement if x>0 else x+displacement,y,z),influences)
     return mesh
