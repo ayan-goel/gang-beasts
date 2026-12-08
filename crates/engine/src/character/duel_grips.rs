@@ -32,9 +32,34 @@ struct Attachment {
     hand_anchor: [f32; 3],
     target_anchor: [f32; 3],
 }
+// Count uninterrupted time on each surface across hand swaps. A hand on a second
+// platform keeps its own timer, so losing one hold does not break the other.
+#[derive(Default, Clone, Copy)]
+struct HangTime([Option<(u16, u16)>; 2]);
+
+impl HangTime {
+    const LIMIT: u16 = (8.0 / crate::TICK_SECONDS) as u16;
+
+    fn advance(&mut self, surfaces: [Option<u16>; 2]) -> [bool; 2] {
+        self.0 = surfaces.map(|surface| {
+            let surface = surface?;
+            let age = self
+                .0
+                .iter()
+                .flatten()
+                .find(|(id, _)| *id == surface)
+                .map_or(1, |(_, age)| age.saturating_add(1));
+            Some((surface, age))
+        });
+        self.0
+            .map(|entry| entry.is_some_and(|(_, age)| age >= Self::LIMIT))
+    }
+}
+
 pub(super) struct Grips {
     slots: Vec<[Option<Attachment>; 2]>,
     budgets: Vec<GripBudget>,
+    hang_time: Vec<HangTime>,
     failed_attacks: Vec<[Option<u64>; 2]>,
     tuning: GripTuning,
 }
@@ -45,6 +70,7 @@ impl Grips {
         Ok(Self {
             slots: (0..count).map(|_| Default::default()).collect(),
             budgets: (0..count).map(|_| GripBudget::new(&tuning.costs)).collect(),
+            hang_time: vec![HangTime::default(); count],
             failed_attacks: vec![[None; 2]; count],
             tuning,
         })
@@ -90,15 +116,19 @@ impl Grips {
             let ledges = self.slots[id]
                 .each_ref()
                 .map(|a| a.as_ref().is_some_and(|g| g.ledge));
-            let broken = self.budgets[id].advance(
-                loads,
-                &self.tuning.costs,
-                ledges,
-                supported_walk_fraction(owner, world),
-            );
+            let support = supported_walk_fraction(owner, world);
+            let surfaces = self.slots[id].each_ref().map(|slot| {
+                let grip = slot.as_ref()?;
+                match grip.target {
+                    Target::Arena(surface) if grip.ledge && support.is_none() => Some(surface),
+                    _ => None,
+                }
+            });
+            let expired = self.hang_time[id].advance(surfaces);
+            let broken = self.budgets[id].advance(loads, &self.tuning.costs, ledges, support);
             for hand in [Hand::Left, Hand::Right] {
                 let side = hand as usize;
-                if broken[side] {
+                if broken[side] || expired[side] {
                     self.break_grip(world, owner, hand);
                 } else if let Some(grip) = &mut self.slots[id][side] {
                     grip.load_n = self.budgets[id].force(side);
@@ -351,5 +381,21 @@ impl Grips {
                 });
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod hang_tests {
+    use super::HangTime;
+
+    #[test]
+    fn the_same_wall_times_out_across_hand_swaps_and_grounding_resets_it() {
+        let mut timer = HangTime::default();
+        for _ in 1..HangTime::LIMIT {
+            assert_eq!(timer.advance([Some(5), None]), [false; 2]);
+        }
+        assert_eq!(timer.advance([Some(7), Some(5)]), [false, true]);
+        assert_eq!(timer.advance([None, None]), [false; 2]);
+        assert_eq!(timer.advance([Some(5), Some(5)]), [false; 2]);
     }
 }
