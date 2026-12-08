@@ -202,3 +202,71 @@ fn a_slide_requires_a_held_running_kick_and_clears_on_release_or_focus_loss() {
         }
     }
 }
+
+#[test]
+fn charged_dropkick_requires_both_taps_and_scores_one_stronger_contact() {
+    let id = FighterId::First;
+    let run = |kick_tap: bool, jump_tap: bool, clear: bool| {
+        let mut game = facing(0.8, 0.);
+        if kick_tap {
+            game.set_kick(id, true);
+            game.set_kick(id, false);
+        }
+        if jump_tap {
+            game.set_jump(id, true);
+            game.set_jump(id, false);
+        }
+        if clear {
+            game.clear_jump(id);
+        }
+        // The server can deliver complete taps between solver ticks, grouped by button.
+        game.set_kick(id, true);
+        game.set_jump(id, true);
+        let mut hits = Vec::new();
+        for _ in 0..100 {
+            game.step();
+            hits.extend_from_slice(game.hits());
+        }
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].source, StrikeSource::Dropkick);
+        hits[0].damage
+    };
+    let basic = run(false, false, false);
+    assert!(run(true, true, false) > basic * 1.3);
+    for damage in [
+        run(true, false, false),
+        run(false, true, false),
+        run(true, true, true),
+    ] {
+        assert!((damage - basic).abs() < 0.01);
+    }
+}
+
+#[test]
+fn stale_or_partially_released_dropkick_chords_cannot_charge() {
+    let id = FighterId::First;
+    for (release_jump, pause) in [(false, 2), (true, 18), (true, 2)] {
+        let mut game = facing(3., 0.);
+        game.set_jump(id, true);
+        game.set_kick(id, true);
+        game.step();
+        game.set_kick(id, false);
+        if release_jump {
+            game.set_jump(id, false);
+        }
+        for _ in 0..pause {
+            game.step();
+        }
+        game.set_jump(id, true);
+        game.set_kick(id, true);
+        let mut charged = false;
+        for _ in 0..60 {
+            game.step();
+            charged |= game.fighters[0]
+                .kick
+                .drop_attack()
+                .is_some_and(|(_, scale)| scale > 1.);
+        }
+        assert_eq!(charged, release_jump && pause == 2);
+    }
+}

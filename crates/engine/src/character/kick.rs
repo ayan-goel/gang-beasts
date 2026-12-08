@@ -22,6 +22,9 @@ struct Rules {
 #[serde(deny_unknown_fields)]
 pub(super) struct DropRules {
     hold_ticks: u8,
+    chord_slop_ticks: u8,
+    retap_ticks: u8,
+    charged_multiplier: f32,
     strike_ticks: u8,
     pub recovery_ticks: u8,
     extra_stamina: f32,
@@ -41,10 +44,28 @@ struct SlideRules {
     leg_pitch: [f32; 3],
 }
 
+/// Track the two taps separately because a network frame may group both edges of each button.
+#[derive(Default)]
+struct Tap {
+    down: Option<u64>,
+    previous: Option<u64>,
+}
+
+impl Tap {
+    fn input(&mut self, held: bool, tick: u64, window: u64) {
+        if held {
+            self.down.get_or_insert(tick);
+        } else if let Some(start) = self.down.take() {
+            self.previous = (tick - start <= window).then_some(start);
+        }
+    }
+}
+
 struct Dive {
     age: u8,
     attack: u64,
     hit: bool,
+    charged: bool,
 }
 
 pub(super) struct Kick {
@@ -58,6 +79,8 @@ pub(super) struct Kick {
     slide_left: u8,
     spent_jump: bool,
     dive: Option<Dive>,
+    kick_tap: Tap,
+    jump_tap: Tap,
 }
 
 impl Kick {
@@ -98,6 +121,9 @@ impl Kick {
         }
         let d = rules.drop;
         if !(2..=rules.chamber_ticks).contains(&d.hold_ticks)
+            || !(1..=6).contains(&d.chord_slop_ticks)
+            || !(d.chord_slop_ticks..=20).contains(&d.retap_ticks)
+            || !(1.0..=2.0).contains(&d.charged_multiplier)
             || !(1..=90).contains(&d.strike_ticks)
             || !(1..=90).contains(&d.recovery_ticks)
             || !(0.0..=100.).contains(&d.extra_stamina)
@@ -120,6 +146,8 @@ impl Kick {
             slide_left: 0,
             spent_jump: false,
             dive: None,
+            kick_tap: Tap::default(),
+            jump_tap: Tap::default(),
         })
     }
 
@@ -127,7 +155,34 @@ impl Kick {
         self.rules.chamber_ticks + self.rules.extend_ticks + self.rules.recovery_ticks
     }
 
-    pub fn input(&mut self, held: bool) {
+    pub fn jump_input(&mut self, held: bool, tick: u64) {
+        self.jump_tap
+            .input(held, tick, self.rules.drop.retap_ticks.into());
+    }
+
+    pub fn clear_jump(&mut self) {
+        self.jump_tap = Tap::default();
+    }
+
+    fn charged_chord(&self) -> bool {
+        let (Some(k), Some(j), Some(k0), Some(j0)) = (
+            self.kick_tap.down,
+            self.jump_tap.down,
+            self.kick_tap.previous,
+            self.jump_tap.previous,
+        ) else {
+            return false;
+        };
+        let slop = u64::from(self.rules.drop.chord_slop_ticks);
+        k.abs_diff(j) <= slop
+            && k0.abs_diff(j0) <= slop
+            && k.min(j) >= k0.max(j0)
+            && k.max(j) - k0.min(j0) <= self.rules.drop.retap_ticks.into()
+    }
+
+    pub fn input(&mut self, held: bool, tick: u64) {
+        self.kick_tap
+            .input(held, tick, self.rules.drop.retap_ticks.into());
         self.pending |= held && !self.held && self.age == 0 && self.dive.is_none();
         self.held = held;
         if !held {
@@ -137,6 +192,8 @@ impl Kick {
     }
 
     pub fn clear(&mut self) {
+        self.kick_tap = Tap::default();
+        self.clear_jump();
         self.slide_left = 0;
         self.held = false;
         self.charge = 0;
@@ -185,11 +242,20 @@ impl Kick {
         }
     }
 
-    pub fn drop_attack(&self) -> Option<u64> {
+    pub fn drop_attack(&self) -> Option<(u64, f32)> {
         self.dive
             .as_ref()
             .filter(|d| d.age <= self.rules.drop.strike_ticks)
-            .map(|d| d.attack)
+            .map(|d| {
+                (
+                    d.attack,
+                    if d.charged {
+                        self.rules.drop.charged_multiplier
+                    } else {
+                        1.
+                    },
+                )
+            })
     }
 
     pub fn drop_rules(&self) -> Option<DropRules> {
@@ -208,10 +274,17 @@ impl Kick {
             return None;
         }
         let missed = !dive.hit;
+        let multiplier = if dive.charged {
+            self.rules.drop.charged_multiplier
+        } else {
+            1.
+        };
         self.dive = None;
         self.age = self.rules.chamber_ticks + self.rules.extend_ticks;
         missed.then(|| {
-            ((impulse - self.rules.drop.landing_impulse_n_s) * self.rules.drop.miss_damage_per_n_s)
+            ((impulse - self.rules.drop.landing_impulse_n_s)
+                * self.rules.drop.miss_damage_per_n_s
+                * multiplier)
                 .clamp(0., 50.)
         })
     }
@@ -240,12 +313,15 @@ impl Kick {
             self.charge = self.charge.saturating_add(1);
         }
         let drop = self.rules.drop;
+        let charged = self.charge >= drop.hold_ticks && self.charged_chord();
         if let Some(d) = &mut self.dive {
+            // The first tap can already launch an ordinary dropkick. Keep its attack ID and takeoff impulse.
+            d.charged |= charged && !d.hit && d.age <= drop.retap_ticks;
             d.age = d.age.saturating_add(1);
         } else if airborne
             && self.charge == drop.hold_ticks
             && self.age > 0
-            && self.age <= self.rules.chamber_ticks
+            && (self.age <= self.rules.chamber_ticks || charged)
             && !self.spent_jump
             && *stamina >= drop.extra_stamina
         {
@@ -256,6 +332,7 @@ impl Kick {
                 age: 1,
                 attack: self.attack,
                 hit: false,
+                charged,
             });
             self.age = 0;
         }

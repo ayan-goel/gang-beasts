@@ -21,7 +21,7 @@ impl Duel {
     pub fn set_kick(&mut self, who: FighterId, held: bool) {
         self.vitals[who as usize].wake_input(WakeButton::Kick, held);
         if !held || self.accepts_input(who) {
-            self.fighters[who as usize].kick.input(held);
+            self.fighters[who as usize].kick.input(held, self.tick);
         }
     }
     pub fn clear_kick(&mut self, who: FighterId) {
@@ -53,6 +53,7 @@ impl Duel {
         let pressed = held && !self.vitals[who as usize].button_held(WakeButton::Jump);
         self.vitals[who as usize].wake_input(WakeButton::Jump, held);
         if self.accepts_input(who) {
+            self.fighters[who as usize].kick.jump_input(held, self.tick);
             let on_lip = [Hand::Left, Hand::Right]
                 .into_iter()
                 .any(|h| self.grips.lip_anchor(who, h).is_some());
@@ -116,6 +117,7 @@ impl Duel {
     }
     pub fn clear_jump(&mut self, who: FighterId) {
         self.vitals[who as usize].cancel_wake_input(WakeButton::Jump);
+        self.fighters[who as usize].kick.clear_jump();
         self.springs[who as usize].clear_input();
         self.pulls[who as usize] = Default::default();
         self.fighters[who as usize].walking.clear_jump_input();

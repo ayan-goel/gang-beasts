@@ -34,7 +34,7 @@ impl StrikeSource {
             Self::Dropkick => fighter
                 .kick
                 .drop_attack()
-                .map(|id| (BodyPart::Pelvis, id, 1.)),
+                .map(|(id, scale)| (BodyPart::Pelvis, id, scale)),
             Self::Kick => fighter.kick.strike(),
             Self::BellyFlop if fighter.headbutt.flop_heading().is_some() => fighter
                 .headbutt
