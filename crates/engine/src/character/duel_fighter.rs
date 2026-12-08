@@ -199,16 +199,14 @@ impl Fighter {
         } else {
             self.kick.cancel();
         }
-        if (self.walking.state.recovery_strength == 0. || self.headbutt.dive_heading().is_some())
-            && !pulling
-        {
+        if (self.walking.state.recovery_strength == 0. || self.headbutt.diving()) && !pulling {
             self.headbutt.drive(
                 definition,
                 &mut self.motors,
                 &mut targets,
                 stamina,
                 &mut self.hands,
-                self.walking.held_running_jump(),
+                &self.walking,
             );
         } else {
             self.headbutt.cancel();

@@ -218,7 +218,7 @@ fn a_running_jump_carries_a_held_headbutt_head_first_into_the_defender() {
         for _ in 0..60 {
             game.step();
             let fighter = &game.fighters[0];
-            if fighter.headbutt.dive_heading().is_some() {
+            if fighter.headbutt.diving() {
                 dive = true;
                 let bodies = game.body_states(id);
                 head_lead = head_lead.max(
@@ -235,4 +235,65 @@ fn a_running_jump_carries_a_held_headbutt_head_first_into_the_defender() {
             assert_eq!(hits[0].source, crate::StrikeSource::Headbutt);
         }
     }
+}
+
+#[test]
+fn a_midair_tap_then_hold_launches_one_head_first_strike_without_a_run_up() {
+    let id = FighterId::First;
+    let trial = |distance, second_press: Option<u32>, cancel: bool| {
+        let mut game = facing_fighters(distance);
+        game.set_jump(id, true);
+        for _ in 0..4 {
+            game.step();
+        }
+        game.set_jump(id, false);
+        game.set_headbutt(id, true);
+        if second_press.is_some() {
+            game.set_headbutt(id, false);
+        }
+        let mut head_lead = 0.0_f32;
+        let mut scale = 0.0_f32;
+        let mut hits = Vec::new();
+        for tick in 0..75 {
+            if second_press == Some(tick) {
+                game.set_headbutt(id, true);
+            }
+            if cancel && tick == 10 {
+                game.clear_headbutt(id);
+            }
+            game.step();
+            let attack = &game.fighters[0].headbutt;
+            if attack.diving() {
+                let bodies = game.body_states(id);
+                head_lead = head_lead.max(
+                    bodies[BodyPart::Pelvis.index()].state.position[2]
+                        - bodies[BodyPart::Head.index()].state.position[2],
+                );
+            }
+            if let Some((_, damage_scale)) = attack.strike() {
+                scale = scale.max(damage_scale);
+            }
+            hits.extend_from_slice(game.hits());
+        }
+        (head_lead, scale, hits)
+    };
+    for second_press in [0, 2] {
+        let (lead, scale, hits) = trial(0.65, Some(second_press), false);
+        assert!(lead > 0.35 && scale > 1.55);
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].source, crate::StrikeSource::Headbutt);
+        assert_eq!(
+            (hits[0].attacker, hits[0].defender),
+            (id, FighterId::Second)
+        );
+    }
+    let (lead, _, hits) = trial(1.3, Some(1), false);
+    assert!(lead > 0.35 && hits.is_empty());
+    for press in [None, Some(9)] {
+        let (lead, scale, _) = trial(0.65, press, false);
+        assert_eq!((lead, scale), (0., 1.));
+    }
+    let (lead, scale, hits) = trial(0.65, Some(1), true);
+    assert_eq!((lead, scale), (0., 0.));
+    assert!(hits.is_empty());
 }

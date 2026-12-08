@@ -1,3 +1,4 @@
+use super::walking_controller::WalkingController;
 use super::{BodyPart, CharacterDefinition, CharacterError, MotorConfig};
 use crate::combat::Hands;
 use rapier3d::prelude::*;
@@ -31,6 +32,31 @@ struct Rules {
     lunge_impulse_cap_n_s: f32,
 }
 
+#[derive(Copy, Clone, Eq, PartialEq)]
+enum Footing {
+    Standing,
+    Jumping,
+    Unsupported,
+}
+
+impl Footing {
+    fn of(walking: &WalkingController) -> Self {
+        if walking.jumping() {
+            Self::Jumping
+        } else if walking.state.feet.contains(&true) {
+            Self::Standing
+        } else {
+            Self::Unsupported
+        }
+    }
+}
+
+#[derive(Copy, Clone)]
+enum Dive {
+    Running(Vector<Real>),
+    Charged,
+}
+
 pub(super) struct Headbutt {
     rules: Rules,
     held: bool,
@@ -39,7 +65,8 @@ pub(super) struct Headbutt {
     followup_held_ticks: u8,
     followup: bool,
     charge: u8,
-    dive: Option<Vector<Real>>,
+    dive: Option<Dive>,
+    tap_footing: Footing,
     pub attack_id: u64,
 }
 
@@ -85,6 +112,7 @@ impl Headbutt {
             age: 0,
             charge: 0,
             dive: None,
+            tap_footing: Footing::Unsupported,
             followup_held_ticks: 0,
             followup: false,
             attack_id: 0,
@@ -101,12 +129,15 @@ impl Headbutt {
                 self.rules.strike_ticks
             }
     }
-    pub fn input(&mut self, down: bool, grounded: bool) {
+    pub fn input(&mut self, down: bool, walking: &WalkingController) {
         if down && !self.held {
             if self.pending || (self.age > 0 && self.age <= self.rules.windup_ticks) {
                 // The tap and second press can both arrive before the next physics tick.
-                self.followup = grounded;
+                self.followup = self.dive.is_none()
+                    && self.tap_footing != Footing::Unsupported
+                    && self.tap_footing == Footing::of(walking);
             } else if self.age == 0 || self.age == self.duration() {
+                self.tap_footing = Footing::of(walking);
                 self.pending = true;
             }
         }
@@ -117,7 +148,9 @@ impl Headbutt {
         }
     }
     pub fn clear_input(&mut self) {
-        self.input(false, false);
+        self.held = false;
+        self.followup = false;
+        self.followup_held_ticks = 0;
         self.pending = false;
         // Cancelling a stored charge must not turn a disconnect into a release attack.
         if self.dive.take().is_some() || (self.charge > 0 && self.age == self.rules.windup_ticks) {
@@ -134,7 +167,9 @@ impl Headbutt {
         f32::from(self.charge) / f32::from(self.rules.charge_ticks)
     }
     fn multiplier(&self) -> f32 {
-        if self.dive.is_some() {
+        if matches!(self.dive, Some(Dive::Charged)) {
+            self.rules.dive_multiplier * self.rules.charged_multiplier
+        } else if self.dive.is_some() {
             self.rules.dive_multiplier
         } else if self.charge == self.rules.charge_ticks {
             self.rules.charged_multiplier
@@ -147,9 +182,8 @@ impl Headbutt {
             .then_some((self.attack_id, self.rules.damage_scale * self.multiplier()))
     }
 
-    pub fn dive_heading(&self) -> Option<Vector<Real>> {
-        self.dive
-            .filter(|_| self.age > 0 && self.age <= self.strike_end())
+    pub fn diving(&self) -> bool {
+        self.dive.is_some() && self.age > 0 && self.age <= self.strike_end()
     }
 
     pub fn landing_impulse(&self) -> f32 {
@@ -161,10 +195,15 @@ impl Headbutt {
         self.age = self.strike_end() + 1;
     }
 
-    pub fn dive_spin(&self) -> Option<Vector<Real>> {
-        self.dive
-            .filter(|_| self.age == self.rules.windup_ticks)
-            .map(|heading| Vector::y().cross(&heading) * self.rules.dive_pitch_rad_s)
+    pub fn dive_spin(&self, facing: Vector<Real>) -> Option<Vector<Real>> {
+        if self.age != self.rules.windup_ticks {
+            return None;
+        }
+        let heading = match self.dive? {
+            Dive::Running(heading) => heading,
+            Dive::Charged => vector![facing.x, 0., facing.z].try_normalize(1e-3)?,
+        };
+        Some(Vector::y().cross(&heading) * self.rules.dive_pitch_rad_s)
     }
 
     /// `(speed, impulse cap)` while the lunge window of the strike is open.
@@ -183,8 +222,18 @@ impl Headbutt {
         targets: &mut [Rotation<Real>; 14],
         stamina: &mut f32,
         hands: &mut Hands,
-        running_jump: Option<Vector<Real>>,
+        walking: &WalkingController,
     ) {
+        if self.followup
+            && self.age <= self.rules.windup_ticks
+            && self.dive.is_none()
+            && self.tap_footing != Footing::of(walking)
+        {
+            // Landing or losing support ends the charge that began in the other posture.
+            self.followup = false;
+            self.followup_held_ticks = 0;
+            self.charge = 0;
+        }
         if self.followup {
             self.followup_held_ticks = self.followup_held_ticks.saturating_add(1);
         }
@@ -208,8 +257,12 @@ impl Headbutt {
             self.dive = None;
             return;
         }
-        if self.age == self.rules.windup_ticks && self.held && !self.followup && self.charge == 0 {
-            self.dive = running_jump;
+        if self.age == self.rules.windup_ticks && self.held {
+            if self.tap_footing == Footing::Jumping && self.charge == self.rules.charge_ticks {
+                self.dive = Some(Dive::Charged);
+            } else if !self.followup && self.charge == 0 {
+                self.dive = walking.held_running_jump().map(Dive::Running);
+            }
         }
         let end = self.strike_end();
         let pitch = if self.age <= self.rules.windup_ticks {

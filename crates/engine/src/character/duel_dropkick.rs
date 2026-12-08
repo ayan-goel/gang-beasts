@@ -57,7 +57,7 @@ impl Duel {
             let i = id as usize;
             let fighter = &self.fighters[i];
             let kick = fighter.kick.drop_rules();
-            let diving = fighter.headbutt.dive_heading().is_some();
+            let diving = fighter.headbutt.diving();
             if kick.is_none() && !diving {
                 continue;
             }
