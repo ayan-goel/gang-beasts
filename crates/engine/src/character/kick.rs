@@ -35,6 +35,7 @@ pub(super) struct DropRules {
     leg_pitch: [f32; 3],
     pub forward_boost_m_s: f32,
     pub acceleration_m_s: f32,
+    slide_landing_m_s: f32,
     pub lean_rad_s: f32,
     pub landing_impulse_n_s: f32,
     pub miss_damage_per_n_s: f32,
@@ -53,7 +54,7 @@ struct SlideRules {
 #[derive(Default)]
 struct Tap {
     down: Option<u64>,
-    previous: Option<u64>,
+    previous: Option<(u64, u64)>,
 }
 
 impl Tap {
@@ -61,7 +62,7 @@ impl Tap {
         if held {
             self.down.get_or_insert(tick);
         } else if let Some(start) = self.down.take() {
-            self.previous = (tick - start <= window).then_some(start);
+            self.previous = (tick - start <= window).then_some((start, tick));
         }
     }
 }
@@ -71,12 +72,13 @@ enum DiveKind {
     Normal,
     Charged,
     Running,
+    DropSlide,
 }
 
 impl DiveKind {
     fn multiplier(self, rules: DropRules) -> f32 {
         match self {
-            Self::Normal => 1.,
+            Self::Normal | Self::DropSlide => 1.,
             Self::Charged => rules.charged_multiplier,
             Self::Running => rules.running_multiplier,
         }
@@ -88,7 +90,8 @@ struct Dive {
     attack: u64,
     hit: bool,
     kind: DiveKind,
-    boost_heading: Option<Vector<Real>>,
+    launch_heading: Option<Vector<Real>>,
+    can_accelerate: bool,
     boost_requested: bool,
 }
 
@@ -101,6 +104,7 @@ pub(super) struct Kick {
     attack: u64,
     charge: u8,
     slide_left: u8,
+    slide_attack: Option<u64>,
     winding_run: bool,
     spent_jump: bool,
     dive: Option<Dive>,
@@ -158,6 +162,7 @@ impl Kick {
             || !(0.0..=100.).contains(&d.extra_stamina)
             || !(0.0..=3.).contains(&d.forward_boost_m_s)
             || !(0.1..=5.).contains(&d.acceleration_m_s)
+            || !(0.5..=8.).contains(&d.slide_landing_m_s)
             || !(0.0..=10.).contains(&d.lean_rad_s)
             || !(1.0..=100.).contains(&d.landing_impulse_n_s)
             || !(0.0..=2.).contains(&d.miss_damage_per_n_s)
@@ -174,6 +179,7 @@ impl Kick {
             attack: 0,
             charge: 0,
             slide_left: 0,
+            slide_attack: None,
             winding_run: false,
             spent_jump: false,
             dive: None,
@@ -187,28 +193,48 @@ impl Kick {
     }
 
     pub fn jump_input(&mut self, held: bool, tick: u64) {
+        if !held {
+            self.release_drop_slide();
+        }
         self.jump_tap
             .input(held, tick, self.rules.drop.retap_ticks.into());
     }
 
+    fn release_drop_slide(&mut self) {
+        if self.slide_attack.take().is_some() {
+            self.slide_left = 0;
+        }
+        if let Some(dive) = self.dive.as_mut().filter(|d| d.kind == DiveKind::DropSlide) {
+            dive.kind = DiveKind::Normal;
+        }
+    }
+
     pub fn clear_jump(&mut self) {
+        self.release_drop_slide();
         self.jump_tap = Tap::default();
     }
 
-    fn charged_chord(&self) -> bool {
-        let (Some(k), Some(j), Some(k0), Some(j0)) = (
-            self.kick_tap.down,
-            self.jump_tap.down,
-            self.kick_tap.previous,
-            self.jump_tap.previous,
-        ) else {
-            return false;
-        };
+    fn retap_kind(&self) -> Option<DiveKind> {
+        let (k, j) = (self.kick_tap.down?, self.jump_tap.down?);
+        let ((k0, ku), (j0, ju)) = (self.kick_tap.previous?, self.jump_tap.previous?);
         let slop = u64::from(self.rules.drop.chord_slop_ticks);
-        k.abs_diff(j) <= slop
-            && k0.abs_diff(j0) <= slop
-            && k.min(j) >= k0.max(j0)
-            && k.max(j) - k0.min(j0) <= self.rules.drop.retap_ticks.into()
+        let window = u64::from(self.rules.drop.retap_ticks);
+        if k.abs_diff(j) > slop || k.min(j) < ku.max(ju) {
+            return None;
+        }
+        // Same-tick edges can be batched by button online. Only a later,
+        // separate kick tap distinguishes the slide from the charged chord.
+        if k0 > j0
+            && k0 >= ju
+            && k.max(j) - j0 <= self.rules.drop.strike_ticks.into()
+            && k.max(j) - k0 <= window
+        {
+            Some(DiveKind::DropSlide)
+        } else if k0.abs_diff(j0) <= slop && k.max(j) - k0.min(j0) <= window {
+            Some(DiveKind::Charged)
+        } else {
+            None
+        }
     }
 
     pub fn input(&mut self, held: bool, tick: u64) {
@@ -217,6 +243,7 @@ impl Kick {
         self.pending |= held && !self.held && self.age == 0 && self.dive.is_none();
         self.held = held;
         if !held {
+            self.release_drop_slide();
             self.winding_run = false;
             self.slide_left = 0;
             self.charge = 0;
@@ -276,6 +303,7 @@ impl Kick {
             && planted
             && speed >= rules.minimum_speed_m_s
         {
+            self.slide_attack = None;
             self.winding_run = true;
             self.slide_left = rules.duration_ticks;
             self.age = self.rules.chamber_ticks + self.rules.extend_ticks + 1;
@@ -287,6 +315,11 @@ impl Kick {
             .as_ref()
             .filter(|d| d.age <= self.rules.drop.strike_ticks)
             .map(|d| (d.attack, d.kind.multiplier(self.rules.drop)))
+            .or_else(|| {
+                self.slide_attack
+                    .filter(|_| self.sliding())
+                    .map(|id| (id, 1.))
+            })
     }
 
     pub fn drop_rules(&self) -> Option<DropRules> {
@@ -306,7 +339,7 @@ impl Kick {
     pub fn set_launch_heading(&mut self, heading: Vector<Real>) {
         if let Some(dive) = &mut self.dive {
             // The torso rotates feet-first during flight, so retain the takeoff direction.
-            dive.boost_heading = Some(heading);
+            dive.launch_heading = Some(heading);
         }
     }
 
@@ -324,13 +357,25 @@ impl Kick {
 
     pub fn take_acceleration(&mut self) -> Option<Vector<Real>> {
         let dive = self.dive.as_mut()?;
-        if std::mem::take(&mut dive.boost_requested) {
+        if std::mem::take(&mut dive.boost_requested) && std::mem::take(&mut dive.can_accelerate) {
             return dive
-                .boost_heading
-                .take()
+                .launch_heading
                 .map(|v| v * self.rules.drop.acceleration_m_s);
         }
         None
+    }
+
+    pub fn start_landing_slide(&mut self) -> Option<Vector<Real>> {
+        let dive = self.dive.as_ref()?;
+        if dive.kind != DiveKind::DropSlide || !self.held || self.jump_tap.down.is_none() {
+            return None;
+        }
+        let heading = dive.launch_heading?;
+        self.slide_attack = Some(dive.attack);
+        self.slide_left = self.rules.slide.duration_ticks;
+        self.age = self.rules.chamber_ticks + self.rules.extend_ticks;
+        self.dive = None;
+        Some(heading * self.rules.drop.slide_landing_m_s)
     }
 
     /// A missed landing opens recovery even when the collision was too gentle to cost health.
@@ -376,7 +421,9 @@ impl Kick {
             self.charge = self.charge.saturating_add(1);
         }
         let drop = self.rules.drop;
-        let charged = self.charge >= drop.hold_ticks && self.charged_chord();
+        let retap = (self.charge >= drop.hold_ticks)
+            .then(|| self.retap_kind())
+            .flatten();
         // A stride can briefly leave both feet unsupported. Launch from the next
         // foot plant after the windup, while the original run and kick are still held.
         let running =
@@ -384,10 +431,12 @@ impl Kick {
         let air_kick = airborne
             && self.charge == drop.hold_ticks
             && self.age > 0
-            && (self.age <= self.rules.chamber_ticks || charged);
+            && (self.age <= self.rules.chamber_ticks || retap.is_some());
         if let Some(d) = &mut self.dive {
-            if charged && !d.hit && d.age <= drop.retap_ticks && d.kind == DiveKind::Normal {
-                d.kind = DiveKind::Charged;
+            if let Some(kind) =
+                retap.filter(|_| !d.hit && d.age <= drop.retap_ticks && d.kind == DiveKind::Normal)
+            {
+                d.kind = kind;
             }
             d.age = d.age.saturating_add(1);
         } else if (running || air_kick) && !self.spent_jump && *stamina >= drop.extra_stamina {
@@ -399,14 +448,13 @@ impl Kick {
                 age: 1,
                 attack: self.attack,
                 hit: false,
-                boost_heading: None,
+                launch_heading: None,
+                can_accelerate: true,
                 boost_requested: false,
                 kind: if running {
                     DiveKind::Running
-                } else if charged {
-                    DiveKind::Charged
                 } else {
-                    DiveKind::Normal
+                    retap.unwrap_or(DiveKind::Normal)
                 },
             });
             self.age = 0;

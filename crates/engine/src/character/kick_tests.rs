@@ -369,3 +369,49 @@ fn a_midair_headbutt_accelerates_the_existing_dropkick_once() {
     assert_eq!(boosted, flight(true, true, false));
     assert_eq!(ordinary, flight(true, false, true));
 }
+
+#[test]
+fn ordered_airborne_taps_slide_on_touchdown_and_clear_on_release() {
+    let run = |keep_jump: bool| {
+        let id = FighterId::First;
+        let mut game = facing(8., 0.);
+        let hip = game.fighters[0].bodies[BodyPart::Pelvis.index()];
+        game.set_jump(id, true);
+        game.set_jump(id, false);
+        for _ in 0..5 {
+            game.step();
+        }
+        game.set_kick(id, true);
+        game.set_kick(id, false);
+        game.step();
+        game.set_jump(id, true);
+        game.set_kick(id, true);
+        let mut slide_tick = None;
+        let mut contact_id = None;
+        let mut positions = Vec::new();
+        for t in 0..75 {
+            if t == 10 && !keep_jump {
+                game.set_jump(id, false);
+            }
+            game.step();
+            positions.push(game.world.bodies[hip].translation().z);
+            let kick = &game.fighters[0].kick;
+            if let Some((attack, _)) = kick.drop_attack() {
+                assert_eq!(*contact_id.get_or_insert(attack), attack);
+            }
+            if kick.sliding() && slide_tick.is_none() {
+                assert!(t > 10 && kick.drop_rules().is_none());
+                slide_tick = Some(t);
+            }
+        }
+        game.clear_kick(id);
+        assert!(!game.fighters[0].kick.sliding());
+        (positions, slide_tick)
+    };
+    let (slide, touchdown) = run(true);
+    let (normal, cancelled) = run(false);
+    let ground = touchdown.expect("touchdown should start a slide");
+    assert_eq!(cancelled, None);
+    assert_eq!(slide[..=ground], normal[..=ground]);
+    assert!(normal[ground + 8] - slide[ground + 8] > 0.2);
+}

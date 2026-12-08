@@ -77,6 +77,7 @@ impl Duel {
             }
             let mut impulse = 0.;
             let mut head_impulse = 0.;
+            let mut floor_contact = false;
             for body in fighter.bodies {
                 let handle = self.world.bodies[body].colliders()[0];
                 for pair in self
@@ -97,6 +98,14 @@ impl Duel {
                         continue;
                     }
                     let load = pair.total_impulse_magnitude();
+                    floor_contact |= pair.manifolds.iter().any(|m| {
+                        let up = if pair.collider1 == handle {
+                            -m.data.normal.y
+                        } else {
+                            m.data.normal.y
+                        };
+                        up >= 0.7 && m.points.iter().any(|p| p.data.impulse > 0.)
+                    });
                     impulse += load;
                     if body == fighter.bodies[BodyPart::Head.index()] {
                         head_impulse += load;
@@ -124,6 +133,16 @@ impl Duel {
             });
             let landed = !self.fighters[i].kick.launching()
                 && (impulse >= rules.landing_impulse_n_s || supported);
+            if landed
+                && floor_contact
+                && let Some(boost) = self.fighters[i].kick.start_landing_slide()
+            {
+                for h in self.fighters[i].bodies {
+                    let body = &mut self.world.bodies[h];
+                    body.set_linvel(*body.linvel() + boost, true);
+                }
+                continue;
+            }
             if let Some(cost) = self.fighters[i].kick.land_or_hit(landed, impulse, hit) {
                 self_damage[i] += cost;
                 self.poise[i].tumble = u16::from(rules.recovery_ticks);
