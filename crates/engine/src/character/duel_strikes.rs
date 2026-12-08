@@ -15,6 +15,12 @@ impl Duel {
             if self.vitals[i].phase != Consciousness::Active {
                 continue;
             }
+            // Both hands held with Lift is a two-handed pickup. Preserve its approach
+            // path while allowing a free hand to aim high beside an existing grip.
+            let pickup = [Hand::Left, Hand::Right]
+                .into_iter()
+                .all(|hand| self.fighters[i].hands.held(hand) && !self.grips.attached(id, hand));
+            let aim_high = self.lifting[i] && !pickup;
             for hand in [Hand::Left, Hand::Right] {
                 let fighter = &self.fighters[i];
                 if fighter.hands.state(hand).phase != HandPhase::Strike {
@@ -40,7 +46,7 @@ impl Duel {
                         // At close range a normal swing aims for the chest. Holding
                         // Lift keeps the fist aimed high even in a clinch.
                         let span = (head - shoulder).norm();
-                        if (self.lifting[i] && span <= drive.head_reach_m)
+                        if (aim_high && span <= drive.head_reach_m)
                             || (drive.head_minimum_m..=drive.head_reach_m).contains(&span)
                         {
                             head
@@ -59,7 +65,7 @@ impl Duel {
                         }
                     }
                     // High punches still rise when the opponent steps out of reach.
-                    None if self.lifting[i] || fighter.walking.crouching_tiger => {
+                    None if aim_high || fighter.walking.crouching_tiger => {
                         shoulder + self.level_forward(id) * 0.5 + Vector::y() * 0.35
                     }
                     None => continue,
@@ -69,7 +75,7 @@ impl Duel {
                 let fist = fighter.bodies[part.index()];
                 let body = &self.world.bodies[fist];
                 let mut reach = target - body.center_of_mass();
-                if !rear && (self.lifting[i] || fighter.walking.crouching_tiger) {
+                if !rear && (aim_high || fighter.walking.crouching_tiger) {
                     reach.y = reach.y.max(0.6 * reach.x.hypot(reach.z));
                 }
                 let Some(dir) = reach.try_normalize(1e-3) else {
