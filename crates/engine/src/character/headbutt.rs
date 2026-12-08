@@ -1,5 +1,5 @@
 use super::walking_controller::WalkingController;
-use super::{BodyPart, CharacterDefinition, CharacterError, MotorConfig};
+use super::{BodyPart, CharacterError, MotorConfig, rig_frame::ReadRig};
 use crate::combat::Hands;
 use rapier3d::prelude::*;
 use serde::Deserialize;
@@ -22,6 +22,8 @@ struct Rules {
     charged_multiplier: f32,
     dive_strike_ticks: u8,
     dive_pitch_rad_s: f32,
+    flop_pitch_rad_s: f32,
+    flop_forward_m_s: f32,
     dive_landing_impulse_n_s: f32,
     dive_multiplier: f32,
     /// Forward trunk velocity sought during the first strike ticks. Neck and
@@ -52,9 +54,16 @@ impl Footing {
 }
 
 #[derive(Copy, Clone)]
-enum Dive {
-    Running(Vector<Real>),
+enum DiveKind {
+    Running,
     Charged,
+    BellyFlop,
+}
+
+#[derive(Copy, Clone)]
+struct Dive {
+    kind: DiveKind,
+    heading: Vector<Real>,
 }
 
 pub(super) struct Headbutt {
@@ -97,6 +106,8 @@ impl Headbutt {
             || !(1.0..=2.5).contains(&rules.charged_multiplier)
             || !(rules.strike_ticks..=60).contains(&rules.dive_strike_ticks)
             || !(0.1..=10.).contains(&rules.dive_pitch_rad_s)
+            || !(0.1..=10.).contains(&rules.flop_pitch_rad_s)
+            || !(0.0..=3.).contains(&rules.flop_forward_m_s)
             || !(1.0..=3.).contains(&rules.dive_multiplier)
             || !(1.0..=100.).contains(&rules.dive_landing_impulse_n_s)
             || !(0.0..=5.).contains(&rules.lunge_speed_m_s)
@@ -167,19 +178,23 @@ impl Headbutt {
         f32::from(self.charge) / f32::from(self.rules.charge_ticks)
     }
     fn multiplier(&self) -> f32 {
-        if matches!(self.dive, Some(Dive::Charged)) {
-            self.rules.dive_multiplier * self.rules.charged_multiplier
-        } else if self.dive.is_some() {
-            self.rules.dive_multiplier
-        } else if self.charge == self.rules.charge_ticks {
-            self.rules.charged_multiplier
-        } else {
-            1.
+        match self.dive.map(|dive| dive.kind) {
+            Some(DiveKind::BellyFlop) => 1.,
+            Some(DiveKind::Charged) => self.rules.dive_multiplier * self.rules.charged_multiplier,
+            Some(DiveKind::Running) => self.rules.dive_multiplier,
+            None if self.charge == self.rules.charge_ticks => self.rules.charged_multiplier,
+            None => 1.,
         }
     }
     pub fn strike(&self) -> Option<(u64, f32)> {
         (self.age > self.rules.windup_ticks && self.age <= self.strike_end())
             .then_some((self.attack_id, self.rules.damage_scale * self.multiplier()))
+    }
+
+    pub fn flop_heading(&self) -> Option<Vector<Real>> {
+        self.dive
+            .filter(|dive| matches!(dive.kind, DiveKind::BellyFlop))
+            .map(|dive| dive.heading)
     }
 
     pub fn diving(&self) -> bool {
@@ -195,15 +210,17 @@ impl Headbutt {
         self.age = self.strike_end() + 1;
     }
 
-    pub fn dive_spin(&self, facing: Vector<Real>) -> Option<Vector<Real>> {
+    pub fn dive_launch(&self) -> Option<(Vector<Real>, Vector<Real>)> {
         if self.age != self.rules.windup_ticks {
             return None;
         }
-        let heading = match self.dive? {
-            Dive::Running(heading) => heading,
-            Dive::Charged => vector![facing.x, 0., facing.z].try_normalize(1e-3)?,
+        let heading = self.dive?.heading;
+        let (pitch, forward) = if self.flop_heading().is_some() {
+            (self.rules.flop_pitch_rad_s, self.rules.flop_forward_m_s)
+        } else {
+            (self.rules.dive_pitch_rad_s, 0.)
         };
-        Some(Vector::y().cross(&heading) * self.rules.dive_pitch_rad_s)
+        Some((Vector::y().cross(&heading) * pitch, heading * forward))
     }
 
     /// `(speed, impulse cap)` while the lunge window of the strike is open.
@@ -217,7 +234,7 @@ impl Headbutt {
 
     pub fn drive(
         &mut self,
-        definition: &CharacterDefinition,
+        rig: ReadRig<'_>,
         motors: &mut MotorConfig,
         targets: &mut [Rotation<Real>; 14],
         stamina: &mut f32,
@@ -258,12 +275,30 @@ impl Headbutt {
             return;
         }
         if self.age == self.rules.windup_ticks && self.held {
+            let facing = || {
+                let chest = &rig.world.bodies[rig.parts.bodies[BodyPart::Chest.index()]];
+                let forward = chest.rotation() * -Vector::z();
+                vector![forward.x, 0., forward.z].try_normalize(1e-3)
+            };
             if self.tap_footing == Footing::Jumping && self.charge == self.rules.charge_ticks {
-                self.dive = Some(Dive::Charged);
-            } else if !self.followup && self.charge == 0 {
-                self.dive = walking.held_running_jump().map(Dive::Running);
+                self.dive = facing().map(|heading| Dive {
+                    kind: DiveKind::Charged,
+                    heading,
+                });
+            } else if !self.followup && self.charge == 0 && walking.holding_jump_in_flight() {
+                self.dive = match walking.run_takeoff_heading() {
+                    Some(heading) => Some(Dive {
+                        kind: DiveKind::Running,
+                        heading,
+                    }),
+                    None => facing().map(|heading| Dive {
+                        kind: DiveKind::BellyFlop,
+                        heading,
+                    }),
+                };
             }
         }
+        let definition = rig.parts.definition;
         let end = self.strike_end();
         let pitch = if self.age <= self.rules.windup_ticks {
             std::array::from_fn(|i| {

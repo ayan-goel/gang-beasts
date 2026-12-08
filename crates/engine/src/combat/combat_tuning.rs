@@ -72,6 +72,7 @@ pub(crate) struct ThrowTuning {
 pub(crate) struct ReactionTuning {
     pub punch_knockback_n_s: f32,
     pub headbutt_knockback_n_s: f32,
+    pub belly_flop_knockback_n_s: f32,
     /// Share of the knockback aimed upward, so a hit lifts weight off the feet.
     pub lift_fraction: f32,
     /// Share of the knockback applied to head and chest only, which tips the
@@ -107,6 +108,7 @@ pub(crate) struct HitTuning {
     pub kick_reference_speed_m_s: f32,
     pub punch_damage: f32,
     pub headbutt_damage: f32,
+    pub belly_flop_damage: f32,
     pub side_multiplier: f32,
     pub rear_multiplier: f32,
 }
@@ -168,10 +170,12 @@ impl CombatTuning {
             && within(h.kick_reference_speed_m_s, 0.5, 20.)
             && within(h.punch_damage, 0., 100.)
             && within(h.headbutt_damage, 0., 100.)
+            && within(h.belly_flop_damage, 0., 100.)
             && within(h.side_multiplier, 1., 3.)
             && within(h.rear_multiplier, 1., 3.)
             && within(r.punch_knockback_n_s, 0., 120.)
             && within(r.headbutt_knockback_n_s, 0., 160.)
+            && within(r.belly_flop_knockback_n_s, 0., 160.)
             && within(r.lift_fraction, 0., 0.5)
             && within(r.upper_body_share, 0., 1.)
             && within(r.punch_stagger, 0., 1.)

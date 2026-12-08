@@ -91,10 +91,13 @@ impl Duel {
             if diving
                 && (supported
                     || impulse >= fighter.headbutt.landing_impulse()
-                    || self
-                        .hits
-                        .iter()
-                        .any(|hit| hit.attacker == id && hit.source == StrikeSource::Headbutt))
+                    || self.hits.iter().any(|hit| {
+                        hit.attacker == id
+                            && matches!(
+                                hit.source,
+                                StrikeSource::Headbutt | StrikeSource::BellyFlop
+                            )
+                    }))
             {
                 self.fighters[i].headbutt.finish_dive();
             }

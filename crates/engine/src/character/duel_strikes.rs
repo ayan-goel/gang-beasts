@@ -104,9 +104,8 @@ impl Duel {
             let fighter = &self.fighters[i];
             if fighter.headbutt.diving() {
                 self.poise[i].tumble = self.poise[i].tumble.max(2);
-                let chest = &self.world.bodies[fighter.bodies[BodyPart::Chest.index()]];
-                if let Some(spin) = fighter.headbutt.dive_spin(chest.rotation() * -Vector::z()) {
-                    self.pitch_in_air(id, spin, Vector::zeros());
+                if let Some((spin, boost)) = fighter.headbutt.dive_launch() {
+                    self.pitch_in_air(id, spin, boost);
                 }
                 continue;
             }

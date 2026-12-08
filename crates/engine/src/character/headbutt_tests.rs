@@ -218,7 +218,7 @@ fn a_running_jump_carries_a_held_headbutt_head_first_into_the_defender() {
         for _ in 0..60 {
             game.step();
             let fighter = &game.fighters[0];
-            if fighter.headbutt.diving() {
+            if fighter.headbutt.diving() && fighter.headbutt.flop_heading().is_none() {
                 dive = true;
                 let bodies = game.body_states(id);
                 head_lead = head_lead.max(
@@ -296,4 +296,60 @@ fn a_midair_tap_then_hold_launches_one_head_first_strike_without_a_run_up() {
     let (lead, scale, hits) = trial(0.65, Some(1), true);
     assert_eq!((lead, scale), (0., 0.));
     assert!(hits.is_empty());
+}
+
+#[test]
+fn a_belly_flop_shoves_on_torso_contact_and_scores_one_light_hit() {
+    let trial = |distance, use_knockback: bool, head_first| {
+        let mut game = facing_fighters(distance);
+        if !use_knockback {
+            game.combat.reactions.belly_flop_knockback_n_s = 0.;
+        }
+        let attacker = FighterId::First;
+        if head_first {
+            game.set_headbutt(attacker, true);
+            game.set_jump(attacker, true);
+        } else {
+            game.set_jump(attacker, true);
+            game.set_headbutt(attacker, true);
+        }
+        let mut tucked_forward = false;
+        let mut hits = Vec::new();
+        let mut outward_speed = 0.;
+        for _ in 0..90 {
+            game.step();
+            if game.fighters[0].headbutt.flop_heading().is_some() {
+                let bodies = game.body_states(attacker);
+                tucked_forward |= bodies[BodyPart::Pelvis.index()].state.position[2]
+                    - bodies[BodyPart::Head.index()].state.position[2]
+                    > 0.35;
+            }
+            if !game.hits().is_empty() {
+                let bodies = game.body_states(FighterId::Second);
+                let mass: f32 = bodies.iter().map(|b| b.state.mass).sum();
+                outward_speed = -bodies
+                    .iter()
+                    .map(|b| b.state.linear_velocity[2] * b.state.mass)
+                    .sum::<f32>()
+                    / mass;
+                hits.extend_from_slice(game.hits());
+            }
+        }
+        assert!(tucked_forward);
+        (hits, outward_speed)
+    };
+    for head_first in [true, false] {
+        let (hits, speed) = trial(0.7, true, head_first);
+        assert_eq!(hits.len(), 1);
+        let hit = hits[0];
+        assert_eq!(hit.source, crate::StrikeSource::BellyFlop);
+        assert!(hit.damage > 0. && hit.damage < 10. && hit.direction[2] < -0.95);
+        let (_, unassisted) = trial(0.7, false, head_first);
+        assert!(
+            speed - unassisted > 0.8,
+            "outward speed gain {}",
+            speed - unassisted
+        );
+    }
+    assert!(trial(3., true, false).0.is_empty());
 }

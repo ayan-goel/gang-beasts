@@ -12,15 +12,17 @@ pub enum StrikeSource {
     Headbutt,
     Kick,
     Dropkick,
+    BellyFlop,
 }
 
 impl StrikeSource {
-    const ALL: [Self; 5] = [
+    pub(super) const ALL: [Self; 6] = [
         Self::Punch(Hand::Left),
         Self::Punch(Hand::Right),
         Self::Headbutt,
         Self::Kick,
         Self::Dropkick,
+        Self::BellyFlop,
     ];
 
     fn active(self, fighter: &Fighter) -> Option<(BodyPart, u64, f32)> {
@@ -34,6 +36,12 @@ impl StrikeSource {
                 .drop_attack()
                 .map(|id| (BodyPart::Pelvis, id, 1.)),
             Self::Kick => fighter.kick.strike(),
+            Self::BellyFlop if fighter.headbutt.flop_heading().is_some() => fighter
+                .headbutt
+                .strike()
+                .map(|(id, scale)| (BodyPart::Chest, id, scale)),
+            Self::BellyFlop => None,
+            Self::Headbutt if fighter.headbutt.flop_heading().is_some() => None,
             Self::Headbutt => fighter
                 .headbutt
                 .strike()
@@ -50,12 +58,13 @@ impl StrikeSource {
             Self::Dropkick => [h.dropkick_damage, h.dropkick_reference_speed_m_s],
             Self::Kick => [h.kick_damage, h.kick_reference_speed_m_s],
             Self::Headbutt => [h.headbutt_damage, h.headbutt_reference_speed_m_s],
+            Self::BellyFlop => [h.belly_flop_damage, h.headbutt_reference_speed_m_s],
         }
     }
     pub fn hand(self) -> Option<Hand> {
         match self {
             Self::Punch(side) => Some(side),
-            Self::Headbutt | Self::Kick | Self::Dropkick => None,
+            Self::Headbutt | Self::Kick | Self::Dropkick | Self::BellyFlop => None,
         }
     }
 }
@@ -110,20 +119,30 @@ impl ContactFrame {
                     continue;
                 };
                 let heading = self.0[attacker as usize][BodyPart::Chest.index()].forward();
+                // The belly can face backwards as it rolls past horizontal. Keep the
+                // launch heading for its shove; ordinary strikes follow the chest.
+                let push = fighter
+                    .headbutt
+                    .flop_heading()
+                    .filter(|_| source == StrikeSource::BellyFlop)
+                    .unwrap_or_else(|| {
+                        vector![heading.x, 0., heading.z]
+                            .try_normalize(1e-4)
+                            .unwrap_or(Vector::zeros())
+                    });
                 let mut strongest: [Option<StrikeHit>; FighterId::ALL.len()] =
                     [None; FighterId::ALL.len()];
-                // Both boots, shins and hips share one attack ID. Choose one damaging
-                // contact per opponent even if both boots arrive in the same solve.
-                let limbs = if source == StrikeSource::Dropkick {
-                    &[
+                // Several striking colliders can land together. Count one hit per opponent.
+                let limbs: &[BodyPart] = match source {
+                    StrikeSource::Dropkick => &[
                         BodyPart::LeftFoot,
                         BodyPart::RightFoot,
                         BodyPart::LeftShin,
                         BodyPart::RightShin,
                         BodyPart::Pelvis,
-                    ][..]
-                } else {
-                    std::slice::from_ref(&limb)
+                    ],
+                    StrikeSource::BellyFlop => &[BodyPart::Chest, BodyPart::Pelvis],
+                    _ => std::slice::from_ref(&limb),
                 };
                 for part in limbs {
                     let collider = world.bodies[fighter.bodies[part.index()]].colliders()[0];
@@ -156,11 +175,6 @@ impl ContactFrame {
                         else {
                             continue;
                         };
-                        // The attacker's flattened heading is the push direction; a contact
-                        // normal would let a glancing fist shove sideways.
-                        let push = vector![heading.x, 0., heading.z]
-                            .try_normalize(1e-4)
-                            .unwrap_or(Vector::zeros());
                         let facing = self.0[defender as usize][BodyPart::Chest.index()].forward();
                         let angle = HitAngle::classify(facing, push);
                         let [base, reference] = source.base_damage(combat);

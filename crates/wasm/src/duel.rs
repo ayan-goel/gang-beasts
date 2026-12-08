@@ -149,6 +149,7 @@ impl LocalDuel {
             let action = match h.source {
                 brawler_engine::StrikeSource::Dropkick => "dropkick",
                 brawler_engine::StrikeSource::Kick => "kick",
+                brawler_engine::StrikeSource::BellyFlop => "belly_flop",
                 brawler_engine::StrikeSource::Headbutt => "headbutt",
                 brawler_engine::StrikeSource::Punch(_) => "punch",
             };

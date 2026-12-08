@@ -32,7 +32,7 @@ pub(super) struct Fighter {
     joints: [ImpulseJointHandle; 14],
     pub hands: Hands,
     pub aim: [Option<super::punch_aim::Aim>; 2],
-    pub last_hit: [[u64; FighterId::ALL.len()]; 5],
+    pub last_hit: [[u64; FighterId::ALL.len()]; crate::StrikeSource::ALL.len()],
     pub kick: super::kick::Kick,
     pub headbutt: super::headbutt::Headbutt,
     pub walking: WalkingController,
@@ -201,7 +201,7 @@ impl Fighter {
         }
         if (self.walking.state.recovery_strength == 0. || self.headbutt.diving()) && !pulling {
             self.headbutt.drive(
-                definition,
+                rig.read(),
                 &mut self.motors,
                 &mut targets,
                 stamina,

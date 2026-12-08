@@ -114,9 +114,12 @@ impl WalkingController {
         self.jump.in_flight()
     }
 
-    pub fn held_running_jump(&self) -> Option<Vector<Real>> {
+    pub fn holding_jump_in_flight(&self) -> bool {
+        self.jumping() && self.jump.held()
+    }
+
+    pub fn run_takeoff_heading(&self) -> Option<Vector<Real>> {
         self.run_takeoff
-            .filter(|_| self.jumping() && self.jump.held())
     }
 
     pub fn set_jump(&mut self, held: bool) {

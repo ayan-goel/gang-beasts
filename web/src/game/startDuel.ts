@@ -19,7 +19,7 @@ import type { RigDefinition } from './rigDefinition';
 
 type Player = 0 | 1;
 export interface DuelHit {
-  attacker: Player; defender: Player; hand: Player | null; action: 'punch' | 'headbutt' | 'kick' | 'dropkick'; region: string;
+  attacker: Player; defender: Player; hand: Player | null; action: 'punch' | 'headbutt' | 'kick' | 'dropkick' | 'belly_flop'; region: string;
   damage: number; attackId: string; tick: string;
 }
 export interface FighterCondition {

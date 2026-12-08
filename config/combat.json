@@ -26,12 +26,14 @@
     "kick_reference_speed_m_s": 3.2,
     "punch_damage": 21.0,
     "headbutt_damage": 32.0,
+    "belly_flop_damage": 5.0,
     "side_multiplier": 1.2,
     "rear_multiplier": 1.5
   },
   "reactions": {
     "punch_knockback_n_s": 26.0,
     "headbutt_knockback_n_s": 52.0,
+    "belly_flop_knockback_n_s": 80.0,
     "lift_fraction": 0.1,
     "upper_body_share": 0.45,
     "punch_stagger": 0.5,
