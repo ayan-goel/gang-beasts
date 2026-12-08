@@ -60,9 +60,9 @@ export function SkylineGame() {
   const showIntro = !started;
   const warning = match ? stageWarning(state?.map, match, hazardWarnings[match.hazard]) : '';
   const controls = <div className="skyline-bindings">
-    <h2><i className="dot coral" />Coral</h2><p>WASD move · Left Shift run · Space jump / pull up<br />J / K punch or grab · E lift · Q headbutt</p>
-    <h2><i className="dot blue" />Blue</h2><p>Arrows move · Right Shift run · Enter jump / pull up<br />Comma / period punch or grab · Slash lift · M headbutt</p>
-    <p>Hold a hand button to grab a fighter, prop or ledge. In water, steer and hold jump to swim up. Grab a low edge and keep jump held to climb. A swim stroke also breaks a shark’s hold. Release during a lift or swing to throw. While hanging, hold jump to pull up. Z / X turns the shared camera. Tab shows the scoreboard. Escape pauses the match from the arena.</p>
+    <h2><i className="dot coral" />Coral</h2><p>WASD move · Left Shift run · Space jump / pull up<br />J / K punch or grab · E lift · F kick (hold after jumping to dropkick) · Q headbutt (tap, then immediately hold to charge)</p>
+    <h2><i className="dot blue" />Blue</h2><p>Arrows move · Right Shift run · Enter jump / pull up<br />Comma / period punch or grab · Slash lift · N kick (hold after jumping to dropkick) · M headbutt (tap, then immediately hold to charge)</p>
+    <p>Hold kick during a run to slide feet-first. Hold jump and headbutt together from a standstill for a belly flop. A torso hit shoves the opponent and does little damage. For a diving headbutt, get a running start, jump, and keep jump and headbutt held. To charge a flying headbutt, jump, tap headbutt, then immediately press and hold headbutt again. A hard head-first landing after a missed diving headbutt can knock you out. While knocked out, tap jump or an attack to wake sooner. Hold a hand button to grab a fighter, prop or ledge. In water, steer and hold jump to swim up. Grab a low edge and keep jump held to climb. A swim stroke also breaks a shark’s hold. Release during a lift or swing to throw. While hanging, hold jump to pull up. On a wall, keep jump held and alternate grips to climb higher. For a handstand mantle, hold headbutt first, then jump, and release your grip with your feet over the rim. Z / X turns the shared camera. Tab shows the scoreboard. Escape pauses the match from the arena.</p>
   </div>;
   return <main className="skyline-shell">
     <header className="skyline-header">

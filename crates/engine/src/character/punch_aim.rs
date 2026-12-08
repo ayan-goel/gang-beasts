@@ -5,18 +5,32 @@ use rapier3d::prelude::*;
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Aim {
     pub fighter: FighterId,
-    region: BodyPart,
+    pub region: BodyPart,
     alignment: f32,
     distance: f32,
     pub yaw: f32,
+    pub rear: bool,
     pitch: f32,
+    /// The selected surface point in the target body's local frame, so the fist
+    /// drive follows that spot as the defender moves.
+    pub local_point: Point<Real>,
 }
 
 impl Aim {
     fn preferred(self, other: Self) -> bool {
-        self.alignment
-            .total_cmp(&other.alignment)
-            .reverse()
+        // Head, then trunk, outrank limbs. Ranking by alignment alone picked the
+        // defender's hanging upper arm, and a fist driven at the chest center
+        // still clipped that arm first. The head sits above both arms.
+        let class = |aim: Self| match aim.region {
+            BodyPart::Head => 0,
+            BodyPart::Chest => 1,
+            BodyPart::Pelvis => 2,
+            _ => 3,
+        };
+        self.rear
+            .cmp(&other.rear)
+            .then(class(self).cmp(&class(other)))
+            .then(self.alignment.total_cmp(&other.alignment).reverse())
             .then(self.distance.total_cmp(&other.distance))
             .then(
                 (self.fighter as usize, self.region.index())
@@ -33,7 +47,7 @@ impl Aim {
         angles: &mut [[f32; 3]; 14],
         rotations: &mut [Rotation<Real>; 14],
     ) {
-        if weight <= 0. || (self.pitch == 0. && self.yaw == 0.) {
+        if weight <= 0. || (!self.rear && self.pitch == 0. && self.yaw == 0.) {
             return;
         }
         let index = definition
@@ -42,6 +56,26 @@ impl Aim {
             .position(|j| j.child == hand.parts()[0])
             .expect("shoulder joint");
         let limits = definition.joints[index].angular_limits;
+        if self.rear {
+            // Retract the upper arm and fold the forearm so the elbow leads.
+            for (joint, target) in [
+                (index, -1.0_f32),
+                (
+                    definition
+                        .joints
+                        .iter()
+                        .position(|j| j.child == hand.parts()[1])
+                        .expect("elbow joint"),
+                    1.6,
+                ),
+            ] {
+                let pose = &mut angles[joint];
+                let bounds = definition.joints[joint].angular_limits[0];
+                pose[0] += weight * (target.clamp(bounds[0], bounds[1]) - pose[0]);
+                rotations[joint] = Rotation::from_euler_angles(pose[0], pose[1], pose[2]);
+            }
+            return;
+        }
         let pose = &mut angles[index];
         pose[0] = (pose[0] + weight * self.pitch).clamp(limits[0][0], limits[0][1]);
         pose[1] = (pose[1] + weight * self.yaw).clamp(limits[1][0], limits[1][1]);
@@ -124,9 +158,10 @@ pub(super) fn select(
         .compute_local_aabb()
         .half_extents()
         .min();
-    let length = (anchor - rest(hand.body())).norm() + palm;
+    let length =
+        (anchor - rest(hand.body())).norm() + palm + attacker.hands.tuning.drive.extra_reach_m;
     let forward = chest.rotation() * -Vector::z();
-    let ray = Ray::new(shoulder, forward);
+    let elbow_reach = (anchor - rest(hand.parts()[1])).norm() + palm;
     let rules = &attacker.hands.tuning;
     let mut best: Option<Aim> = None;
     for (&fighter, opponent) in FighterId::ALL.iter().zip(fighters) {
@@ -143,6 +178,13 @@ pub(super) fn select(
             if !collider.is_enabled() || collider.is_sensor() {
                 continue;
             }
+            let rear = (body.translation() - shoulder.coords).dot(&forward) < 0.;
+            let (dir, length) = if rear {
+                (-forward, elbow_reach)
+            } else {
+                (forward, length)
+            };
+            let ray = Ray::new(shoulder, dir);
             let Some((point, straight)) = reachable_point(collider, &ray, length) else {
                 continue;
             };
@@ -155,7 +197,7 @@ pub(super) fn select(
             let alignment = if straight {
                 1.
             } else {
-                (-local.z / distance).clamp(-1., 1.)
+                (delta.dot(&dir) / distance).clamp(-1., 1.)
             };
             if alignment < rules.aim_cone_cos {
                 continue;
@@ -168,12 +210,14 @@ pub(super) fn select(
             };
             let cap = rules.aim_max_rad;
             let candidate = Aim {
+                rear,
                 fighter,
                 region,
                 alignment,
                 distance,
                 yaw: ((-local.x).atan2(-local.z) * correction).clamp(-cap, cap),
                 pitch: (local.y.atan2(local.z.hypot(local.x)) * correction).clamp(-cap, cap),
+                local_point: body.position().inverse_transform_point(&point),
             };
             if best.is_some_and(|old| !candidate.preferred(old)) {
                 continue;

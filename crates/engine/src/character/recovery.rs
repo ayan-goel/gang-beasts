@@ -23,6 +23,13 @@ pub(super) struct RecoveryStep {
 }
 
 impl Recovery {
+    pub fn stand_from_ground_pose(&mut self) {
+        // A deliberate seat can be upright with both feet touching while the hips still rest on the floor.
+        *self = Self {
+            age: 1,
+            ..Self::default()
+        };
+    }
     pub fn advance(
         &mut self,
         rig: &mut WriteRig<'_>,

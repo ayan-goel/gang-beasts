@@ -28,6 +28,8 @@ export class Playground {
     if (movement) this.movementInput = new MovementInput(movement, () => !this.paused && simulation.rig!.controller!.state()[0] === 1);
   }
 
+  get isPaused() { return this.paused; }
+
   get sessionRevision(): number { return this.revision; }
 
   frame(timestamp: number): void {

@@ -56,6 +56,8 @@ export class FixtureScene {
   private readonly opponents: (RagdollView | FighterSkin)[] = [];
   private skyline?: SkylineView | TourView;
   private arenaId?: string;
+  private invalidated = true;
+  get needsRedraw() { return this.invalidated; }
   private arenaName = 'Skyline rooftop';
   private deckPrint?: THREE.Texture;
   private stationSky?: THREE.Texture;
@@ -72,7 +74,7 @@ export class FixtureScene {
     this.model = options.model;
     this.followRig = options.followRig ?? false;
     try {
-      const driver = map ? graphicsDriver(this.renderer.getContext()) : '';
+      const driver = graphicsDriver(this.renderer.getContext());
       this.renderer.shadowMap.enabled = true;
       this.renderer.setClearColor('#182c38');
       this.renderer.domElement.setAttribute('aria-label', 'Live physics fixture on a floating platform');
@@ -129,7 +131,8 @@ export class FixtureScene {
       sun.shadow.normalBias = 0.03;
       this.scene.add(sun);
       const applyQuality = () => applySkylineQuality(this.renderer, this.scene, sun,
-        skylineQuality(driver, window.devicePixelRatio, options.online ? 'high' : map ? graphicsPreference() : 'medium'));
+        skylineQuality(driver, window.devicePixelRatio, options.online ? 'online' : map ? graphicsPreference() : 'auto',
+          this.container.clientWidth * this.container.clientHeight));
       const refreshSize = () => {
         if (this.graphicsInterrupted) return;
         applyQuality();
@@ -155,7 +158,8 @@ export class FixtureScene {
     const loader = new THREE.TextureLoader();
     const isTour = !!map.tour;
     const haze = isTour ? stagePalette(id).haze : '#ffc6a3';
-    const floor = loader.load(isTour ? new URL(`./tour/art/${id}-floor.webp`,import.meta.url).href : deckPrintUrl);
+    const floor = loader.load(isTour ? new URL(`./tour/art/${id}-floor.webp`,import.meta.url).href : deckPrintUrl,
+      () => { this.invalidated = true; });
     floor.colorSpace = THREE.SRGBColorSpace;
     floor.anisotropy = Math.min(4,this.renderer.capabilities.getMaxAnisotropy());
     if (isTour) floor.wrapS = floor.wrapT = THREE.RepeatWrapping;
@@ -178,7 +182,10 @@ export class FixtureScene {
     this.stationSky?.dispose();
     this.stationSky = loader.load(isTour ? new URL(`./tour/art/${id}-sky.webp`,import.meta.url).href : stationSkyUrl, sky => {
       // A slow image from the last round must never replace the current arena's sky.
-      if (this.stationSky === sky) this.scene.background = sky;
+      if (this.stationSky === sky) {
+        this.scene.background = sky;
+        this.invalidated = true;
+      }
     });
     this.stationSky.colorSpace = THREE.SRGBColorSpace;
     this.stationSky.mapping = THREE.EquirectangularReflectionMapping;
@@ -257,8 +264,10 @@ export class FixtureScene {
     this.playerPoses = players;
     this.skyline!.update(props, match.hazard, dt, players, match);
     this.rig!.root.visible = match.visible[0]!;
+    if (this.rig instanceof FighterSkin) this.rig.setCondition(match.conditions?.[0]);
     this.opponents.forEach((rig, i) => {
       rig.root.visible = match.visible[i + 1]!;
+      if (rig instanceof FighterSkin) rig.setCondition(match.conditions?.[i+1]);
       if (rig.root.visible) rig.update(players[i + 1]!, -1);
     });
     const present = follow != null && match.visible[follow] ? [players[follow]!] : players.filter((_, slot) => match.visible[slot]);
@@ -304,7 +313,9 @@ export class FixtureScene {
         attribute.needsUpdate = true;
       }
     }
-    if (!this.graphicsInterrupted) this.renderer.render(this.scene, this.camera);
+    if (this.graphicsInterrupted) return;
+    this.renderer.render(this.scene, this.camera);
+    this.invalidated = false;
   }
 
   dispose(): void {
@@ -334,6 +345,7 @@ export class FixtureScene {
   }
 
   private resize(): void {
+    this.invalidated = true;
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
     this.camera.aspect = width / height;

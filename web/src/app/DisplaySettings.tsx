@@ -3,7 +3,7 @@ import { cameraMotion, motionChoices } from '../rendering/cameraMotion';
 import { TextSizeSelect } from './TextSizeSelect';
 import { GraphicsSelect } from './GraphicsSelect';
 
-const motionLabels = {system:'Use device setting', reduced:'Reduced', full:'Full'};
+const motionLabels = {system:'System default', reduced:'Reduced', full:'Full'};
 
 export function DisplaySettings() {
   const motion = useSyncExternalStore(cameraMotion.subscribe, cameraMotion.value, () => 'system' as const);

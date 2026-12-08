@@ -25,7 +25,7 @@ test('changing graphics replaces the shadow target in place and retains the choi
   const canvas = await page.locator('canvas').elementHandle();
   const retired = await page.evaluateHandle(() => {
     const state = {count:0};
-    const scene = window.skylineScenes.map(ref => ref.deref()).find(s => s?.getObjectByName('deck-1'))!;
+    const scene = window.skylineScenes.map(ref => ref.deref()).find(s => s?.getObjectByName('RoofCrew'))!;
     const sun = scene.children.find(s => s.type === 'DirectionalLight') as DirectionalLight;
     sun.shadow.map!.addEventListener('dispose', () => state.count++);
     return state;
@@ -65,13 +65,21 @@ test('changing graphics replaces the shadow target in place and retains the choi
   } finally { await practice.close(); }
 });
 
-test('online arenas render at high quality even with an old low preset', async ({page:host,browser}) => {
+test('online quality follows the renderer even with an old low preset', async ({page:host,browser}) => {
   await host.addInitScript(() => localStorage.setItem('skyline.graphics.v1.preset','low'));
   await gripMatch(host,browser,async (guest,start) => {
     for (const player of [host,guest]) await observeArenaMeshes(player);
     await start();
-    await expect.poll(() => graphicsQuality(host)).toEqual({ratio:2,shadow:2048});
-    await expect.poll(async () => (await graphicsQuality(guest))?.shadow).toBe(2048);
-    for (const player of [host,guest]) await expect(player.getByLabel('Graphics')).toHaveCount(0);
+    for (const player of [host,guest]) {
+      const expected = await player.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+        const gl = canvas.getContext('webgl2')!;
+        const info = gl.getExtension('WEBGL_debug_renderer_info');
+        const software = info && /swiftshader|llvmpipe|softpipe|software rasterizer|basic render driver/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+        const cpuRatio = Math.min(.75*Math.min(1,devicePixelRatio),Math.sqrt(230400/(canvas.clientWidth*canvas.clientHeight)));
+        return software ? {ratio:Number((Math.floor(cpuRatio*canvas.clientWidth)/canvas.clientWidth).toFixed(2)),shadow:512} : {ratio:Math.min(2,devicePixelRatio),shadow:2048};
+      });
+      await expect.poll(() => graphicsQuality(player)).toEqual(expected);
+      await expect(player.getByLabel('Graphics')).toHaveCount(0);
+    }
   });
 });

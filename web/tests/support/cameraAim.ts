@@ -3,7 +3,7 @@ import type { Scene } from 'three';
 
 export function cameraAim(page: Page) {
   return page.evaluate(() => {
-    const scene = window.skylineScenes.map(ref => ref.deref()).find(s => s?.getObjectByName('deck-1'));
+    const scene = window.skylineScenes.map(ref => ref.deref()).find(s => s?.getObjectByName('RoofCrew'));
     if (!scene) return null;
     // Intersect the drawn camera's forward ray with the roof at pelvis height.
     // Measuring the actual draw also catches a selector that updates only its label.

@@ -1,3 +1,4 @@
+import {eyeClosure, observeArenaMeshes} from './support/arenaMeshes';
 import { expect, test, type Page } from '@playwright/test';
 import { buttons, encodeInput, quantizeDirection } from '../src/net/inputFrame';
 import { decodeSnapshot, type Snapshot } from '../src/net/snapshot';
@@ -7,10 +8,10 @@ import { impactCount, observeWarningAudio, warningSamples } from './support/warn
 async function engage(page: Page, slot: 0 | 1) {
   const phases: number[] = [];
   const transitions: {ticks: number; furthestLimb: number}[] = [];
-  const result = {phases, transitions, resumedAction:false};
+  const result = {phases, transitions, resumedAction:false, sawRecoveryCredit:false};
   await page.routeWebSocket(url => url.pathname === '/ws', browser => {
     const server = browser.connectToServer();
-    let sequence = 0, stopped = false, testedWake = false;
+    let sequence = 0, stopped = false, testedWake = false, tappedWhileDown = false;
     let previous: Snapshot | undefined;
     const last = [-40,-28,-42];
     browser.onMessage(packet => {
@@ -36,6 +37,7 @@ async function engage(page: Page, slot: 0 | 1) {
       }
       previous = frame;
       if (stopped && condition === 0 && frame.fighters[1]!.stamina < 99) result.resumedAction = true;
+      if (condition === 1 && frame.fighters[1]!.health === 5) result.sawRecoveryCredit = true;
       if (condition !== 0) stopped = true;
       const own = frame.bodies.get(3 + slot * 16)!.position;
       const other = frame.bodies.get(3 + (1-slot) * 16)!.position;
@@ -45,11 +47,17 @@ async function engage(page: Page, slot: 0 | 1) {
       let taps = 0;
       if (!stopped && !slot && distance < 1.1) {
         for (const [i,button] of [buttons.leftHand,buttons.rightHand,buttons.headbutt].entries()) {
+          if (i === 2 && frame.fighters[1]!.health >= 90) continue;
           if (frame.tick-last[i]! >= (i===2 ? 42 : 39)) {
             taps |= button;
             last[i] = frame.tick;
           }
         }
+      }
+      if (slot === 1 && condition === 1 && !tappedWhileDown) {
+        // A chord on the downed fighter earns one recovery credit in the native solve.
+        taps = buttons.jump | buttons.kick;
+        tappedWhileDown = true;
       }
       if (slot === 1 && stopped && condition === 0 && !testedWake) {
         taps = buttons.headbutt;
@@ -67,7 +75,7 @@ test('both players see and hear a server-owned knockout and recovery caused by r
   try {
     const guest = await profile.newPage();
     const pages = [host,guest];
-    await Promise.all(pages.map(observeWarningAudio));
+    await Promise.all(pages.flatMap(p => [observeWarningAudio(p), observeArenaMeshes(p)]));
     const traces = await Promise.all([engage(host,0), engage(guest,1)]);
     await host.goto('/rooms/');
     await host.getByLabel('Player name').fill('Mint');
@@ -81,13 +89,16 @@ test('both players see and hear a server-owned knockout and recovery caused by r
     await expect.poll(() => traces.every(trace => trace.phases.includes(1)),{timeout:85_000}).toBe(true);
     await Promise.all(pages.map(async p => {
       await expect(p.getByText('Blue knocked out',{exact:true})).toBeVisible();
+      await expect.poll(() => eyeClosure(p)).toEqual([0,1]);
       await expect.poll(() => p.getByText('Blue getting up',{exact:true}).isVisible(), {intervals:[50],timeout:6000}).toBe(true);
       await expect(p.getByText('Blue getting up',{exact:true})).toHaveCount(0);
+      await expect.poll(() => eyeClosure(p)).toEqual([0,0]);
       expect(await impactCount(p)).toBeGreaterThan(0);
       await expect.poll(() => warningSamples(p)).toEqual([{wave:'triangle',state:'running'}, {wave:'sine',state:'running'}]);
     }));
     await expect.poll(() => traces.every(trace => trace.resumedAction)).toBe(true);
     for (const trace of traces) {
+      expect(trace.sawRecoveryCredit).toBe(true);
       expect(trace.phases).toEqual([0,1,2,0]);
       expect(trace.transitions).toHaveLength(3);
       for (const transition of trace.transitions) {

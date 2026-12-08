@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/skylineTest';
 import { encodeInput, quantizeDirection } from '../src/net/inputFrame';
 import { decodeSnapshot } from '../src/net/snapshot';
 import { observeArenaMeshes } from './support/arenaMeshes';

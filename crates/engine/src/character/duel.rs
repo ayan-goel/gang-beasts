@@ -46,7 +46,9 @@ pub struct Duel {
     presets: MotorPresets,
     impact: crate::combat::ImpactTuning,
     lifting: Vec<bool>,
+    throws: [throws::ThrowState; 8],
     pulls: Vec<mantle::Pull>,
+    springs: [mantle::LedgeSpring; 8],
     vitals: Vec<crate::Vitals>,
     health_rules: crate::combat::HealthRules,
     changes: Vec<(FighterId, crate::Consciousness)>,
@@ -58,6 +60,8 @@ pub struct Duel {
     tick: u64,
     tour_seed: Option<u32>,
     swimmers: [water::Swimmer; 8],
+    combat: crate::combat::CombatTuning,
+    poise: Vec<poise::Poise>,
 }
 
 impl Duel {
@@ -110,10 +114,12 @@ impl Duel {
                 )
             }
         };
+        let combat = crate::combat::CombatTuning::bundled()?;
         let mut fighters = Vec::with_capacity(count);
         for index in 0..count {
             let (at, heading) = spawn(index);
-            fighters.push(Fighter::spawn(&mut world, &definition, at, heading)?);
+            let fighter = Fighter::spawn(&mut world, &definition, at, heading)?;
+            fighters.push(fighter);
         }
         let health_rules = crate::combat::HealthRules::bundled()?;
         Ok(Self {
@@ -125,7 +131,9 @@ impl Duel {
             presets: MotorPresets::bundled()?,
             impact: crate::combat::ImpactTuning::bundled()?,
             lifting: vec![false; count],
+            throws: Default::default(),
             pulls: vec![Default::default(); count],
+            springs: Default::default(),
             vitals: vec![crate::Vitals::new(&health_rules); count],
             health_rules,
             changes: Vec::with_capacity(count),
@@ -137,6 +145,8 @@ impl Duel {
             tick: 0,
             tour_seed,
             swimmers: Default::default(),
+            combat,
+            poise: vec![Default::default(); count],
         })
     }
     pub fn hits(&self) -> &[super::StrikeHit] {
@@ -172,7 +182,7 @@ impl Duel {
         for &id in self.fighter_ids() {
             for hand in [Hand::Left, Hand::Right] {
                 if self.fighters[id as usize].hands.pending(hand) {
-                    self.fighters[id as usize].aim[hand as usize] = super::punch_aim::select(
+                    let aim = super::punch_aim::select(
                         &self.world,
                         &self.definition,
                         &self.fighters,
@@ -180,25 +190,41 @@ impl Duel {
                         id,
                         hand,
                     );
+                    let fighter = &mut self.fighters[id as usize];
+                    fighter.aim[hand as usize] = aim;
+                    fighter.hands.set_targeted(hand, aim.is_some());
                 }
             }
+            self.update_tiger_stance(id);
+            self.apply_limp_damping(id);
+            let stoop = self.wants_stoop(id);
+            self.fighters[id as usize].hands.stoop = stoop;
             let vitals = self.vitals(id);
             let control = match vitals.phase {
                 crate::Consciousness::Eliminated => continue,
                 crate::Consciousness::Active => {
+                    self.spring_from_ledge(id);
                     let pulling = self.pull_from_ledge(id);
                     let attached = [Hand::Left, Hand::Right].map(|h| self.grips.attached(id, h));
+                    let posture =
+                        self.requested_ground_posture(id, pulling || attached.contains(&true));
                     Control::Active {
+                        posture,
                         pulling,
-                        lifting: attached.map(|held| held && self.lifting[id as usize] && !pulling),
+                        braced_feet: self.pulls[id as usize].braced_feet,
+                        lifting: self.lifting[id as usize] && !pulling,
                         attached,
                         stamina: self.grips.stamina_mut(id),
                         arena: self.arena.as_ref(),
                     }
                 }
-                crate::Consciousness::KnockedOut => Control::Incapacitated { effort: 0. },
+                crate::Consciousness::KnockedOut => Control::Incapacitated {
+                    effort: 0.,
+                    crumple: !self.held_by_other(id),
+                },
                 crate::Consciousness::Recovering => Control::Incapacitated {
                     effort: vitals.waking_effort(self.tick + 1, &self.health_rules),
+                    crumple: true,
                 },
             };
             self.fighters[id as usize].prepare(
@@ -210,6 +236,8 @@ impl Duel {
                 control,
             );
         }
+        self.drive_throws();
+        self.drive_dropkicks();
         let contacts = super::duel_contacts::ContactFrame::capture(&self.world, &self.fighters);
         if let Some(a) = &mut self.arena {
             a.step(&mut self.world, self.tick + 1);
@@ -222,6 +250,16 @@ impl Duel {
                 .y;
         }
         self.apply_water();
+        self.drive_punches();
+        self.drive_headbutts();
+        let vitals = &self.vitals;
+        self.grips
+            .assist_reach(&mut self.world, &self.fighters, |id| {
+                vitals[id as usize].phase == crate::Consciousness::Active
+            });
+        self.apply_poise();
+        self.sample_thrown_motion();
+        let props = prop_impacts::PropImpacts::capture(self);
         self.world.step();
         self.tick += 1;
         self.record_landings(&approach);
@@ -232,19 +270,44 @@ impl Duel {
             &self.fighters,
             self.arena.as_ref(),
             self.tick,
+            |id| self.pulls[id as usize].held,
         );
-        self.grips
-            .settle(&mut self.world, self.physics.solver_iterations);
+        self.grips.settle(
+            &mut self.world,
+            self.physics.solver_iterations,
+            |id, world| {
+                let slot = id as usize;
+                if self.vitals[slot].phase != crate::Consciousness::Active {
+                    return None;
+                }
+                let fighter = &self.fighters[slot];
+                let hip = &world.bodies[fighter.bodies[crate::BodyPart::Pelvis.index()]];
+                fighter.walking.supported_walk_fraction(*hip.linvel())
+            },
+        );
         if let Some(frame) = contacts {
             frame.resolve(
                 &self.world,
                 &mut self.fighters,
                 &self.impact,
+                &self.combat,
                 self.tick,
                 &mut self.hits,
             );
         }
-        self.resolve_health();
+        let mut impact_damage = [0.; 8];
+        self.resolve_slam_impacts(&mut impact_damage);
+        if let Some(frame) = props {
+            frame.resolve(self, &mut impact_damage);
+        }
+        self.scale_incoming_impacts(&mut impact_damage);
+        let mut damage = self.settle_aerial_strikes();
+        for (total, impact) in damage.iter_mut().zip(impact_damage) {
+            *total += impact;
+        }
+        self.resolve_health(damage);
+        self.react_to_hits();
+        self.knockdown_outcomes();
         self.score_round();
     }
     pub fn hand_state(&self, who: FighterId, hand: Hand) -> HandState {
@@ -328,6 +391,18 @@ mod water;
 #[path = "duel_health.rs"]
 mod health;
 
+#[path = "duel_poise.rs"]
+mod poise;
+
+#[path = "duel_prop_impacts.rs"]
+mod prop_impacts;
+#[path = "duel_reactions.rs"]
+mod reactions;
+#[path = "duel_strikes.rs"]
+mod strikes;
+#[path = "duel_throws.rs"]
+mod throws;
+
 #[path = "duel_input.rs"]
 mod input;
 
@@ -344,6 +419,9 @@ mod ledge_tests;
 #[cfg(test)]
 #[path = "mantle_tests.rs"]
 mod mantle_tests;
+
+#[path = "duel_dropkick.rs"]
+mod dropkick;
 
 #[path = "duel_mantle.rs"]
 mod mantle;
@@ -375,3 +453,27 @@ mod grip_loop_tests;
 #[cfg(test)]
 #[path = "prop_stress/mod.rs"]
 mod prop_stress;
+
+#[cfg(test)]
+#[path = "punch_drive_tests.rs"]
+mod punch_drive_tests;
+
+#[cfg(test)]
+#[path = "knockdown_tests.rs"]
+mod knockdown_tests;
+
+#[cfg(test)]
+#[path = "throw_tests.rs"]
+mod throw_tests;
+
+#[cfg(test)]
+#[path = "tone_tests.rs"]
+mod tone_tests;
+
+#[cfg(test)]
+#[path = "kick_tests.rs"]
+mod kick_tests;
+
+#[cfg(test)]
+#[path = "ground_posture_tests.rs"]
+mod ground_posture_tests;

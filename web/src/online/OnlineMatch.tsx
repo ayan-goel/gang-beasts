@@ -44,24 +44,21 @@ export default function OnlineMatch({feed, content, graphics, exit, wins = 3, hi
   useEffect(() => {
     setError('');
     let stop: (() => void) | undefined;
-    let timer: number | undefined;
-    // Paint the round introduction before WebGL compiles the arena shaders.
-    const frame = requestAnimationFrame(() => {
-      timer = window.setTimeout(() => {
-        try { stop = startRemoteScene(container.current!, content, feed, setMatch, setStatus, cameraChoice, graphics?.take()); }
-        catch (failure) {
-          setError(failure instanceof GraphicsUnavailable ? failure.message : 'Could not display the arena.');
-          // The room keeps playing even when this device cannot draw its first frame.
-          const scoreboard = () => { if (feed.latest) setMatch(matchView(feed.latest, content)); };
-          feed.onSnapshot = scoreboard;
-          scoreboard();
-          stop = () => { if (feed.onSnapshot === scoreboard) feed.onSnapshot = undefined; };
-        }
-      }, 0);
-    });
-    return () => { cancelAnimationFrame(frame); clearTimeout(timer); stop?.(); };
+    // A reconnect may start in an occluded tab where animation frames are suspended.
+    // Mount the canvas and bind network input on the event loop before requesting its first draw.
+    const timer = window.setTimeout(() => {
+      try { stop = startRemoteScene(container.current!, content, feed, setMatch, setStatus, cameraChoice, graphics?.take()); }
+      catch (failure) {
+        setError(failure instanceof GraphicsUnavailable ? failure.message : 'Could not display the arena.');
+        const scoreboard = () => { if (feed.latest) setMatch(matchView(feed.latest, content)); };
+        feed.onSnapshot = scoreboard;
+        scoreboard();
+        stop = () => { if (feed.onSnapshot === scoreboard) feed.onSnapshot = undefined; };
+      }
+    }, 0);
+    return () => { clearTimeout(timer); stop?.(); };
   }, [feed, content, graphics, graphicsAttempt]);
-  useMatchSound(match, status === 'live' || status === 'estimating', match.conditions, match);
+  useMatchSound(match, status !== 'stalled' && !error, match.conditions, match);
   const names = feed.fighters.map(f => f.name);
   const spectator = canSpectate(match, feed.own);
   const name = arenaName(match.arena);

@@ -275,7 +275,8 @@ mod tests {
         let origin = *pelvis.translation();
         for body in fighter.bodies {
             let b = &mut game.world.bodies[body];
-            let pos = turn * (b.translation() - origin) + vector![1.65, -0.52, -7.02];
+            // The tour arenas are authored at 1.25x; the bow sits at z = -8.125.
+            let pos = turn * (b.translation() - origin) + vector![2.06, -0.52, -8.645];
             b.set_position(Isometry::from_parts(pos.into(), turn * b.rotation()), true);
             b.set_linvel(vector![0., 0., 0.3], true);
             b.set_angvel(Vector::zeros(), true);
@@ -292,7 +293,7 @@ mod tests {
                 .iter()
                 .any(|&h| game.arena_grip(OWNER, h) == Some(1));
             if caught
-                && hip(&game).z > -6.15
+                && hip(&game).z > -7.78
                 && hip(&game).y > 0.38
                 && game.fighters[0].walking.state.feet.contains(&true)
             {

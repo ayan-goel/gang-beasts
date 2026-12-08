@@ -2,9 +2,12 @@ use super::Skyline;
 use crate::physics::PhysicsWorld;
 use rapier3d::{parry::query::intersection_test, prelude::*};
 
+const HALF_BODY_WIDTH: f32 = 0.34;
+
 pub(crate) struct Landing {
     pub edge: Point<Real>,
     pub inward: Vector<Real>,
+    pub lateral: Vector<Real>,
     pub body: RigidBodyHandle,
 }
 
@@ -14,13 +17,14 @@ impl Skyline {
         world: &PhysicsWorld,
         object: u16,
         anchor: Point<Real>,
+        movement: Vector<Real>,
         next_tick: u64,
     ) -> Option<Landing> {
         let index = usize::from(object - 1);
         let body = self.bodies[index];
         let surface = &world.bodies[body];
         // Controllers execute before the hazard transition in the same tick.
-        if !self.is_lip(object)
+        if (!self.is_lip(object) && self.definition.objects[index].kind != crate::ArenaKind::Vent)
             || !(surface.is_fixed()
                 || (surface.is_kinematic() && (surface.rotation() * Vector::y()).y > 0.72))
             || !surface.is_enabled()
@@ -40,7 +44,18 @@ impl Skyline {
         edge.y = half[1];
         let mut inward = Vector::zeros();
         inward[axis] = -anchor[axis].signum();
+        // Keep a body's width on the deck at corners. Steering offsets the hips from the
+        // held palm, so it cannot slide the grip joint around the rim.
+        let along = 2 - axis;
+        let extent = (half[along] - HALF_BODY_WIDTH).max(0.);
+        let mut local_offset = Vector::zeros();
+        let requested = (surface.rotation().inverse() * movement)[along] * HALF_BODY_WIDTH;
+        local_offset[along] = requested.clamp(
+            (-extent - anchor[along]).min(0.),
+            (extent - anchor[along]).max(0.),
+        );
         Some(Landing {
+            lateral: surface.rotation() * local_offset,
             edge: surface.position() * edge,
             inward: surface.rotation() * inward,
             body,
@@ -56,13 +71,16 @@ impl Landing {
         hip: Point<Real>,
     ) -> bool {
         let space = |depth: f32, low: f32, high: f32, half_depth: f32| {
-            let center = self.edge + self.inward * depth + Vector::y() * ((high + low) * 0.5);
+            let center = self.edge
+                + self.inward * depth
+                + Vector::y() * ((high + low) * 0.5)
+                + self.lateral * 0.5;
             let outward = self.inward.abs();
             let half = vector![
-                outward.z * 0.34 + outward.x * half_depth,
+                outward.z * HALF_BODY_WIDTH + outward.x * half_depth,
                 (high - low) * 0.5,
-                outward.x * 0.34 + outward.z * half_depth
-            ];
+                outward.x * HALF_BODY_WIDTH + outward.z * half_depth
+            ] + self.lateral.abs() * 0.5;
             (Isometry::from(center.coords), Cuboid::new(half))
         };
         // Cover the upright landing and the torso's approach outside the wall. An occupied

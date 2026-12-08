@@ -70,6 +70,14 @@ impl LocalDuel {
             .set_input(fighter(who)?, [axis(x)?, axis(z)?], boolean(run)?)
             .map_err(|e| JsValue::from_str(&e.to_string()))
     }
+    pub fn set_kick(&mut self, who: JsValue, held: JsValue) -> Result<(), JsValue> {
+        self.duel.set_kick(fighter(who)?, boolean(held)?);
+        Ok(())
+    }
+    pub fn clear_kick(&mut self, who: JsValue) -> Result<(), JsValue> {
+        self.duel.clear_kick(fighter(who)?);
+        Ok(())
+    }
     pub fn set_headbutt(&mut self, who: JsValue, held: JsValue) -> Result<(), JsValue> {
         self.duel.set_headbutt(fighter(who)?, boolean(held)?);
         Ok(())
@@ -139,6 +147,9 @@ impl LocalDuel {
         // Local IDs and completed ticks remain exact beyond the JS integer range.
         let records: Vec<_> = hits.iter().map(|h| {
             let action = match h.source {
+                brawler_engine::StrikeSource::Dropkick => "dropkick",
+                brawler_engine::StrikeSource::Kick => "kick",
+                brawler_engine::StrikeSource::BellyFlop => "belly_flop",
                 brawler_engine::StrikeSource::Headbutt => "headbutt",
                 brawler_engine::StrikeSource::Punch(_) => "punch",
             };

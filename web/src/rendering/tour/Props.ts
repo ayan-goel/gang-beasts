@@ -66,6 +66,39 @@ export function dressProp(parent: Object3D, obj: ArenaObject, palette: StagePale
   }
 
   switch (obj.art) {
+    case 'rail': {
+      const alongX = x >= z;
+      const span = Math.max(x, z) - .04;
+      const count = Math.max(2, Math.round(span / .45));
+      for (let i = 0; i <= count; i++) {
+        const t = -span + i * 2 * span / count;
+        a.add([.07, 2*y, .07], alongX ? [t, 0, 0] : [0, 0, t], ink);
+      }
+      for (const height of [0, y-.035]) a.add([2*x,.07,2*z],[0,height,0],accent);
+      break;
+    }
+    case 'bench':
+      for (const sign of [-1,1]) a.add([1.65*x,2*y-.08,.13],[0,-.04,sign*z*.70],ink);
+      for (const lane of [-1,0,1]) a.add([x*.59,.09,2*z],[lane*x*.67,y-.045,0],ivory);
+      break;
+    case 'bandstand':
+      rim(ivory);
+      for (const sign of [-1,1]) {
+        a.add([.10,.018,1.35*z],[sign*x*.56,top,0],accent);
+        a.drum(.14,.14,.018,[sign*x*.56-.09,top,z*.61],accent);
+      }
+      break;
+    case 'cymbal': {
+      const radius = Math.min(x,z)*.92;
+      a.drum(radius,radius,.035,[0,top,0],0xe9b650,32);
+      for (const scale of [.4,.7,.9]) a.hoop(radius*scale,.014,[0,top+.024,0],0x9c672a,true);
+      a.drum(.05,.16,.075,[0,top+.05,0],ivory);
+      break;
+    }
+    case 'tier':
+      caution();
+      rim(accent);
+      break;
     case 'palm': {
       const crown: [number,number,number] = [.10,y*.86,0];
       a.rod([-.10,-y,0],crown,x*.77,0x97694f);

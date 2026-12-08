@@ -181,6 +181,11 @@ fn physical_grip_costs_stamina_and_exhaustion_requires_a_fresh_press() {
         exhausted,
         "continuous attached hand exhausted the owner's stamina"
     );
+    for _ in 0..30 {
+        duel.step();
+        assert!(duel.grip(owner, hand).is_none());
+        assert_eq!(duel.stamina(owner), 0.);
+    }
     for _ in 0..360 {
         duel.step();
         assert!(duel.grip(owner, hand).is_none());
@@ -190,7 +195,7 @@ fn physical_grip_costs_stamina_and_exhaustion_requires_a_fresh_press() {
 }
 
 #[test]
-fn one_fighter_can_hold_two_limbs_and_release_only_one() {
+fn one_fighter_can_hold_with_both_hands_and_release_only_one() {
     let owner = FighterId::First;
     let mut duel = Duel::new(PhysicsConfig::default()).unwrap();
     duel.set_input(owner, [-0.5, -1.], false).unwrap();
@@ -206,7 +211,13 @@ fn one_fighter_can_hold_two_limbs_and_release_only_one() {
     }
     let left = duel.grip(owner, Hand::Left).unwrap();
     let right = duel.grip(owner, Hand::Right).unwrap();
-    assert_ne!(left.region, right.region);
+    // Both hands may close on the same torso now that a reaching hand is pulled
+    // to the nearest surface; what matters is two independent attachments.
+    assert_eq!(
+        (left.target, right.target),
+        (owner.opponent(), owner.opponent())
+    );
+    duel.set_input(owner, [0.; 2], false).unwrap();
     let full = duel.stamina(owner);
     duel.step();
     assert!(full - duel.stamina(owner) >= 7. / 60. - 1e-5);

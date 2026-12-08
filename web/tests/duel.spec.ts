@@ -51,6 +51,7 @@ test('native and WASM agree on both rigs, reciprocal grips and hit events at eac
         if (tick === 92) {
           duel.set_input(1, -1, 0, false);
           duel.set_jump(0, true);
+          duel.set_jump(0, false);
         }
         if (tick === 131) {
           duel.reset();
@@ -66,23 +67,22 @@ test('native and WASM agree on both rigs, reciprocal grips and hit events at eac
           duel.set_hand(0, 1, true);
         }
         if (tick === 266) duel.set_hand(0, 0, true);
-        if (tick === 323) {
-          duel.set_input(0, 0, 0, false);
+        if (tick === 318) {
           duel.set_lift(0, true);
         }
-        if (tick === 344) {
+        if (tick === 336) {
           duel.clear_hands(0);
           duel.set_lift(0, false);
         }
         if (tick === 376) duel.reset();
         if (tick === 436) duel.set_input(0,-1,-1,false);
-        if (tick === 444) {
-          duel.set_input(0,0,0,false);
+        if (tick === 444) duel.set_input(0,0,0,false);
+        if (tick === 445) {
           duel.set_headbutt(0,true);
           duel.set_headbutt(0,false);
         }
         if (tick === 481) duel.reset();
-        if (tick === 541) duel.set_input(0,1,0.5,false);
+        if (tick === 541) duel.set_input(0,0.5,0,false);
         if (tick === 547) duel.set_input(0,0,0,false);
         if (tick === 557) {
           duel.set_hand(0,0,true);
@@ -114,12 +114,12 @@ test('native and WASM agree on both rigs, reciprocal grips and hit events at eac
   expect(result.grips[205]![0]![0]).toBeNull();
   expect(result.grips[205]![1]![0]).not.toBeNull();
   expect(result.grips[220]).toEqual([[null, null], [null, null]]);
-  expect(result.grips[343]![0]!.every(region => region != null)).toBe(true);
-  expect(result.grips[344]![0]).toEqual([null, null]);
+  expect(result.grips[335]![0]!.every(region => region != null)).toBe(true);
+  expect(result.grips[336]![0]).toEqual([null, null]);
   const pelvisY = 2 * 14 + 1;
-  expect(Math.max(...result.frames.slice(323, 344).map(frame => frame[1]![pelvisY]!)))
-    .toBeGreaterThan(result.frames[322]![1]![pelvisY]! + 0.08);
-  expect(result.frames[346]![1]![pelvisY]!).toBeGreaterThan(result.frames[343]![1]![pelvisY]! + 0.02);
+  expect(Math.max(...result.frames.slice(318, 336).map(frame => frame[1]![pelvisY]!)))
+    .toBeGreaterThan(result.frames[317]![1]![pelvisY]! + 0.08);
+  expect(result.frames[338]![1]![pelvisY]!).toBeGreaterThan(result.frames[335]![1]![pelvisY]! + 0.02);
   expect(result.hits.filter(hit => hit[4] === null).map(hit => hit.slice(0,6))).toEqual([['86',0,1,'1',null,'head']]);
   expect(result.hits.at(-1)!.slice(0,6)).toEqual(['84',0,1,'1',0,'left_upper_arm']);
   expect(result.hits.length).toBeGreaterThanOrEqual(2);

@@ -15,11 +15,11 @@ test('Skyline starts a local match, scores a physical ring-out and starts the ne
   await expect(page.getByLabel('Round phase')).toHaveText('Round results', { timeout: 30000 });
   await page.keyboard.up('KeyA');
   await page.keyboard.up('ShiftLeft');
-  await expect(page.getByLabel('Blue score')).toHaveText('1');
+  await expect(page.getByRole('region',{name:'Scoreboard',exact:true}).getByLabel('Blue score')).toHaveText('1');
   await expect(page.getByText('Blue wins the round')).toBeVisible();
   await expect(page.getByLabel('Series standings')).toContainText('First to 5');
   await expect(page.getByLabel('Round number')).toHaveText('Round 2', { timeout: 18000 });
-  await expect(page.getByLabel('Blue score')).toHaveText('1');
+  await expect(page.getByRole('region',{name:'Scoreboard',exact:true}).getByLabel('Blue score')).toHaveText('1');
   await expect(page.getByLabel('Arena',{exact:true})).toHaveText('Express Lifts');
   await expect(page.locator('canvas')).toHaveCount(1);
 });
@@ -78,7 +78,7 @@ test('the shuffled series announces the champion then returns to the main menu',
     await expect(page.getByLabel('Arena',{exact:true})).toHaveText(['Skyline','Express Lifts','Rolling Stock'][i-1]!);
     await page.keyboard.down('ShiftLeft');
     await page.keyboard.down('KeyA');
-    await expect(page.getByLabel('Blue score')).toHaveText(String(i), { timeout: 10000 });
+    await expect(page.getByRole('region',{name:'Scoreboard',exact:true}).getByLabel('Blue score')).toHaveText(String(i), { timeout: 10000 });
     await page.keyboard.up('KeyA');
     await page.keyboard.up('ShiftLeft');
   }

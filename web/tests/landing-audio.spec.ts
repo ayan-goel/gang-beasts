@@ -20,9 +20,8 @@ test('a local jump sounds once on landing, including after a muted jump', async 
   await mute.click();
   expect(await landingCount(page)).toBe(0);
   await page.locator('canvas').focus();
-  await page.keyboard.down('Space');
+  await page.keyboard.press('Space');
   await expect.poll(() => landingCount(page)).toBe(1);
-  await page.keyboard.up('Space');
   const after = await clock.innerText();
   await expect(clock).not.toHaveText(after);
   expect(await landingCount(page)).toBe(1);

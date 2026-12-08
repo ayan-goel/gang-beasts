@@ -20,7 +20,10 @@ test('both local fighters follow the rotating view while holding forward', async
   const directions = () => page.evaluate(() => [0,1].map(id => document.documentElement.dataset['direction'+id]));
   await expect.poll(directions).toEqual(['-0.18,-0.98','-0.18,-0.98']);
   await page.keyboard.press('KeyX');
-  await expect.poll(directions).toEqual(['-0.82,-0.57','-0.82,-0.57']);
+  // Both held inputs must settle at the new 45-degree camera heading.
+  const yaw = Math.atan2(.18,1) + Math.PI/4;
+  const rotated = [-Math.sin(yaw),-Math.cos(yaw)].map(n => n.toFixed(2)).join(',');
+  await expect.poll(directions).toEqual([rotated,rotated]);
   await page.keyboard.up('KeyW');
   await page.keyboard.up('ArrowUp');
   await expect.poll(directions).toEqual(['0.00,0.00','0.00,0.00']);

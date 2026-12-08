@@ -18,6 +18,14 @@ describe('fixed simulation clock', () => {
     expect(clock.droppedSeconds).toBeGreaterThan(29);
   });
 
+  it('keeps a render-bound duel in real time without carrying a backlog through a stall', () => {
+    const clock = new FixedClock();
+    expect(clock.advance(.1, 0, .5)).toBe(6);
+    expect(clock.advance(1, 0, .5)).toBe(12);
+    expect(clock.advance(0, 0, .5)).toBe(0);
+    expect(clock.advance(.1, 0, 3)).toBe(4);
+  });
+
   it('ignores invalid frame intervals', () => {
     const clock = new FixedClock();
     for (const value of [-1, NaN, Infinity]) expect(clock.advance(value)).toBe(0);

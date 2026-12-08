@@ -3,7 +3,7 @@ import type { DirectionalLight } from 'three';
 
 export function graphicsQuality(page: Page) {
   return page.evaluate(() => {
-    const scene = window.skylineScenes.map(ref => ref.deref()).find(s => s?.getObjectByName('deck-1'));
+    const scene = window.skylineScenes.map(ref => ref.deref()).find(s => s?.getObjectByName('RoofCrew'));
     const light = scene?.children.find(s => s.type === 'DirectionalLight') as DirectionalLight | undefined;
     const canvas = document.querySelector('canvas');
     if (!canvas || !light?.shadow.map) return null;

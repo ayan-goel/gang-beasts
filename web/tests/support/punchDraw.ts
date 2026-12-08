@@ -15,7 +15,7 @@ declare global {
 
 export async function observePunchDraws(page: Page) {
   await page.evaluate(() => {
-    const scene = window.skylineScenes.map(ref => ref.deref()).find(s => s?.getObjectByName('deck-1'));
+    const scene = window.skylineScenes.map(ref => ref.deref()).find(s => s?.getObjectByName('RoofCrew'));
     const mesh = scene?.getObjectByName('RoofCrew') as SkinnedMesh | undefined;
     const chest = mesh?.skeleton.getBoneByName('chest');
     if (!mesh || !chest) throw new Error('Missing host fighter');

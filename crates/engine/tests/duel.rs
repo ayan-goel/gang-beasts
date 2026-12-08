@@ -55,6 +55,7 @@ fn one_fighter_can_jump_while_the_other_walks_away() {
     let start = duel.body_states(FighterId::First)[pelvis].state.position;
     let second = duel.body_states(FighterId::Second)[pelvis].state.position;
     duel.set_jump(FighterId::First, true);
+    duel.set_jump(FighterId::First, false);
     duel.set_input(FighterId::Second, [-1., 0.], false).unwrap();
     let mut rise = 0.0_f32;
     for _ in 0..90 {

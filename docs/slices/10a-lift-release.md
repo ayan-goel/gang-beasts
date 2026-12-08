@@ -1,6 +1,6 @@
 # Local lifting and release
 
-Coral holds E and Blue holds slash while gripping. Each attached arm raises its anatomical shoulder and elbow targets. A hand holding nothing contributes zero lift. Releasing the lift key lowers the arms while leaving the grip intact. Releasing a hand removes that joint immediately. The other hand and the opponent’s controls remain independent.
+Coral holds E and Blue holds slash while gripping. Each attached arm raises its anatomical shoulder and elbow targets. With nothing held, Lift raises both idle arms using joint motors. Only an attached hand can receive grounded lifting assistance. Releasing the lift key lowers the arms while leaving the grip intact. Releasing a hand removes that joint immediately. The other hand and the opponent’s controls remain independent.
 
 ## Grounded assistance
 
@@ -12,7 +12,7 @@ An early internal force-pair prototype pushed the lifter over during the approac
 
 ## Evidence
 
-- `cargo test --release --locked -p brawler-engine --lib duel::lift_tests` covers unchanged motion with empty hands, one- and two-hand force caps, arm target isolation and removal of grounded assistance when support disappears.
+- `cargo test --release --locked -p brawler-engine --lib duel::lift_tests` covers raising and lowering empty hands, one- and two-hand force caps, arm target isolation and removal of grounded assistance when support disappears.
 - In the two-hand fixture an active 40 kg opponent clears the deck with **every collider** at least 15 mm above it. Its pelvis rises more than 8 cm above its initial height and more than 10 cm above the matched non-lifting case. Releasing both hands while the opponent is rising leaves all 15 body states identical at the release instant.
 - The 376-frame native/WASM trace includes a lift and airborne release. The sampled pelvis rises from approximately 0.750 m before the lift to 0.973 m before release at 0.82 m/s upward, then continues to 1.002 m three ticks later. See `cargo run --release --quiet --locked -p brawler-engine --example duel_trace` and `npm --prefix web run test:e2e -- duel.spec.ts duel-grips.spec.ts`.
 

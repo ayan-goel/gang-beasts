@@ -7,7 +7,7 @@ async function firstTurn(page: Page) {
   await page.bringToFront();
   await page.locator('canvas').focus();
   const probe = await page.evaluateHandle(() => {
-    const scene = window.skylineScenes.map(ref => ref.deref()).find(s => s?.getObjectByName('deck-1'))!;
+    const scene = window.skylineScenes.map(ref => ref.deref()).find(s => s?.getObjectByName('RoofCrew'))!;
     const previous = scene.onBeforeRender;
     const state = {initial: NaN, step: 0};
     scene.onBeforeRender = function(this: Scene, ...args) {

@@ -1,5 +1,6 @@
 import { Bone, Matrix4, Quaternion, SkinnedMesh, Vector3, type Object3D } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import type { FighterPhase } from '../../game/fighterCondition';
 import type { RigDefinition } from '../../game/rigDefinition';
 import { paintSuit, suitMaterial } from './palette';
 import { addOccludedSilhouette } from './occludedSilhouette';
@@ -43,6 +44,12 @@ export class FighterSkin {
   setKit(team: string, kit: number) {
     paintSuit(this.material.map, team, kit);
     this.silhouette.color.set(team);
+  }
+
+  setCondition(phase: FighterPhase = 'active') {
+    const lid = this.mesh.morphTargetDictionary?.ClosedEyes;
+    if (lid !== undefined) this.mesh.morphTargetInfluences![lid] =
+      phase === 'recovering' ? .55 : Number(phase === 'knocked_out' || phase === 'eliminated');
   }
 
   update(states: Float32Array) {

@@ -11,6 +11,7 @@ export function addOccludedSilhouette(fighter: SkinnedMesh, team: string) {
   };
   const hidden = new SkinnedMesh(fighter.geometry, material);
   hidden.bind(fighter.skeleton, fighter.bindMatrix);
+  hidden.morphTargetInfluences = fighter.morphTargetInfluences;
   hidden.frustumCulled = false;
   // The arena supplies the depth mask. Drawing ordinary suits last keeps visible
   // limbs solid even when two fighters overlap or one arm crosses its own chest.

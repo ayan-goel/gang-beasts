@@ -1,4 +1,4 @@
-use crate::{TICK_SECONDS, combat::GripTuning};
+use crate::{TICK_SECONDS, combat::GripTuning, physics::PhysicsWorld};
 use rapier3d::prelude::*;
 
 const AXES: [JointAxis; 3] = [JointAxis::LinX, JointAxis::LinY, JointAxis::LinZ];
@@ -24,13 +24,59 @@ pub(super) fn limit_slip(joint: &mut GenericJoint, slack: f32) {
     }
 }
 
-pub(super) fn force(joint: &GenericJoint, iterations: usize) -> f32 {
+fn linear_force(joint: &GenericJoint, iterations: usize) -> Vector<Real> {
     // Rapier writes the final solver substep's impulse. Scale by its duration
     // to sample the transmitted force once per tick. New motors start at zero.
     let impulse = Vector::from(
         AXES.map(|a| joint.motors[a as usize].impulse + joint.limits[a as usize].impulse),
     );
-    impulse.norm() * iterations as f32 / TICK_SECONDS
+    impulse * iterations as f32 / TICK_SECONDS
+}
+
+pub(super) fn force(joint: &GenericJoint, iterations: usize) -> f32 {
+    linear_force(joint, iterations).norm()
+}
+
+pub(super) fn ledge_load(world: &PhysicsWorld, joint: &ImpulseJoint, iterations: usize) -> f32 {
+    let deck = &world.bodies[joint.body2];
+    if deck.is_dynamic() {
+        return force(&joint.data, iterations);
+    }
+    // Rapier solves a joint against a fixed or kinematic deck in the deck's frame,
+    // applying the negative of its written impulse to the dynamic wrist.
+    let mut pull = -(deck.rotation()
+        * joint.data.local_frame2.rotation
+        * linear_force(&joint.data, iterations));
+    let palm = world.bodies[joint.body1].colliders()[0];
+    for pair in world
+        .narrow_phase
+        .contact_pairs_with(palm)
+        .filter(|p| p.has_any_active_contact)
+    {
+        let first = pair.collider1 == palm;
+        let surface = if first {
+            pair.collider2
+        } else {
+            pair.collider1
+        };
+        if world.colliders[surface].parent() != Some(joint.body2) {
+            continue;
+        }
+        for manifold in &pair.manifolds {
+            let outward = if first {
+                -manifold.data.normal
+            } else {
+                manifold.data.normal
+            };
+            let bearing =
+                manifold.points.iter().map(|p| p.data.impulse).sum::<f32>() / TICK_SECONDS;
+            // The solid lip can push the palm back against its own anchor. Cancel only
+            // that opposed compression; shear, suspended weight and other loads still count.
+            let compression = (-pull.dot(&outward)).max(0.).min(bearing);
+            pull += outward * compression;
+        }
+    }
+    pull.norm()
 }
 
 #[cfg(test)]
@@ -68,7 +114,7 @@ mod tests {
                 if ledge {
                     limit_slip(&mut joint, tuning.reach_gap_m);
                 }
-                world.impulse_joints.insert(fixed, weight, joint, true)
+                world.impulse_joints.insert(weight, fixed, joint, true)
             })
             .collect();
         let mut last = Vec::new();
@@ -76,11 +122,18 @@ mod tests {
             world.step();
             last = joints
                 .iter()
-                .map(|&j| force(&world.impulse_joints.get(j).unwrap().data, iterations))
+                .map(|&j| {
+                    let joint = world.impulse_joints.get(j).unwrap();
+                    if ledge {
+                        ledge_load(&world, joint, iterations)
+                    } else {
+                        force(&joint.data, iterations)
+                    }
+                })
                 .collect();
             let loads = [last.first().copied(), last.get(1).copied()];
             if budget
-                .advance(loads, &tuning.costs, [ledge; 2])
+                .advance(loads, &tuning.costs, [ledge; 2], None)
                 .contains(&true)
             {
                 return (last, Some(tick));

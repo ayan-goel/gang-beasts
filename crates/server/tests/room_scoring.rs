@@ -10,9 +10,10 @@ fn two_same_tick_ringouts_settle_once_for_a_draw_or_a_surviving_third_fighter() 
             room.step();
         }
         // These starts account for the asymmetric spawns. Both pelvises cross the fall plane
-        // in the same solve using only ordinary run inputs refreshed at 10 Hz.
+        // in the same solve using only ordinary run inputs refreshed at 10 Hz. Once upright
+        // assist and arm tone stopped sprints stumbling, both runners need the same start.
         for tick in 0..900u32 {
-            let runners = [(FighterId::First, 221, -127), (FighterId::Second, 38, 127)];
+            let runners = [(FighterId::First, 38, -127), (FighterId::Second, 38, 127)];
             for (id, start, direction) in runners {
                 if tick >= start && (tick - start).is_multiple_of(6) {
                     let run = Button::Run as u16;

@@ -53,13 +53,15 @@ export function startPlayground(container: HTMLElement, publish: (state: Playgro
       publish(playground.snapshot());
     };
     const animate = (now: number) => {
-      if (liveScene.graphicsInterrupted) {
+      if (liveScene.graphicsInterrupted || (playground.isPaused && !liveScene.needsRedraw)) {
+        playground.resetFrameTime();
         frame = requestAnimationFrame(animate);
         return;
       }
       playground.frame(now);
-      render();
-      if (now - previousDisplay >= 250) {
+      // The inspector must reflect a neutral command on blur even when no canvas is visible.
+      if (!document.hidden) render();
+      if (playground.isPaused || now - previousDisplay >= 250) {
         publish(playground.snapshot());
         previousDisplay = now;
       }

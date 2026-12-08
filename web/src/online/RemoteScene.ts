@@ -1,6 +1,6 @@
 import type { MatchAudioState } from '../audio/MatchCues';
 import { fighterPhases, type FighterPhase } from '../game/fighterCondition';
-import { writePose } from './samplePose';
+import { writeLinearVelocity, writePose } from './samplePose';
 import type { StreamStatus } from './SnapshotTimeline';
 import { bindRemoteControls } from './RemoteControls';
 import { FixtureScene } from '../rendering/FixtureScene';
@@ -48,6 +48,7 @@ export function startRemoteScene(container: HTMLElement, content: SkylineContent
       if (sample) {
         for (const [slot, buffer] of bodies.entries()) {
           for (let i = 0; i < 15; i++) writePose(sample, 1 + slot*16 + i, buffer, i*14);
+          writeLinearVelocity(sample, 3 + slot*16, buffer, 2*14 + 7);
         }
         if (sample.state !== prior) {
           match = matchView(sample.state, content);

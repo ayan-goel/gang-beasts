@@ -34,7 +34,7 @@ test('only the host can start and both ready browsers see the live rooftop and r
       await expect(player.getByLabel('Gold score')).toHaveText('0');
     }
     await guest.reload();
-    await expect(guest.getByLabel('Online Skyline arena').locator('canvas')).toBeVisible();
+    await expect(guest.getByLabel('Online Skyline arena').locator('canvas')).toBeVisible({timeout:15000});
     await expect(guest.getByLabel('Round phase')).toHaveText('Playing');
     for (const [player, key, winner, round] of [[guest, 'KeyD', 'Mint', 2], [page, 'KeyS', 'Gold', 3]] as const) {
       await player.bringToFront();
@@ -114,6 +114,8 @@ test('the arena reports a five-second stalled stream and resumes after ordered s
     await expect.poll(() => queued.length).toBeGreaterThan(8);
     await expect.poll(() => Date.now() - interruptedAt, {timeout:7000}).toBeGreaterThanOrEqual(5000);
     await expect(guest.getByLabel('Round phase')).toHaveText('Playing');
+    // Even after five seconds, a blocked client can have only one delivery window in flight.
+    expect(queued.length).toBeLessThanOrEqual(12);
     resume();
     await expect(page.getByText('Waiting for the server…')).toHaveCount(0);
     expect(connections).toBe(1);

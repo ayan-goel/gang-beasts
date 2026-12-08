@@ -16,7 +16,7 @@ test('a running grab and lift throws Blue off the east roof while Coral stays in
       try {
         step(180);
         game.set_input(1, 1, 0, false);
-        for (let i = 0; i < 700 && pelvis(1)[0]! < 8.3; i++) game.step();
+        for (let i = 0; i < 700 && pelvis(1)[0]! < 7.7; i++) game.step();
         game.set_input(1, 0, 0, false);
         step(60);
         game.set_hand(0, 0, true);
@@ -31,25 +31,35 @@ test('a running grab and lift throws Blue off the east roof while Coral stays in
         }
         game.set_lift(0, lift);
         game.set_input(0, 1, 0, false);
-        step(34);
+        step(54);
         const held = gripping(), release = [...game.body_states(1)];
         game.set_hand(0, 0, false);
         game.set_hand(0, 1, false);
         game.set_lift(0, false);
-        const stableRelease = [...game.body_states(1)].every((v,i) => v === release[i]);
+        const after = [...game.body_states(1)];
         game.set_input(0, -1, 0, true);
         step(35);
         game.set_input(0, 0, 0, false);
         for (let i = 35; i < 260 && JSON.parse(game.match_json()!).phase === 'playing'; i++) game.step();
-        return {held, release, stableRelease, match: JSON.parse(game.match_json()!)};
+        return {held, release, after, match: JSON.parse(game.match_json()!)};
       } finally { game.free(); }
     });
   });
   const [thrown, baseline] = results;
   for (const result of results) {
     expect(result.held).toBe(true);
-    expect(result.stableRelease).toBe(true);
+    // A throw changes linear velocity at release, without teleporting or twisting any limb.
+    for (let i=0; i<result.release.length; i+=14) {
+      expect(result.after.slice(i,i+7)).toEqual(result.release.slice(i,i+7));
+      expect(result.after.slice(i+10,i+14)).toEqual(result.release.slice(i+10,i+14));
+      for (const component of [7,8,9]) {
+        expect(result.after[i+component]! - result.release[i+component]!).toBeCloseTo(result.after[component]! - result.release[component]!,4);
+      }
+    }
   }
+  expect(baseline!.after).toEqual(baseline!.release);
+  expect(thrown!.after[35]! - thrown!.release[35]!).toBeGreaterThan(2);
+  expect(thrown!.after[36]! - thrown!.release[36]!).toBeGreaterThan(0);
   const clearance = (states: number[]) => measureFighter(index => {
     const i = index*14;
     return {position: [states[i]!, states[i+1]!, states[i+2]!],

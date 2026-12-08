@@ -56,10 +56,13 @@ pub(super) struct WalkingController {
     step_approach: super::step_approach::StepApproach,
     reversal: super::reversal::ReversalBrake,
     jump: super::jump::Jump,
+    pub grab_delay_ticks: u8,
+    pub crouching_tiger: bool,
     recovery: super::recovery::Recovery,
     stumbled: bool,
     sampled_motion: bool,
     running: bool,
+    run_takeoff: Option<Vector<Real>>,
     blend: f32,
     braking_ticks: u32,
     pub state: LocomotionState,
@@ -77,10 +80,13 @@ impl WalkingController {
             step_approach: Default::default(),
             reversal: Default::default(),
             jump: Default::default(),
+            grab_delay_ticks: 0,
+            crouching_tiger: false,
             recovery: Default::default(),
             stumbled: false,
             sampled_motion: false,
             running: false,
+            run_takeoff: None,
             blend: 0.0,
             braking_ticks: 0,
             state: LocomotionState::default(),
@@ -89,8 +95,39 @@ impl WalkingController {
     pub(super) fn movement_intent(&self) -> Vector<Real> {
         self.intent
     }
+    pub fn supported_walk_fraction(&self, velocity: Vector<Real>) -> Option<f32> {
+        if !self.state.feet.contains(&true) {
+            return None;
+        }
+        // A moving deck, a shove against input, and pushing into a wall are not progress toward the requested heading.
+        let relative = velocity - Vector::from(self.state.support_velocity);
+        let progress = relative.dot(&self.intent) / self.config.walk_speed_m_s;
+        Some(progress.clamp(0., 1.))
+    }
+
+    pub fn running(&self) -> bool {
+        self.running && self.has_movement_input()
+    }
+
     pub fn has_movement_input(&self) -> bool {
         self.intent.norm_squared() > 0.
+    }
+
+    /// An intentional jump is airborne; ledge drops and throws are not.
+    pub fn jumping(&self) -> bool {
+        self.jump.in_flight()
+    }
+
+    pub fn stand_from_ground_pose(&mut self) {
+        self.recovery.stand_from_ground_pose();
+    }
+
+    pub fn holding_jump_in_flight(&self) -> bool {
+        self.jumping() && self.jump.held()
+    }
+
+    pub fn run_takeoff_heading(&self) -> Option<Vector<Real>> {
+        self.run_takeoff
     }
 
     pub fn set_jump(&mut self, held: bool) {
@@ -102,6 +139,9 @@ impl WalkingController {
     pub fn reset(&mut self) {
         self.recovery = Default::default();
         self.jump = Default::default();
+        self.grab_delay_ticks = 0;
+        self.crouching_tiger = false;
+        self.run_takeoff = None;
         self.step_approach = Default::default();
         self.intent = Vector::zeros();
         self.swing_completion.finish();
@@ -142,10 +182,16 @@ impl WalkingController {
     }
     #[cfg(test)]
     pub fn advance(&mut self, rig: &mut PassiveRagdoll, enabled: bool) -> [Rotation<Real>; 14] {
-        self.advance_frame(&mut rig.frame(), enabled)
+        self.advance_frame(&mut rig.frame(), enabled, false)
     }
-    pub fn advance_frame(&mut self, rig: &mut WriteRig<'_>, enabled: bool) -> [Rotation<Real>; 14] {
+    pub fn advance_frame(
+        &mut self,
+        rig: &mut WriteRig<'_>,
+        enabled: bool,
+        coasting: bool,
+    ) -> [Rotation<Real>; 14] {
         self.sampled_motion = false;
+        self.grab_delay_ticks = self.grab_delay_ticks.saturating_sub(1);
         let idle = self.intent.norm_squared() == 0.0 && self.braking_ticks == 0;
         self.braking_ticks = self.braking_ticks.saturating_sub(1);
         let strength = if enabled {
@@ -176,6 +222,27 @@ impl WalkingController {
         });
         self.state.feet = supports.map(|support| support.is_some());
         let count = supports.iter().flatten().count();
+        let support_velocity = || {
+            supports
+                .iter()
+                .flatten()
+                .fold(Vector::zeros(), |sum, support| sum + support.velocity)
+                / count.max(1) as f32
+        };
+        if coasting {
+            self.state.support_velocity = support_velocity().into();
+            // A slide carries the run-up through contact and friction. Ground drive or a
+            // queued jump would add momentum while the fighter is sitting on the deck.
+            self.jump.clear_input();
+            self.step_approach = Default::default();
+            self.swing_completion.finish();
+            self.pose_motion = Default::default();
+            self.support_motion = Default::default();
+            self.reversal = Default::default();
+            self.blend = 0.;
+            self.state.motor_strength = 0.;
+            return [Rotation::identity(); 14];
+        }
         let trunk_up = [BodyPart::Pelvis, BodyPart::Chest, BodyPart::Head]
             .map(|p| (rig.world.bodies[rig.parts.bodies[p.index()]].rotation() * Vector::y()).y)
             .into_iter()
@@ -203,6 +270,19 @@ impl WalkingController {
         let upright = !self.stumbled;
         let launch = self.jump.takeoff(count > 0, upright, &self.config.jump);
         if launch {
+            // Give both palms time to clear the surface the fighter is jumping away from.
+            self.grab_delay_ticks = 3;
+            // Measure the run against the deck so a stationary passenger cannot dive from its speed.
+            let pelvis = &rig.world.bodies[rig.parts.bodies[BodyPart::Pelvis.index()]];
+            let surface = if count > 0 {
+                support_velocity()
+            } else {
+                self.state.support_velocity.into()
+            };
+            let relative = pelvis.linvel() - surface;
+            self.run_takeoff = self.intent.try_normalize(1e-3).filter(|heading| {
+                self.running() && relative.dot(heading) >= self.config.walk_speed_m_s
+            });
             super::jump::apply_velocity_change(
                 rig,
                 Vector::y() * self.config.jump.takeoff_speed_m_s,
@@ -256,11 +336,7 @@ impl WalkingController {
         if !idle {
             self.state.motor_strength = 1.0;
         }
-        let surface = supports
-            .iter()
-            .flatten()
-            .fold(Vector::zeros(), |sum, support| sum + support.velocity)
-            / count as f32;
+        let surface = support_velocity();
         self.state.support_velocity = surface.into();
         let mut velocity = Vector::zeros();
         let mut center = Vector::zeros();
@@ -298,7 +374,9 @@ impl WalkingController {
             self.config.braking_ticks,
         );
         let intent = self.intent * (1.0 - reversal_weight);
-        let speed = if self.running {
+        let speed = if self.crouching_tiger {
+            self.config.walk_speed_m_s * 0.18
+        } else if self.running {
             self.config.run_speed_m_s
         } else {
             self.config.walk_speed_m_s

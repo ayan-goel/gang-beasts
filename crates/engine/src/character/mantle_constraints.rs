@@ -107,6 +107,7 @@ fn starting_a_pull_spends_effort_and_a_panel_losing_support_cannot_supply_it() {
         &panel.fighters,
         panel.arena.as_ref(),
         panel.tick,
+        |_| false,
     );
     assert_eq!(panel.arena_grip(CORAL, Hand::Left), Some(8));
     panel.set_jump(CORAL, true);
@@ -160,6 +161,7 @@ fn a_second_fighter_hanging_from_the_climber_loads_the_same_pull() {
         &loaded.fighters,
         loaded.arena.as_ref(),
         loaded.tick,
+        |_| false,
     );
     assert_eq!(
         loaded.grip(FighterId::Second, Hand::Left).unwrap().target,
@@ -185,4 +187,37 @@ fn a_second_fighter_hanging_from_the_climber_loads_the_same_pull() {
         height(&solo),
         height(&loaded)
     );
+}
+
+#[test]
+fn steering_toward_an_obstructed_landing_keeps_the_hand_and_saves_stamina() {
+    use rapier3d::prelude::*;
+    let mut game = hanging();
+    let (_, roof, anchor) = game.grips.lip_anchor(CORAL, Hand::Left).unwrap();
+    let palm = game.world.bodies[roof].position() * anchor;
+    let blocker = palm + vector![0.55, 0.5, 0.25];
+    game.world
+        .colliders
+        .insert(ColliderBuilder::cuboid(0.08, 0.2, 0.08).translation(blocker.coords));
+    game.set_jump(CORAL, true);
+    game.set_input(CORAL, [1., 0.], false).unwrap();
+    let stamina = game.stamina(CORAL);
+    assert!(!game.pull_from_ledge(CORAL));
+    assert_eq!(game.stamina(CORAL), stamina);
+    assert_eq!(game.arena_grip(CORAL, Hand::Left), Some(1));
+    game.set_input(CORAL, [-1., 0.], false).unwrap();
+    assert!(game.pull_from_ledge(CORAL));
+    assert!(game.stamina(CORAL) < stamina);
+}
+
+#[test]
+fn releasing_a_tiring_ledge_grip_cannot_refill_stamina_during_the_fall() {
+    let mut game = hanging();
+    let tired = game.stamina(CORAL);
+    assert!(tired < 100.);
+    game.clear_hands(CORAL);
+    for _ in 0..45 {
+        game.step();
+        assert_eq!(game.stamina(CORAL), tired);
+    }
 }

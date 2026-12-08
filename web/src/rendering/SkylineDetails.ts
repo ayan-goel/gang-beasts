@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, SphereGeometry, TorusGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial, Quaternion, Vector3, type Object3D } from 'three';
+import { BoxGeometry, PlaneGeometry, BufferGeometry, Color, CylinderGeometry, SphereGeometry, TorusGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial, Quaternion, Vector3, type Object3D } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 type Triple = [number, number, number];
@@ -8,6 +8,10 @@ export class SkylineDetails {
 
   add(size: Triple, position: Triple, paint: number, yaw = 0) {
     this.paint(new BoxGeometry(...size).rotateY(yaw).translate(...position), paint);
+  }
+
+  pane(width: number, height: number, position: Triple, paint: number, yaw: number) {
+    this.paint(new PlaneGeometry(width, height).rotateY(yaw).translate(...position), paint);
   }
 
   drum(top: number, base: number, height: number, position: Triple, paint: number, sides = 16) {

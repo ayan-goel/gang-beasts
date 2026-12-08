@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { FighterPhase } from '../game/fighterCondition';
 import { CameraObstacles } from './CameraObstacles';
 import { dressDistrict } from './StationDistrict';
 import { SkylineDetails } from './SkylineDetails';
@@ -19,6 +20,7 @@ export interface SkylineMap {
   objects: ArenaObject[];
 }
 export interface MatchView {
+  conditions?: readonly FighterPhase[];
   mapId?: string; wins?: number; arenaTick?: number;
   phase: 'countdown' | 'playing' | 'round_results' | 'match_results';
   round: number; epoch: string; remaining: number; scores: number[]; winner: number | null;

@@ -1,8 +1,9 @@
+import {eyeClosure, observeArenaMeshes} from './support/arenaMeshes';
 import { expect, test } from './support/skylineTest';
 import { impactCount, observeWarningAudio, warningSamples } from './support/warningAudio';
 
 for (const muted of [false, true]) test('shared-keyboard combat shows the knockout with game audio ' + (muted ? 'muted' : 'enabled'), async ({page}) => {
-  await observeWarningAudio(page);
+  await Promise.all([observeWarningAudio(page), observeArenaMeshes(page)]);
   await page.goto('/play/');
   const start = page.getByRole('button',{name:'Start match'});
   await expect(start).toBeEnabled();
@@ -38,7 +39,8 @@ for (const muted of [false, true]) test('shared-keyboard combat shows the knocko
       if (!finished && distance < 1.1) {
         const tick = Number(this.tick());
         if (tick >= nextSwing) { tap(left ? 'KeyJ' : 'KeyK'); left = !left; nextSwing = tick+15; }
-        if (tick >= nextHeadbutt) { tap('KeyQ'); nextHeadbutt = tick+42; }
+        // Land an ordinary jab first so the impact cue is observable before a headbutt ends the exchange.
+        if (JSON.parse(this.condition_json(1)).health < 90 && tick >= nextHeadbutt) { tap('KeyQ'); nextHeadbutt = tick+42; }
       }
       return step.call(this);
     };
@@ -47,9 +49,11 @@ for (const muted of [false, true]) test('shared-keyboard combat shows the knocko
   expect(await impactCount(page)).toBe(0);
   await start.click();
   await expect(page.getByText('Blue knocked out',{exact:true})).toBeVisible({timeout:90_000});
+  await expect.poll(() => eyeClosure(page)).toEqual([0,1]);
   const recovery = page.getByText('Blue getting up',{exact:true});
   await expect.poll(() => recovery.isVisible(),{intervals:[50],timeout:15_000}).toBe(true);
   await expect(recovery).toHaveCount(0);
+  await expect.poll(() => eyeClosure(page)).toEqual([0,0]);
   expect((await impactCount(page)) > 0).toBe(!muted);
   expect(await warningSamples(page)).toEqual(muted ? [] : [{wave:'triangle',state:'running'}, {wave:'sine',state:'running'}]);
 });

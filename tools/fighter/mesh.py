@@ -6,6 +6,7 @@ class SuitMesh:
     def __init__(self):
         self.points = []
         self.faces = []
+        self.eye_deltas = {}
 
     def rings(self, rows, sectors=20):
         """Rows give center, elliptical radii, skin weights and the paint above that ring."""
@@ -52,7 +53,7 @@ class SuitMesh:
                 for axis in range(3):
                     normals[i][axis] += normal[axis]
         data = {key: [] for key in ('POSITION', 'NORMAL', 'TEXCOORD_0', 'COLOR_0', 'JOINTS_0', 'WEIGHTS_0')}
-        lookup, indices = {}, []
+        lookup, indices, closed_eyes = {}, [], []
         for face, paint in self.faces:
             for i in face:
                 key = (i, paint)
@@ -62,6 +63,8 @@ class SuitMesh:
                     normal = normals[i]
                     length = math.hypot(*normal)
                     data['POSITION'].append(point)
+                    if i in self.eye_deltas:
+                        closed_eyes.append((lookup[key], self.eye_deltas[i]))
                     data['NORMAL'].append(tuple(n/length for n in normal))
                     data['TEXCOORD_0'].append(((paint + .5)/16, .5))
                     data['COLOR_0'].append(palette[paint])
@@ -70,4 +73,4 @@ class SuitMesh:
                     data['JOINTS_0'].append((joints + [0]*4)[:4])
                     data['WEIGHTS_0'].append((weights + [0.]*4)[:4])
                 indices.append(lookup[key])
-        return data, indices
+        return data, indices, closed_eyes

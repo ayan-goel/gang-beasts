@@ -1,3 +1,4 @@
+use super::combat_tuning::HitTuning;
 use crate::{BodyPart, CharacterError};
 use rapier3d::prelude::*;
 use serde::Deserialize;
@@ -7,18 +8,47 @@ use serde::Deserialize;
 pub(crate) struct ImpactTuning {
     schema_version: u8,
     minimum_closing_speed_m_s: f32,
-    threshold_j: f32,
-    points_per_joule: f32,
     maximum_damage: f32,
+}
+
+/// Where a blow lands relative to the defender's facing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum HitAngle {
+    Front,
+    Side,
+    Rear,
+}
+
+impl HitAngle {
+    /// A blow that pushes along the defender's own facing arrived from behind.
+    pub fn classify(defender_forward: Vector<Real>, push: Vector<Real>) -> Self {
+        let facing = vector![defender_forward.x, 0., defender_forward.z]
+            .try_normalize(1e-4)
+            .unwrap_or(Vector::zeros());
+        let along = facing.dot(&push);
+        if along > 0.5 {
+            Self::Rear
+        } else if along > -0.5 {
+            Self::Side
+        } else {
+            Self::Front
+        }
+    }
+
+    pub fn multiplier(self, hits: &HitTuning) -> f32 {
+        match self {
+            Self::Front => 1.,
+            Self::Side => hits.side_multiplier,
+            Self::Rear => hits.rear_multiplier,
+        }
+    }
 }
 
 impl ImpactTuning {
     pub fn bundled() -> Result<Self, CharacterError> {
         let config: Self = serde_json::from_str(include_str!("../../../../config/impact.json"))?;
-        if config.schema_version != 1
+        if config.schema_version != 2
             || !(0.01..=20.).contains(&config.minimum_closing_speed_m_s)
-            || !(0.0..=100.).contains(&config.threshold_j)
-            || !(0.01..=100.).contains(&config.points_per_joule)
             || !(0.01..=100.).contains(&config.maximum_damage)
         {
             return Err(CharacterError::Invalid(
@@ -27,20 +57,30 @@ impl ImpactTuning {
         }
         Ok(config)
     }
+
+    /// Damage for one qualifying strike contact; `[base, reference_speed]` are the move's.
+    ///
+    /// Schema 1 derived damage from reduced-mass energy alone, so a landed punch
+    /// was worth 0-8 points depending on solver timing and a fighter rarely went
+    /// down. Each move now carries a base value; closing speed scales it only
+    /// within bounded limits, so a clean hit is consistently meaningful while a
+    /// grazing touch is weaker. Energy is still reported for audio and replay.
     pub fn evaluate(
         &self,
         closing: f32,
         masses: [f32; 2],
         region: BodyPart,
-        scale: f32,
+        [base, reference_speed]: [f32; 2],
+        angle: HitAngle,
+        hits: &HitTuning,
     ) -> Option<(f32, f32)> {
         if closing < self.minimum_closing_speed_m_s {
             return None;
         }
         let [a, b] = masses;
         let energy = 0.5 * (a * b / (a + b)) * closing.powi(2);
-        let multiplier = match region {
-            BodyPart::Head => 1.5,
+        let region = match region {
+            BodyPart::Head => 1.4,
             BodyPart::Chest => 1.0,
             BodyPart::Pelvis => 0.8,
             BodyPart::LeftUpperArm
@@ -48,12 +88,19 @@ impl ImpactTuning {
             | BodyPart::LeftForearm
             | BodyPart::RightForearm
             | BodyPart::LeftHand
-            | BodyPart::RightHand => 0.4,
-            _ => 0.5,
+            | BodyPart::RightHand => 0.5,
+            _ => 0.6,
         };
-        let damage = ((energy - self.threshold_j) * self.points_per_joule * multiplier * scale)
-            .min(self.maximum_damage);
+        let damage =
+            (base * region * angle.multiplier(hits) * hits.speed_scale(closing, reference_speed))
+                .min(self.maximum_damage);
         (damage > 0.0).then_some((energy, damage))
+    }
+}
+
+impl HitTuning {
+    pub fn speed_scale(&self, closing: f32, reference: f32) -> f32 {
+        (closing / reference).clamp(self.minimum_speed_scale, self.maximum_speed_scale)
     }
 }
 
@@ -87,7 +134,7 @@ impl BodyMotion {
 mod tests {
     use super::*;
     #[test]
-    fn angular_point_motion_normal_speed_region_weight_and_cap() {
+    fn angular_point_motion_region_angle_speed_scale_and_cap() {
         let motion = BodyMotion {
             pose: Isometry::translation(1., 0., 0.),
             center: point![1., 0., 0.],
@@ -99,34 +146,34 @@ mod tests {
         let closing = velocity.dot(&-Vector::z());
         assert_eq!(closing, 1.);
         let tuning = ImpactTuning::bundled().unwrap();
-        let (energy, damage) = tuning
-            .evaluate(closing, [1., 3.], BodyPart::Chest, 1.)
-            .unwrap();
+        let combat = super::super::CombatTuning::bundled().unwrap();
+        let hits = &combat.hits;
+        let eval = |speed: f32, region, base, angle| {
+            tuning.evaluate(speed, [1., 3.], region, [base, 3.], angle, hits)
+        };
+        let (energy, slow) = eval(closing, BodyPart::Chest, 20., HitAngle::Front).unwrap();
         assert_eq!(energy, 0.375);
-        assert!((damage - 0.875).abs() < 1e-5);
+        // A slow contact keeps the minimum share of the move's base damage.
+        assert!((slow - 20. * hits.minimum_speed_scale).abs() < 1e-4);
+        let clean = eval(3., BodyPart::Chest, 20., HitAngle::Front).unwrap().1;
+        assert!((clean - 20.).abs() < 1e-4);
+        let head = eval(3., BodyPart::Head, 20., HitAngle::Front).unwrap().1;
+        assert!((head - 28.).abs() < 1e-4);
+        let rear = eval(3., BodyPart::Chest, 20., HitAngle::Rear).unwrap().1;
+        assert!((rear - 20. * hits.rear_multiplier).abs() < 1e-4);
+        assert!(eval(-closing, BodyPart::Chest, 20., HitAngle::Front).is_none());
+        assert!(eval(0.49, BodyPart::Chest, 20., HitAngle::Front).is_none());
         assert_eq!(
-            tuning
-                .evaluate(closing, [1., 3.], BodyPart::Head, 1.)
-                .unwrap()
-                .1,
-            1.5 * damage
+            eval(100., BodyPart::Head, 80., HitAngle::Rear).unwrap().1,
+            90.
         );
-        assert!(
-            tuning
-                .evaluate(-closing, [1., 3.], BodyPart::Chest, 1.)
-                .is_none()
-        );
-        assert!(
-            tuning
-                .evaluate(0.5, [1., 3.], BodyPart::Chest, 1.)
-                .is_none()
-        );
-        assert_eq!(
-            tuning
-                .evaluate(100., [1., 3.], BodyPart::Head, 1.)
-                .unwrap()
-                .1,
-            35.
-        );
+    }
+
+    #[test]
+    fn hit_angle_uses_the_defenders_facing() {
+        let facing = -Vector::z();
+        assert_eq!(HitAngle::classify(facing, Vector::z()), HitAngle::Front);
+        assert_eq!(HitAngle::classify(facing, -Vector::z()), HitAngle::Rear);
+        assert_eq!(HitAngle::classify(facing, Vector::x()), HitAngle::Side);
     }
 }

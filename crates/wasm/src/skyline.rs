@@ -51,10 +51,10 @@ impl LocalDuel {
         } else {
             s.gust_tick
         };
-        let visible = [FighterId::First, FighterId::Second]
-            .map(|id| self.duel.vitals(id).phase != brawler_engine::Consciousness::Eliminated);
+        let conditions = [FighterId::First, FighterId::Second].map(|id| self.duel.vitals(id).phase);
+        let visible = conditions.map(|phase| phase != brawler_engine::Consciousness::Eliminated);
         Some(json!({"arenaTick":tick,"phase":m.phase,"round":m.round_number,"epoch":m.round_id.to_string(),"remaining":m.remaining_ticks,
-            "scores":m.scores(),"winner":m.winner,"mapId":map.id,"wins":m.wins(),"breath":[self.duel.breath_remaining(FighterId::First),self.duel.breath_remaining(FighterId::Second)],"visible":visible,
+            "scores":m.scores(),"winner":m.winner,"mapId":map.id,"wins":m.wins(),"breath":[self.duel.breath_remaining(FighterId::First),self.duel.breath_remaining(FighterId::Second)],"visible":visible,"conditions":conditions,
             "timeLeft":u64::from(deadline).saturating_sub(tick),
             "hazard":if tick>=s.gust_tick.into(){"gust"}else if tick>=s.east_tick.into(){"gust_warning"}else if tick>=s.west_tick.into(){"east_warning"}else if tick>=s.warn_tick.into(){"west_warning"}else{"quiet"}
         }).to_string())

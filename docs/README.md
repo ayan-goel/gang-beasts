@@ -2,6 +2,8 @@
 
 [Technical specification](../TECHNICAL_SPEC.md) is the canonical product and architecture contract. These documents record implementation choices and evidence; they do not redefine acceptance.
 
+- [Fighting feel](slices/22-fighting-feel.md) covers landed punches, headbutts, knockback, escalating knockdowns, upright balance, stooping grabs and throws.
+- [Gang Beasts mechanics research](research/gang-beasts-mechanics.md) records sourced combat and physics behavior behind those choices.
 - [The arena tour](slices/21-arena-tour.md) lists the 22 playable maps, water controls and private series rules.
 - [The gang bbeasts visual overhaul](slices/20a-gang-bbeasts-art.md) covers the new fighters, Skyline art and title screen.
 - [Deploy from GitHub](deployment.md) covers Vercel, Railway and the two production environment variables.

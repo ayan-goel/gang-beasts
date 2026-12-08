@@ -93,3 +93,44 @@ fn stopped_on_landing(mut rig: LocomotionRagdoll, direction: Vector<Real>) {
         assert!((support.contact_point.y - 0.30).abs() < 0.015);
     }
 }
+
+#[test]
+fn a_walker_clears_three_low_risers_on_a_translating_deck() {
+    let mut rig = LocomotionRagdoll::stairs(
+        PhysicsConfig::default(),
+        LocomotionConfig::bundled().unwrap(),
+    )
+    .unwrap();
+    let world = &mut rig.pose.rig.world;
+    let deck = world
+        .bodies
+        .insert(RigidBodyBuilder::kinematic_velocity_based().linvel(vector![0.20, 0., 0.]));
+    let treads: Vec<_> = world
+        .colliders
+        .iter()
+        .filter_map(|(id, collider)| {
+            (collider.parent().is_none() && collider.is_enabled())
+                .then_some((id, *collider.position()))
+        })
+        .collect();
+    for (id, pose) in treads {
+        world
+            .colliders
+            .set_parent(id, Some(deck), &mut world.bodies);
+        world.colliders[id].set_position_wrt_parent(pose);
+    }
+    for _ in 0..60 {
+        rig.step();
+    }
+    rig.set_input([0., -1.], false).unwrap();
+    advance_upright(&mut rig, 200);
+    let world = &rig.pose.rig.world;
+    let hip = world.bodies[rig.pose.rig.bodies[BodyPart::Pelvis.index()]].translation();
+    let local = world.bodies[deck]
+        .position()
+        .inverse_transform_point(&Point::from(*hip));
+    assert!(
+        local.z < -3. && local.y > 0.85,
+        "deck-relative pelvis {local:?}"
+    );
+}

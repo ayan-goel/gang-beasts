@@ -21,6 +21,14 @@ const directoryIndex: Connect.NextHandleFunction = (req, res, next) => {
 };
 
 export default defineConfig({
+  cacheDir: process.env.BRAWLER_VITE_CACHE_DIR,
+  // Scan every entry point before serving the first page. Discovering a lazy
+  // graphics dependency during play would restart the browser's module graph.
+  optimizeDeps: {
+    entries: ['index.html', 'play/index.html', 'rooms/index.html', 'playground/index.html'],
+    include: ['three/addons/loaders/GLTFLoader.js', 'three/addons/utils/SkeletonUtils.js',
+      'three/addons/utils/BufferGeometryUtils.js', 'three/addons/geometries/RoundedBoxGeometry.js'],
+  },
   plugins: [{
     name: 'game-directory-index',
     configureServer(server) { server.middlewares.use(directoryIndex); },

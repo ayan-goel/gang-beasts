@@ -54,7 +54,7 @@ def export():
     }
     buffer = bytearray()
 
-    def accessor(values, dtype, dimension, target=None, bounds=False):
+    def buffer_view(values, dtype, dimension, target=None):
         buffer.extend(bytes(-len(buffer) % 4))
         start = len(buffer)
         width = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}[dimension]
@@ -64,25 +64,39 @@ def export():
         view = {'buffer': 0, 'byteOffset': start, 'byteLength': len(buffer) - start}
         if target:
             view['target'] = target
+        doc['bufferViews'].append(view)
+        return len(doc['bufferViews']) - 1
+
+    def accessor(values, dtype, dimension, target=None, bounds=False):
         entry = {
-            'bufferView': len(doc['bufferViews']), 'componentType': {'f': 5126, 'H': 5123}[dtype],
+            'bufferView': buffer_view(values, dtype, dimension, target), 'componentType': {'f': 5126, 'H': 5123}[dtype],
             'count': len(values), 'type': dimension,
         }
         if bounds:
             entry.update(min=list(map(min, zip(*values))), max=list(map(max, zip(*values))))
-        doc['bufferViews'].append(view)
         doc['accessors'].append(entry)
         return len(doc['accessors']) - 1
 
     palette = [tuple(map(linear_channel, bytes.fromhex(color))) for color in COLORS]
-    data, indices = build().attributes(palette, names)
+    data, indices, closed_eyes = build().attributes(palette, names)
     attributes = {
         name: accessor(values, *FORMATS[name], ARRAY_BUFFER, bounds=name == 'POSITION')
         for name, values in data.items()
     }
     index_accessor = accessor([(i,) for i in indices], 'H', 'SCALAR', ELEMENT_ARRAY_BUFFER)
     primitive = {'attributes': attributes, 'indices': index_accessor, 'material': 0}
-    doc['meshes'] = [{'name': 'Studio bean', 'primitives': [primitive]}]
+    vertices, deltas = zip(*closed_eyes)
+    # The shell and cuffs never move in this expression. Sparse offsets keep the download small.
+    primitive['targets'] = [{'POSITION': len(doc['accessors'])}]
+    doc['accessors'].append({
+        'type': 'VEC3', 'componentType': 5126, 'count': len(data['POSITION']),
+        'min': list(map(min, zip((0.,0.,0.), *deltas))), 'max': list(map(max, zip((0.,0.,0.), *deltas))),
+        'sparse': {'count': len(vertices),
+                   'indices': {'bufferView': buffer_view([(v,) for v in vertices], 'H', 'SCALAR'), 'componentType': 5123},
+                   'values': {'bufferView': buffer_view(deltas, 'f', 'VEC3')}},
+    })
+    doc['meshes'] = [{'name': 'Studio bean', 'primitives': [primitive], 'weights': [0.],
+                      'extras': {'targetNames': ['ClosedEyes']}}]
     doc['materials'] = [{
         'name': 'Vinyl and wrist ink', 'pbrMetallicRoughness': {'metallicFactor': 0, 'roughnessFactor': .47},
     }]

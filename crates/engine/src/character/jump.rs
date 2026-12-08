@@ -60,6 +60,10 @@ impl Jump {
         self.held = held;
     }
 
+    pub fn held(&self) -> bool {
+        self.held
+    }
+
     pub fn clear_input(&mut self) {
         self.held = false;
         self.buffered = 0;
@@ -94,6 +98,11 @@ impl Jump {
             self.coyote = self.coyote.saturating_sub(1);
         }
         launch
+    }
+
+    /// True between an accepted takeoff and the next support contact.
+    pub fn in_flight(&self) -> bool {
+        self.spent && !self.was_supported
     }
 
     pub fn steer(&mut self, intent: Vector<Real>, acceleration: f32) -> Vector<Real> {

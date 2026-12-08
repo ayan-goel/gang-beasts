@@ -18,6 +18,7 @@ fn main() {
         if tick == 92 {
             duel.set_input(FighterId::Second, [-1., 0.], false).unwrap();
             duel.set_jump(FighterId::First, true);
+            duel.set_jump(FighterId::First, false);
         }
         match tick {
             131 => {
@@ -37,23 +38,22 @@ fn main() {
                 duel.set_hand(FighterId::First, Hand::Right, true);
             }
             266 => duel.set_hand(FighterId::First, Hand::Left, true),
-            323 => {
-                duel.set_input(FighterId::First, [0., 0.], false).unwrap();
+            318 => {
                 duel.set_lift(FighterId::First, true);
             }
-            344 => {
+            336 => {
                 duel.clear_hands(FighterId::First);
                 duel.set_lift(FighterId::First, false);
             }
             376 => duel.reset(),
             436 => duel.set_input(FighterId::First, [-1., -1.], false).unwrap(),
-            444 => {
-                duel.set_input(FighterId::First, [0., 0.], false).unwrap();
+            444 => duel.set_input(FighterId::First, [0., 0.], false).unwrap(),
+            445 => {
                 duel.set_headbutt(FighterId::First, true);
                 duel.set_headbutt(FighterId::First, false);
             }
             481 => duel.reset(),
-            541 => duel.set_input(FighterId::First, [1., 0.5], false).unwrap(),
+            541 => duel.set_input(FighterId::First, [0.5, 0.], false).unwrap(),
             547 => duel.set_input(FighterId::First, [0., 0.], false).unwrap(),
             557 => {
                 duel.set_hand(FighterId::First, Hand::Left, true);

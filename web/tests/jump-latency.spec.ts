@@ -33,8 +33,9 @@ test('measure regional keydown to first drawn jump on the local fighter', async 
         roundTripsMs.push(...await readRtt());
       });
     }
-    expect(trials.every(j => j.sendMs !== undefined && j.riseMs !== undefined && j.confirmedRiseMs !== undefined &&
-      j.sendMs < j.confirmedRiseMs && j.confirmedRiseMs <= j.riseMs)).toBe(true);
+    const incomplete = trials.filter(j => j.sendMs === undefined || j.riseMs === undefined || j.confirmedRiseMs === undefined
+      || j.sendMs >= j.confirmedRiseMs || j.confirmedRiseMs > j.riseMs);
+    expect(incomplete).toEqual([]);
     if (process.env.BRAWLER_CHECK_REGIONAL_JUMP === '1') {
       // Gate isolated release measurements. Shared CI hosts still verify every press, confirmation and draw.
       const ordered = trials.map(j => j.riseMs!).sort((a,b) => a-b);

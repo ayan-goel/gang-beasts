@@ -40,8 +40,9 @@ export function dressDistrict(root: Object3D, obstacles: CameraObstacles) {
       for (const offset of [-.33,-.10,.13,.34]) {
         const pane = Math.abs(Math.round(y*5+offset*80+i))%5===0 ? 0xffd391 : 0x615767;
         for (const side of [-1,1]) {
-          art.add([w*.135,.85,.06],[x+offset*w,y,z+side*w/2],pane);
-          art.add([.06,.85,w*.135],[x+side*w/2,y,z+offset*w],pane);
+          // The tower hides the backs and edges of these distant windows.
+          art.pane(w*.135,.85,[x+offset*w,y,z+side*(w/2+.03)],pane,side===1 ? 0 : Math.PI);
+          art.pane(w*.135,.85,[x+side*(w/2+.03),y,z+offset*w],pane,side*Math.PI/2);
         }
       }
     }

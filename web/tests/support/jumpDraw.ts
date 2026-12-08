@@ -11,7 +11,8 @@ declare global {
 
 export async function observeLocalJumpDraws(page: Page) {
   await page.evaluate(() => {
-    const scene = window.skylineScenes.map(ref => ref.deref()).find(s => s?.getObjectByName('deck-1'));
+    const scene = window.skylineScenes.map(ref => ref.deref()).find(s => s?.getObjectByName('RoofCrew'));
+    let lastServerY: number | undefined, startServerY: number | undefined;
     const mesh = scene?.getObjectByName('RoofCrew') as SkinnedMesh | undefined;
     const pelvis = mesh?.skeleton.getBoneByName('pelvis');
     if (!mesh || !pelvis) throw new Error('Local fighter skin is missing');
@@ -28,7 +29,7 @@ export async function observeLocalJumpDraws(page: Page) {
         active.riseY = y;
       }
       if (Math.abs(y - restY) > .06 || Math.abs(y - lastY) > .005) steadyAt = now;
-      window.readyForJump = now - steadyAt > 250 && !active;
+      window.readyForJump = lastServerY !== undefined && now - steadyAt > 250 && !active;
       lastY = y;
     };
     canvas.addEventListener('keydown', event => {
@@ -38,7 +39,6 @@ export async function observeLocalJumpDraws(page: Page) {
       window.readyForJump = false;
     },true);
     let sequence: number | undefined;
-    let lastServerY: number | undefined, startServerY: number | undefined;
     const tracked = new WeakSet<WebSocket>();
     function snapshot(event: MessageEvent) {
       if (!(event.data instanceof ArrayBuffer) || event.data.byteLength < 112) return;

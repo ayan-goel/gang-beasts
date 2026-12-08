@@ -52,6 +52,7 @@ mod tests {
             &game.fighters,
             game.arena.as_ref(),
             game.tick,
+            |_| false,
         );
         assert_eq!(game.arena_grip(owner, hand), Some(8));
         game.tick = 7199;

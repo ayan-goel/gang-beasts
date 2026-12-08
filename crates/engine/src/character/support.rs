@@ -183,3 +183,16 @@ pub(super) fn foot_support(
     }
     selected
 }
+
+pub(super) fn stage_footing(
+    world: &crate::physics::PhysicsWorld,
+    bodies: &[RigidBodyHandle; 15],
+    balance: &super::BalanceConfig,
+) -> bool {
+    [super::BodyPart::LeftFoot, super::BodyPart::RightFoot]
+        .into_iter()
+        .any(|foot| {
+            foot_support(world, bodies[foot.index()], bodies, balance)
+                .is_some_and(|s| s.body.is_none_or(|body| !world.bodies[body].is_dynamic()))
+        })
+}

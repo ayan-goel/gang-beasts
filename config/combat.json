@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "poise": {
+    "stiffness_nm_per_rad": 420.0,
+    "damping_nm_s_per_rad": 46.0,
+    "pelvis_cap_nm": 110.0,
+    "chest_cap_nm": 70.0,
+    "minimum_up_y": 0.4,
+    "engage_up_y": 0.97,
+    "full_up_y": 0.9,
+    "airborne_grace_ticks": 60,
+    "airborne_fraction": 0.5,
+    "falling_support_m_s": -0.3,
+    "carry_multiplier": 2.5,
+    "release_up_y": 0.995,
+    "leg_cap_nm": 40.0
+  },
+  "hits": {
+    "punch_reference_speed_m_s": 3.0,
+    "headbutt_reference_speed_m_s": 2.6,
+    "minimum_speed_scale": 0.6,
+    "maximum_speed_scale": 1.3,
+    "dropkick_damage": 44.0,
+    "dropkick_reference_speed_m_s": 3.0,
+    "kick_damage": 12.0,
+    "kick_reference_speed_m_s": 3.2,
+    "punch_damage": 21.0,
+    "headbutt_damage": 32.0,
+    "belly_flop_damage": 5.0,
+    "side_multiplier": 1.2,
+    "rear_multiplier": 1.5
+  },
+  "reactions": {
+    "punch_knockback_n_s": 26.0,
+    "headbutt_knockback_n_s": 52.0,
+    "belly_flop_knockback_n_s": 80.0,
+    "lift_fraction": 0.1,
+    "upper_body_share": 0.45,
+    "punch_stagger": 0.5,
+    "headbutt_stagger": 0.85,
+    "stagger_ticks": 24,
+    "steady_ticks": 180,
+    "punch_whip_rad_s": [
+      7.0,
+      2.5
+    ],
+    "headbutt_whip_rad_s": [
+      11.0,
+      4.0
+    ]
+  },
+  "throw": {
+    "forward_speed_m_s": 3.0,
+    "full_swing_speed_m_s": 3.0,
+    "superthrow_speed_m_s": 5.5,
+    "upward_speed_m_s": 1.5,
+    "minimum_lift_m": 0.15,
+    "tumble_ticks": 45
+  },
+  "tone": {
+    "neck": [
+      70.0,
+      2.5,
+      24.0
+    ],
+    "upper_arm": [
+      30.0,
+      2.0,
+      10.0
+    ],
+    "forearm": [
+      18.0,
+      1.2,
+      6.0
+    ],
+    "knockout_effort": 0.15,
+    "limb_angular_damping": 0.6,
+    "trunk_angular_damping": 0.3
+  },
+  "knockdown": {
+    "launch_damage": 42.0,
+    "launch_full_damage": 75.0,
+    "launch_speed_m_s": [
+      2.0,
+      4.5
+    ],
+    "launch_up_fraction": 0.4,
+    "launch_spin_rad_s": 6.0,
+    "crumple_keep": 0.25
+  }
+}

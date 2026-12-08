@@ -41,3 +41,11 @@ it('uses a separate draw cue and takes a silent baseline after reload, pause or 
   cursor.reset();
   expect(at('match_results',0,'2',1)).toBeUndefined();
 });
+
+it('sounds the current opening beat after loading a new arena and skips an old beat', () => {
+  const {at} = observeRound();
+  at('round_results', 20, '1');
+  expect(at('countdown', 160, '2', null, 760)).toBe('count');
+  at('round_results', 20, '2');
+  expect(at('countdown', 132, '3', null, 1100)).toBeUndefined();
+});

@@ -22,6 +22,7 @@ mod headbutt;
 mod implicit_motor;
 mod joint_state;
 mod jump;
+mod kick;
 pub use jump::JumpConfig;
 mod locomotion;
 mod locomotion_config;
@@ -72,3 +73,5 @@ pub use shape::BodyShape;
 pub use locomotion::LocomotionRagdoll;
 pub use locomotion_config::LocomotionConfig;
 pub use walking_controller::LocomotionState;
+
+mod ground_posture;

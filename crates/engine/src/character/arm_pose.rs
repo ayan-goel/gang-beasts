@@ -13,7 +13,7 @@ pub(super) fn apply(
 ) {
     let mut bracing = false;
     for hand in [Hand::Left, Hand::Right] {
-        if let Some(pitch) = hands.advance(hand) {
+        if let Some(pitch) = hands.advance(hand, rig.parts.tick) {
             bracing = true;
             for (part, angle) in hand.parts().into_iter().zip(pitch) {
                 let index = rig
@@ -34,7 +34,15 @@ pub(super) fn apply(
                     .expect("arm motor preset");
                 motor.stiffness_nm_per_rad = hands.tuning.stiffness_nm_per_rad;
                 motor.damping_nm_s_per_rad = hands.tuning.damping_nm_s_per_rad;
-                motor.max_torque_nm = hands.tuning.max_torque_nm;
+                motor.max_torque_nm = hands.tuning.max_torque_nm
+                    * if matches!(
+                        hands.state(hand).phase,
+                        crate::HandPhase::WindUp | crate::HandPhase::Strike
+                    ) {
+                        hands.punch_strength(hand)
+                    } else {
+                        1.
+                    };
             }
         }
     }

@@ -52,7 +52,9 @@ export function useLiveRoom(code: string) {
       let last: LiveRoom | null = null;
       let feed: MatchFeed | null = null;
       let closed = false;
+      let inMatch = false;
       let latency: MatchLatency | null = null;
+      let flowControlled = false, pendingReceipt = 0;
       setHighLatency(false);
       const watchdog = new SnapshotWatchdog(() => disconnected(4008));
 
@@ -66,7 +68,7 @@ export function useLiveRoom(code: string) {
         setLoad({loading:false, error:''});
         setConnection(null);
         setGame(null);
-        recovery.closed(feed !== null, code);
+        recovery.closed(inMatch, code);
       }
       setGame(null);
       setStartError('');
@@ -76,6 +78,10 @@ export function useLiveRoom(code: string) {
       socket.onmessage = event => {
         try {
           const bytes = new Uint8Array(event.data);
+          if (last && !feed && bytes.length === 2 && bytes[0] === 40 && bytes[1] === 1) {
+            flowControlled = true;
+            return;
+          }
           if (last && !feed && !latency && bytes.length === 2 && bytes[0] === 35 && bytes[1] === 1) {
             latency = new MatchLatency();
             return;
@@ -98,7 +104,11 @@ export function useLiveRoom(code: string) {
             return;
           }
           if (bytes.length === 2 && bytes[1] === 1 && bytes[0] === 28 && last && !feed) {
-            void content.ready(false);
+            // Recover a live seat even if its socket drops while the arena is still loading.
+            inMatch = true;
+            // Rejoining creates a cold WebGL context too. Prepare it before announcing
+            // readiness so scene startup cannot starve the first snapshot receipts.
+            void content.ready();
             return;
           }
           if (bytes.length === 2 && bytes[1] === 1 && bytes[0] === 27 && feed) {
@@ -116,6 +126,7 @@ export function useLiveRoom(code: string) {
             };
             const assigned: MatchFeed = feed ? feed.reassign(bytes, transmit) : new MatchFeed(bytes, transmit);
             feed = assigned;
+            inMatch = true;
             watchdog.progress();
             return;
           }
@@ -123,6 +134,12 @@ export function useLiveRoom(code: string) {
             const entering = feed.latest === null;
             if (feed.receive(bytes) && !closed) {
               watchdog.progress();
+              if (flowControlled && (++pendingReceipt >= 4 || entering)) {
+                const receipt = Uint8Array.of(41,1,0,0,0,0);
+                new DataView(receipt.buffer).setUint32(2,feed.latest!.tick,true);
+                feed.transmit(receipt);
+                pendingReceipt = 0;
+              }
               if (entering && content.arena) setGame({...content.arena, feed});
               const probe = latency?.probe(performance.now());
               if (probe) feed.transmit(probe);

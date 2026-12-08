@@ -129,9 +129,11 @@ impl Duel {
         self.vitals[i].phase = Consciousness::Eliminated;
         self.vitals[i].since_tick = self.tick;
         self.fighters[i].hands.clear();
+        self.fighters[i].kick.cancel();
         self.fighters[i].headbutt.cancel();
         self.fighters[i].walking.reset();
         self.lifting[i] = false;
+        self.throws[i] = Default::default();
         for handle in self.fighters[i].bodies {
             self.world.bodies[handle].set_enabled(false);
         }

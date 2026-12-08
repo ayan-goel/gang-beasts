@@ -12,6 +12,7 @@ pub(super) struct Candidate {
     pub body: RigidBodyHandle,
     pub target: Target,
     pub point: Point<Real>,
+    pub wall: bool,
     distance: Real,
 }
 
@@ -22,10 +23,11 @@ pub(super) fn nearest(
     fighters: &[Fighter],
     arena: Option<&crate::arena::Skyline>,
     reach: f32,
+    climbing: bool,
 ) -> Option<Candidate> {
     let fist = &world.colliders[hand];
     let mut best: Option<Candidate> = None;
-    let mut consider = |body, handle, target| {
+    let mut consider = |body: RigidBodyHandle, handle, target| {
         let collider: &Collider = &world.colliders[handle];
         if !collider.is_enabled() || collider.is_sensor() {
             return;
@@ -46,18 +48,32 @@ pub(super) fn nearest(
         {
             return;
         }
+        let mut wall = false;
         if let Target::Arena(id) = target {
+            let map = arena.expect("arena surface");
             let palm = fist.shape().compute_local_aabb().half_extents().min();
-            if !arena
-                .expect("arena surface")
-                .allows_grip(world, id, c.point2, palm)
-            {
+            let allowed = map.allows_grip(world, id, c.point2, palm);
+            let object = &map.definition.objects[usize::from(id - 1)];
+            let stable = !world.bodies[body].is_dynamic();
+            let normal = collider.rotation().inverse() * *c.normal2;
+            let point = collider.position().inverse_transform_point(&c.point2);
+            let rim = climbing
+                && point.y >= object.half[1] - palm
+                && normal.y > 0.
+                && [0, 2]
+                    .iter()
+                    .any(|&axis| object.half[axis] - point[axis].abs() < palm);
+            wall = stable
+                && ((object.kind == crate::ArenaKind::Vent && (normal.y.abs() < 0.3 || rim))
+                    || (climbing && !allowed && map.is_lip(id) && normal.y.abs() < 0.3));
+            if !allowed && !wall {
                 return;
             }
         }
         best = Some(Candidate {
             body,
             target,
+            wall,
             distance: c.dist,
             point: nalgebra::center(&c.point1, &c.point2),
         });

@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from '@playwright/test';
 import { decodeSnapshot, type Snapshot } from '../../src/net/snapshot';
-import { quantizeDirection } from '../../src/net/inputFrame';
+import { buttons, quantizeDirection } from '../../src/net/inputFrame';
 import { releaseRoom } from './releaseRoom';
 
 export async function gripMatch(host: Page, browser: Browser, run: (guest: Page, start: () => Promise<void>) => Promise<void>) {
@@ -18,7 +18,10 @@ export async function gripMatch(host: Page, browser: Browser, run: (guest: Page,
       await guest.getByRole('button',{name:'Join room',exact:true}).click();
       for (const p of [guest,host]) await p.getByRole('button',{name:'Ready up'}).click();
       await host.getByRole('button',{name:'Start match'}).click();
-      await expect(host.getByLabel('Round phase')).toHaveText('Playing',{timeout:15_000});
+      // Each client must receive the playing state before scripted input starts.
+      // A player recovering graphics can still follow the authoritative scoreboard.
+      await Promise.all([host,guest].map(player =>
+        expect(player.getByLabel('Round phase')).toHaveText('Playing',{timeout:15_000})));
       await host.bringToFront();
       await host.locator('canvas').focus();
     });
@@ -29,6 +32,7 @@ export async function gripMatch(host: Page, browser: Browser, run: (guest: Page,
 
 export async function approachOpponent(page: Page, hand: 0 | 1, onConnection?: (disconnect: () => void) => void) {
   let steering = true;
+  const handButton = hand === 0 ? buttons.leftHand : buttons.rightHand;
   // Steer toward the opponent using the latest server positions. Hand buttons still come from the keyboard.
   await page.routeWebSocket(url => url.pathname === '/ws', client => {
     const server = client.connectToServer();
@@ -44,6 +48,9 @@ export async function approachOpponent(page: Page, hand: 0 | 1, onConnection?: (
     });
     client.onMessage(message => {
       if (!steering || !latest || !Buffer.isBuffer(message) || message[0] !== 1) { server.send(message); return; }
+      // Walk in with the reaching hand. Starting on the first idle heartbeat can
+      // collide with the opponent before the browser delivers the physical keydown.
+      if (!(message.readUInt16LE(12) & handButton)) { server.send(message); return; }
       const outgoing = Buffer.from(message);
       const self = latest.bodies.get(3)!.position, target = latest.bodies.get(19)!.position;
       const dx = target[0]-self[0], dz = target[2]-self[2], length = Math.max(.001,Math.hypot(dx,dz));

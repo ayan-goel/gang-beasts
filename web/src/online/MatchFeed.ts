@@ -1,3 +1,4 @@
+import { InputSampler } from '../net/InputSampler';
 import { decodeSnapshot, type Snapshot } from '../net/snapshot';
 
 import { SnapshotTimeline } from './SnapshotTimeline';
@@ -6,6 +7,7 @@ export interface Fighter { slot: number; color: number; name: string }
 
 export class MatchFeed {
   latest: Snapshot | null = null;
+  inputs = new InputSampler();
   readonly timeline = new SnapshotTimeline();
   onRoundChange?: () => void;
   onSnapshot?: () => void;
@@ -47,14 +49,21 @@ export class MatchFeed {
     if (!this.latest && this.assignmentRound !== undefined && frame.round !== this.assignmentRound) throw new Error('Wrong first roster snapshot');
     if (frame.fighters.length !== this.fighters.length) throw new Error('Snapshot roster changed');
     if (!this.timeline.push(frame, performance.now())) return false;
+    const entering = this.latest === null;
     if (this.latest?.round !== frame.round) {
       this.onRoundChange?.();
+      this.inputs = new InputSampler();
       const ack = new Uint8Array(10);
       ack.set([24, 1]);
       new DataView(ack.buffer).setBigUint64(2, frame.round, true);
       this.transmit(ack);
     }
     this.latest = frame;
+    // A reconnect establishes a neutral input before the GPU is ready. Keep its
+    // sequence with the feed so mounting or retrying a renderer cannot restart it.
+    if (entering && this.own !== null && frame.phase === 1 && frame.fighters[this.own]!.consciousness !== 3 && !this.onSnapshot) {
+      for (const packet of this.inputs.sample(frame.tick)) this.transmit(packet);
+    }
     this.onSnapshot?.();
     return true;
   }
