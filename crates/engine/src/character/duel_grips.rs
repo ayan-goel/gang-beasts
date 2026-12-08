@@ -38,7 +38,7 @@ struct Attachment {
 struct HangTime([Option<(u16, u16)>; 2]);
 
 impl HangTime {
-    const LIMIT: u16 = (8.0 / crate::TICK_SECONDS) as u16;
+    const LIMIT: u16 = (20.0 / crate::TICK_SECONDS) as u16;
 
     fn advance(&mut self, surfaces: [Option<u16>; 2]) -> [bool; 2] {
         self.0 = surfaces.map(|surface| {
