@@ -168,7 +168,7 @@ impl Duel {
                     .state(target, h)
                     .is_some_and(|g| g.target == owner)
             });
-        if still_holding || clinging || !self.lifting[owner as usize] {
+        if still_holding || !self.lifting[owner as usize] {
             return;
         }
         let rules = self.combat.throw;
@@ -204,6 +204,18 @@ impl Duel {
         } else {
             0.
         };
+        // A hard, deliberate swing can wrench a resisting fighter's hands loose.
+        // Deck travel and an idle arm snapping back from extension cannot fund it.
+        let hard_throw =
+            fighter.walking.has_movement_input() && swing.norm() > rules.superthrow_speed_m_s;
+        if clinging && !hard_throw {
+            return;
+        }
+        if hard_throw {
+            for held in [crate::Hand::Left, crate::Hand::Right] {
+                self.grips.break_grip(&mut self.world, target, held);
+            }
+        }
         let direction = forward.lerp(&swing_direction.unwrap_or(forward), weight);
         let change = direction * rules.forward_speed_m_s + Vector::y() * rules.upward_speed_m_s;
         // Mass-proportional impulses give every limb the same velocity change,

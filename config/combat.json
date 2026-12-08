@@ -52,6 +52,7 @@
   "throw": {
     "forward_speed_m_s": 3.0,
     "full_swing_speed_m_s": 3.0,
+    "superthrow_speed_m_s": 5.5,
     "upward_speed_m_s": 1.5,
     "minimum_lift_m": 0.15,
     "tumble_ticks": 45

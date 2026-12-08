@@ -99,9 +99,7 @@ impl Grips {
             for hand in [Hand::Left, Hand::Right] {
                 let side = hand as usize;
                 if broken[side] {
-                    self.failed_attacks[id][side] =
-                        self.slots[id][side].as_ref().map(|grip| grip.attack_id);
-                    self.release(world, owner, hand);
+                    self.break_grip(world, owner, hand);
                 } else if let Some(grip) = &mut self.slots[id][side] {
                     grip.load_n = self.budgets[id].force(side);
                 }
@@ -168,6 +166,13 @@ impl Grips {
                     self.release(world, owner, hand);
                 }
             }
+        }
+    }
+    pub fn break_grip(&mut self, world: &mut PhysicsWorld, owner: FighterId, hand: Hand) {
+        let side = hand as usize;
+        if let Some(grip) = &self.slots[owner as usize][side] {
+            self.failed_attacks[owner as usize][side] = Some(grip.attack_id);
+            self.release(world, owner, hand);
         }
     }
     pub fn release(&mut self, world: &mut PhysicsWorld, owner: FighterId, hand: Hand) {

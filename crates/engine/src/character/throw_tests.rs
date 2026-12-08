@@ -229,6 +229,49 @@ fn lowering_a_held_fighter_slams_only_on_a_surface_impact() {
 }
 
 #[test]
+fn a_hard_swing_breaks_a_grab_back_but_a_slow_swing_does_not() {
+    let (owner, target) = (FighterId::First, FighterId::Second);
+    for fast in [false, true] {
+        let mut game = facing(0.65, 0.);
+        for id in [owner, target] {
+            game.set_hand(id, Hand::Right, true);
+            game.set_input(id, [0., if id == owner { -1. } else { 1. }], false)
+                .unwrap();
+        }
+        for _ in 0..120 {
+            game.step();
+            if [owner, target]
+                .into_iter()
+                .all(|id| game.grip(id, Hand::Right).is_some())
+            {
+                break;
+            }
+        }
+        assert!(
+            [owner, target]
+                .into_iter()
+                .all(|id| game.grip(id, Hand::Right).is_some()),
+            "mutual grips {:?} {:?}",
+            game.grip(owner, Hand::Right),
+            game.grip(target, Hand::Right)
+        );
+        // Hold lift height constant and vary only the palm's measured swing speed.
+        for handle in game.fighters[1].bodies {
+            let b = &mut game.world.bodies[handle];
+            b.set_translation(b.translation() + Vector::y() * 0.8, true);
+        }
+        game.set_lift(owner, true);
+        game.set_input(owner, [1., 0.], true).unwrap();
+        game.set_hand(owner, Hand::Left, false);
+        let palm = game.fighters[0].bodies[Hand::Right.body().index()];
+        game.world.bodies[palm].set_angvel(Vector::zeros(), true);
+        game.world.bodies[palm].set_linvel(Vector::x() * if fast { 6. } else { 3. }, true);
+        game.set_hand(owner, Hand::Right, false);
+        assert_eq!(game.grip(target, Hand::Right).is_none(), fast);
+    }
+}
+
+#[test]
 fn sunset_flip_from_two_high_grips() {
     let owner = FighterId::First;
     let mut game = facing(0.55, 0.35);
