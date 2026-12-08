@@ -33,15 +33,23 @@ test('real strikes, unconscious fall and physical get-up agree with native acros
           return [v.phase, v.health, v.knockouts, v.sinceTick] as Condition;
         });
         const changes = JSON.parse(duel.condition_events_json() ?? '[]') as [number,string][];
-        return { states, changes, bodies: [0,1].map(id => Array.from<number>(duel.body_states(id))) };
+        const hits: { attacker: number; defender: number; action: string; damage: number }[] =
+          JSON.parse(duel.hits_json() ?? '[]');
+        const punchLanded = hits.some(h => h.attacker === 0 && h.defender === 1 && h.action === 'punch' && h.damage > 0);
+        return { states, changes, punchLanded, bodies: [0,1].map(id => Array.from<number>(duel.body_states(id))) };
       });
     } finally { duel.free(); }
   }, trace.map(({direction,taps}) => ({direction,taps})));
   const timeline = frames.flatMap((f, i) => f.changes.map(([id,phase]) => ({tick:i+1,id,phase})));
   expect(timeline.map(({id,phase}) => [id,phase])).toEqual([[1,'knocked_out'],[1,'recovering'],[1,'active']]);
-  expect(timeline[0]!.tick).toBe(138);
+  // The punch cadence fixes the inputs. Contact and accumulated damage determine the knockout tick.
+  const knockoutTick = timeline[0]!.tick;
+  expect(knockoutTick).toBe(trace.findIndex(f => f.changes.some(([id, phase]) => id === 1 && phase === 'knocked_out')) + 1);
+  expect(frames[knockoutTick-2]!.states[1]![1]).toBeGreaterThan(0);
+  expect(frames[knockoutTick-1]!.punchLanded).toBe(true);
+  expect(frames[knockoutTick-1]!.states[1]![1]).toBe(0);
   const recoveryTick = timeline[1]!.tick;
-  expect(recoveryTick - timeline[0]!.tick).toBe(180);
+  expect(recoveryTick - knockoutTick).toBe(180);
   expect(timeline[2]!.tick - recoveryTick).toBe(30);
   for (const [index, frame] of frames.entries()) {
     if (!frame.changes.length) continue;
