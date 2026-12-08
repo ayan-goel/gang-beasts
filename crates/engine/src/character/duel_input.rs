@@ -51,7 +51,13 @@ impl Duel {
         self.pulls[who as usize].handstand = false;
     }
     pub fn set_lift(&mut self, who: FighterId, held: bool) {
-        self.lifting[who as usize] = held && self.accepts_input(who);
+        let i = who as usize;
+        let active = self.accepts_input(who);
+        // Resolve after all buttons for this frame: releasing both hands too is a drop.
+        if active && self.lifting[i] && !held {
+            self.throws[i].lower = true;
+        }
+        self.lifting[i] = held && active;
     }
     pub fn set_jump(&mut self, who: FighterId, held: bool) {
         let pressed = held && !self.vitals[who as usize].button_held(WakeButton::Jump);

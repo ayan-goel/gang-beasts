@@ -133,6 +133,7 @@ impl Duel {
         self.fighters[i].headbutt.cancel();
         self.fighters[i].walking.reset();
         self.lifting[i] = false;
+        self.throws[i] = Default::default();
         for handle in self.fighters[i].bodies {
             self.world.bodies[handle].set_enabled(false);
         }

@@ -46,6 +46,7 @@ pub struct Duel {
     presets: MotorPresets,
     impact: crate::combat::ImpactTuning,
     lifting: Vec<bool>,
+    throws: [throws::ThrowState; 8],
     pulls: Vec<mantle::Pull>,
     springs: [mantle::LedgeSpring; 8],
     vitals: Vec<crate::Vitals>,
@@ -130,6 +131,7 @@ impl Duel {
             presets: MotorPresets::bundled()?,
             impact: crate::combat::ImpactTuning::bundled()?,
             lifting: vec![false; count],
+            throws: Default::default(),
             pulls: vec![Default::default(); count],
             springs: Default::default(),
             vitals: vec![crate::Vitals::new(&health_rules); count],
@@ -230,6 +232,7 @@ impl Duel {
                 control,
             );
         }
+        self.drive_throws();
         self.drive_dropkicks();
         let contacts = super::duel_contacts::ContactFrame::capture(&self.world, &self.fighters);
         if let Some(a) = &mut self.arena {
@@ -251,6 +254,7 @@ impl Duel {
                 vitals[id as usize].phase == crate::Consciousness::Active
             });
         self.apply_poise();
+        self.sample_thrown_motion();
         self.world.step();
         self.tick += 1;
         self.record_landings(&approach);
@@ -286,7 +290,8 @@ impl Duel {
                 &mut self.hits,
             );
         }
-        let landing_damage = self.settle_aerial_strikes();
+        let mut landing_damage = self.settle_aerial_strikes();
+        self.resolve_slam_impacts(&mut landing_damage);
         self.resolve_health(landing_damage);
         self.react_to_hits();
         self.knockdown_outcomes();
@@ -380,6 +385,8 @@ mod poise;
 mod reactions;
 #[path = "duel_strikes.rs"]
 mod strikes;
+#[path = "duel_throws.rs"]
+mod throws;
 
 #[path = "duel_input.rs"]
 mod input;

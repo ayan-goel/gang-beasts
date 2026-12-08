@@ -167,3 +167,76 @@ fn power_throw_can_land_a_physical_followup_headbutt() {
         assert_eq!(hit, follow_up);
     }
 }
+
+#[test]
+fn lowering_a_held_fighter_slams_only_on_a_surface_impact() {
+    let (owner, target) = (FighterId::First, FighterId::Second);
+    for release in [false, true] {
+        let mut game = lifted_victim();
+        for _ in 0..150 {
+            game.step();
+            if pelvis(&game, target).y > pelvis(&game, owner).y + 0.25 {
+                break;
+            }
+        }
+        assert!(pelvis(&game, target).y > pelvis(&game, owner).y + 0.25);
+        // Restore the test victim after the lift so contact damage is observable.
+        game.vitals[1] = crate::Vitals::new(&game.health_rules);
+        let initial = game.vitals(target).health;
+        game.set_lift(owner, false);
+        if release {
+            game.clear_hands(owner);
+        }
+        assert_eq!(game.vitals(target).health, initial);
+        let mut low = initial;
+        for _ in 0..65 {
+            game.step();
+            low = low.min(game.vitals(target).health);
+        }
+        assert_eq!(low < initial, !release, "released={release}, health {low}");
+    }
+}
+
+#[test]
+fn a_thrown_fighter_takes_wall_impact_damage_only_once() {
+    let (owner, target) = (FighterId::First, FighterId::Second);
+    for thrown in [false, true] {
+        let mut game = lifted_victim();
+        for _ in 0..150 {
+            game.step();
+            if pelvis(&game, target).y > pelvis(&game, owner).y + 0.25 {
+                break;
+            }
+        }
+        if !thrown {
+            game.set_lift(owner, false);
+        }
+        for h in [Hand::Left, Hand::Right] {
+            game.set_hand(owner, h, false);
+        }
+        game.vitals[1] = crate::Vitals::new(&game.health_rules);
+        let start = pelvis(&game, target);
+        game.world
+            .colliders
+            .insert(ColliderBuilder::cuboid(0.1, 4., 4.).translation(vector![
+                start.x + 0.95,
+                2.,
+                start.z
+            ]));
+        // Both trials have identical incoming motion against the same hard surface.
+        for h in game.fighters[1].bodies {
+            game.world.bodies[h].set_linvel(Vector::x() * 6., true);
+        }
+        let mut losses = 0;
+        let mut last = game.vitals(target).health;
+        for _ in 0..30 {
+            game.step();
+            let health = game.vitals(target).health;
+            if health < last {
+                losses += 1;
+            }
+            last = health;
+        }
+        assert_eq!(losses, usize::from(thrown));
+    }
+}

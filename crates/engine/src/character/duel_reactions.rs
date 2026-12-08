@@ -212,6 +212,7 @@ impl Duel {
             let mass = self.world.bodies[body].mass();
             self.world.bodies[body].apply_impulse(change * mass, true);
         }
+        self.throws[target as usize].arm_impact(self.tick, false);
         self.poise[target as usize].tumble = rules.tumble_ticks;
         self.lifting[owner as usize] = false;
     }
