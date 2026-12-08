@@ -244,10 +244,10 @@ fn a_midair_tap_then_hold_launches_one_head_first_strike_without_a_run_up() {
     let trial = |distance, second_press: Option<u32>, cancel: bool| {
         let mut game = facing_fighters(distance);
         game.set_jump(id, true);
+        game.set_jump(id, false);
         for _ in 0..4 {
             game.step();
         }
-        game.set_jump(id, false);
         game.set_headbutt(id, true);
         if second_press.is_some() {
             game.set_headbutt(id, false);
@@ -377,12 +377,14 @@ fn a_missed_diving_headbutt_can_concuss_the_attacker_on_a_head_first_landing() {
             }
         }
         game.set_jump(id, true);
+        if !running {
+            game.set_jump(id, false);
+        }
         for _ in 0..delay {
             game.step();
         }
         game.set_headbutt(id, true);
         if !running {
-            game.set_jump(id, false);
             game.set_headbutt(id, false);
             game.step();
             game.set_headbutt(id, true);

@@ -73,3 +73,5 @@ pub use shape::BodyShape;
 pub use locomotion::LocomotionRagdoll;
 pub use locomotion_config::LocomotionConfig;
 pub use walking_controller::LocomotionState;
+
+mod ground_posture;

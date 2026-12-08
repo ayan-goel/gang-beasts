@@ -18,6 +18,7 @@ fn main() {
         if tick == 92 {
             duel.set_input(FighterId::Second, [-1., 0.], false).unwrap();
             duel.set_jump(FighterId::First, true);
+            duel.set_jump(FighterId::First, false);
         }
         match tick {
             131 => {

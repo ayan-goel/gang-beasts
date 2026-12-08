@@ -199,6 +199,10 @@ impl Headbutt {
             .map(|dive| dive.heading)
     }
 
+    pub fn charging(&self) -> bool {
+        self.followup
+    }
+
     pub fn diving(&self) -> bool {
         self.dive.is_some()
     }

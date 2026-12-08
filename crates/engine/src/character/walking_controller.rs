@@ -118,6 +118,10 @@ impl WalkingController {
         self.jump.in_flight()
     }
 
+    pub fn stand_from_ground_pose(&mut self) {
+        self.recovery.stand_from_ground_pose();
+    }
+
     pub fn holding_jump_in_flight(&self) -> bool {
         self.jumping() && self.jump.held()
     }

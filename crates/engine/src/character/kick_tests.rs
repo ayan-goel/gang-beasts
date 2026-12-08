@@ -110,6 +110,7 @@ fn a_worn_down_fighter_can_knock_itself_out_on_a_missed_dropkick() {
     let mut game = facing(2.5, 0.);
     game.vitals[0].health = 4.;
     game.set_jump(id, true);
+    game.set_jump(id, false);
     for _ in 0..5 {
         game.step();
     }

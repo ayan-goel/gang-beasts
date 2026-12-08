@@ -2,6 +2,34 @@ use super::{Duel, FighterId};
 use crate::{CharacterError, Hand, combat::WakeButton};
 
 impl Duel {
+    pub(super) fn requested_ground_posture(
+        &self,
+        id: FighterId,
+        gripping: bool,
+    ) -> Option<crate::character::ground_posture::Pose> {
+        use crate::character::ground_posture::Pose;
+        use crate::combat::WakeButton::{Headbutt, Jump, Kick};
+        let held = |button| self.vitals[id as usize].button_held(button);
+        let fighter = &self.fighters[id as usize];
+        let moving = fighter.walking.has_movement_input();
+        let requested = match (held(Jump), held(Kick), held(Headbutt)) {
+            (true, false, false) if !moving && fighter.posture.sit_press.is_some() => {
+                Some(Pose::Sit)
+            }
+            (false, true, false) if !moving => Some(Pose::LieBack),
+            (false, false, true) if !fighter.headbutt.charging() => Some(Pose::Crawl),
+            _ => None,
+        };
+        requested.filter(|_| {
+            !gripping
+                && !self.lifting[id as usize]
+                && !self.held_by_other(id)
+                && !fighter.headbutt.diving()
+                && fighter.kick.drop_rules().is_none()
+                && !fighter.kick.sliding()
+        })
+    }
+
     pub fn set_input(
         &mut self,
         who: FighterId,
@@ -16,9 +44,16 @@ impl Duel {
         }
         self.fighters[who as usize]
             .walking
-            .set_input(direction, running)
+            .set_input(direction, running)?;
+        if direction != [0., 0.] {
+            self.finish_jump_chord(who);
+        }
+        Ok(())
     }
     pub fn set_kick(&mut self, who: FighterId, held: bool) {
+        if held && self.accepts_input(who) {
+            self.finish_jump_chord(who);
+        }
         self.vitals[who as usize].wake_input(WakeButton::Kick, held);
         if !held || self.accepts_input(who) {
             self.fighters[who as usize].kick.input(held, self.tick);
@@ -29,6 +64,9 @@ impl Duel {
         self.fighters[who as usize].kick.clear();
     }
     pub fn set_headbutt(&mut self, who: FighterId, held: bool) {
+        if held && self.accepts_input(who) {
+            self.finish_jump_chord(who);
+        }
         let pressed = held && !self.vitals[who as usize].button_held(WakeButton::Headbutt);
         self.vitals[who as usize].wake_input(WakeButton::Headbutt, held);
         if !held {
@@ -54,11 +92,23 @@ impl Duel {
     pub fn set_lift(&mut self, who: FighterId, held: bool) {
         let i = who as usize;
         let active = self.accepts_input(who);
+        if held && active {
+            self.finish_jump_chord(who);
+        }
         // Resolve after all buttons for this frame: releasing both hands too is a drop.
         if active && self.lifting[i] && !held {
             self.throws[i].lower = true;
         }
         self.lifting[i] = held && active;
+    }
+    // A stationary press can still become either a tap or an attack chord before the sit hold matures.
+    fn finish_jump_chord(&mut self, who: FighterId) {
+        let fighter = &mut self.fighters[who as usize];
+        if let Some(start) = fighter.posture.sit_press.take()
+            && self.tick.saturating_sub(start) < crate::character::ground_posture::SIT_HOLD_TICKS
+        {
+            fighter.walking.set_jump(true);
+        }
     }
     pub fn set_jump(&mut self, who: FighterId, held: bool) {
         let pressed = held && !self.vitals[who as usize].button_held(WakeButton::Jump);
@@ -87,7 +137,31 @@ impl Duel {
             {
                 self.fighters[who as usize].walking.clear_jump_input();
             } else {
-                let fighter = &mut self.fighters[who as usize];
+                let i = who as usize;
+                let standalone = ![
+                    WakeButton::Headbutt,
+                    WakeButton::Kick,
+                    WakeButton::LeftHand,
+                    WakeButton::RightHand,
+                ]
+                .into_iter()
+                .any(|b| self.vitals[i].button_held(b))
+                    && !self.lifting[i];
+                let fighter = &mut self.fighters[i];
+                if pressed
+                    && standalone
+                    && !fighter.walking.has_movement_input()
+                    && fighter.has_stage_footing(&self.world)
+                {
+                    fighter.posture.sit_press = Some(self.tick);
+                }
+                if fighter.posture.sit_press.is_some() {
+                    if held {
+                        return;
+                    }
+                    self.finish_jump_chord(who);
+                }
+                let fighter = &mut self.fighters[i];
                 if pressed && fighter.walking.state.feet.contains(&true) {
                     fighter.kick.prepare_flip();
                 }
@@ -100,6 +174,9 @@ impl Duel {
             Hand::Left => WakeButton::LeftHand,
             Hand::Right => WakeButton::RightHand,
         };
+        if held && self.accepts_input(who) {
+            self.finish_jump_chord(who);
+        }
         self.vitals[who as usize].wake_input(button, held);
         // A fall can switch the arm to its get-up pose while the grip persists.
         // A repeated held input cannot start a punch with that attached hand.
@@ -131,6 +208,7 @@ impl Duel {
         }
     }
     pub fn clear_jump(&mut self, who: FighterId) {
+        self.fighters[who as usize].posture.sit_press = None;
         self.vitals[who as usize].cancel_wake_input(WakeButton::Jump);
         self.fighters[who as usize].kick.clear_jump();
         self.springs[who as usize].clear_input();

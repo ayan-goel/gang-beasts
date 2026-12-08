@@ -51,6 +51,7 @@ test('native and WASM agree on both rigs, reciprocal grips and hit events at eac
         if (tick === 92) {
           duel.set_input(1, -1, 0, false);
           duel.set_jump(0, true);
+          duel.set_jump(0, false);
         }
         if (tick === 131) {
           duel.reset();

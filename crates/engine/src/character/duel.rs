@@ -206,7 +206,10 @@ impl Duel {
                     self.spring_from_ledge(id);
                     let pulling = self.pull_from_ledge(id);
                     let attached = [Hand::Left, Hand::Right].map(|h| self.grips.attached(id, h));
+                    let posture =
+                        self.requested_ground_posture(id, pulling || attached.contains(&true));
                     Control::Active {
+                        posture,
                         pulling,
                         braced_feet: self.pulls[id as usize].braced_feet,
                         lifting: self.lifting[id as usize] && !pulling,
@@ -459,3 +462,7 @@ mod tone_tests;
 #[cfg(test)]
 #[path = "kick_tests.rs"]
 mod kick_tests;
+
+#[cfg(test)]
+#[path = "ground_posture_tests.rs"]
+mod ground_posture_tests;

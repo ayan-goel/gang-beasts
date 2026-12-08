@@ -13,6 +13,7 @@ use rapier3d::prelude::*;
 
 pub(super) enum Control<'a> {
     Active {
+        posture: Option<super::ground_posture::Pose>,
         pulling: bool,
         braced_feet: [bool; 2],
         stamina: &'a mut f32,
@@ -35,6 +36,7 @@ pub(super) struct Fighter {
     pub last_hit: [[u64; FighterId::ALL.len()]; crate::StrikeSource::ALL.len()],
     pub kick: super::kick::Kick,
     pub headbutt: super::headbutt::Headbutt,
+    pub posture: super::ground_posture::GroundPosture,
     pub walking: WalkingController,
     motors: MotorConfig,
     balance: BalanceController,
@@ -75,6 +77,7 @@ impl Fighter {
             kick: super::kick::Kick::new()?,
             headbutt: super::headbutt::Headbutt::new()?,
             last_hit: Default::default(),
+            posture: Default::default(),
             walking: WalkingController::new(LocomotionConfig::bundled()?),
             motors: MotorConfig::standing()?,
             balance: BalanceController {
@@ -111,15 +114,24 @@ impl Fighter {
             parts: self.parts(definition, physics, tick),
             world,
         };
-        let (pulling, lifting, attached, arena, stamina, braced_feet) = match control {
+        let (pulling, lifting, attached, arena, stamina, braced_feet, posture) = match control {
             Control::Active {
+                posture,
                 pulling,
                 braced_feet,
                 lifting,
                 attached,
                 arena,
                 stamina,
-            } => (pulling, lifting, attached, arena, stamina, braced_feet),
+            } => (
+                pulling,
+                lifting,
+                attached,
+                arena,
+                stamina,
+                braced_feet,
+                posture,
+            ),
             Control::Incapacitated { effort, crumple } => {
                 // Only internal pose motors wake during the ramp. Ground assistance
                 // and player actions resume after the timed transition completes.
@@ -128,6 +140,7 @@ impl Fighter {
                 // wake ramp then raises it from that floor.
                 // A carried body goes fully limp: holding the tuck stiffened it
                 // against the lift and the lifter could not raise it overhead.
+                self.posture = Default::default();
                 let effort = if crumple {
                     effort.max(tone.knockout_effort)
                 } else {
@@ -143,13 +156,21 @@ impl Fighter {
                 return;
             }
         };
+        let was_posing = self.posture.active();
+        let contact = self
+            .posture
+            .update(posture, rig.read(), &self.walking, &self.balance.config);
+        if was_posing && posture.is_none() && !pulling && !attached.contains(&true) {
+            self.walking.stand_from_ground_pose();
+        }
+        let coasting = self.posture.active() || self.kick.sliding();
         let mut targets = presets.prepare(
             &mut rig,
             &mut self.motors,
             &mut self.walking,
             &mut self.hands,
             true,
-            self.kick.sliding(),
+            coasting,
         );
         // Only on the ground and outside get-ups: hanging, climbing, mid-air
         // reaches and the scripted get-up were tuned around loose arms.
@@ -256,11 +277,18 @@ impl Fighter {
             });
             super::mantle_drive::tuck(definition, &mut targets, bracing, braced_feet);
         }
+        self.posture.drive(
+            &mut rig,
+            &mut self.motors,
+            &mut targets,
+            self.walking.movement_intent(),
+            contact,
+        );
         implicit_motor::drive(
             &mut rig,
             &self.motors,
             &targets,
-            (!self.kick.sliding()).then_some(&mut self.balance),
+            (!self.kick.sliding() && !self.posture.active()).then_some(&mut self.balance),
             true,
         );
     }
