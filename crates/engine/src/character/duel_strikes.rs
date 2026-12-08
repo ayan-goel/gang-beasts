@@ -32,10 +32,12 @@ impl Duel {
                         // surface-point jab at the chest met the hanging upper arm first.
                         // The head sits above both arms: drive there whenever it is
                         // within reach, otherwise at the selected surface point.
-                        // Too close and the fist has no room to accelerate onto the
-                        // head; the chest surface in front is the better target.
+                        // At close range a normal swing aims for the chest. Holding
+                        // Lift keeps the fist aimed high even in a clinch.
                         let span = (head - shoulder).norm();
-                        if (drive.head_minimum_m..=drive.head_reach_m).contains(&span) {
+                        if (self.lifting[i] && span <= drive.head_reach_m)
+                            || (drive.head_minimum_m..=drive.head_reach_m).contains(&span)
+                        {
                             head
                         } else if span < drive.head_minimum_m {
                             // Chest to chest: drive at the sternum on the centerline,
@@ -51,8 +53,8 @@ impl Duel {
                             body.position() * aim.local_point
                         }
                     }
-                    // No opponent in reach: keep the original swing untouched.
-                    None if fighter.walking.crouching_tiger => {
+                    // High punches still rise when the opponent steps out of reach.
+                    None if self.lifting[i] || fighter.walking.crouching_tiger => {
                         shoulder + self.level_forward(id) * 0.5 + Vector::y() * 0.35
                     }
                     None => continue,
@@ -60,7 +62,7 @@ impl Duel {
                 let fist = fighter.bodies[hand.body().index()];
                 let body = &self.world.bodies[fist];
                 let mut reach = target - body.center_of_mass();
-                if fighter.walking.crouching_tiger {
+                if self.lifting[i] || fighter.walking.crouching_tiger {
                     reach.y = reach.y.max(0.6 * reach.x.hypot(reach.z));
                 }
                 let Some(dir) = reach.try_normalize(1e-3) else {

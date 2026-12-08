@@ -113,3 +113,27 @@ fn a_headbutt_lunges_into_reach_and_whiffs_beyond_it() {
         assert_eq!(hits, usize::from(lands), "distance {distance}");
     }
 }
+
+#[test]
+fn lift_raises_a_free_hand_strike_even_without_a_target() {
+    let apex = |lifting| {
+        let mut game = facing(4., 0.);
+        let id = FighterId::First;
+        game.set_lift(id, lifting);
+        game.set_hand(id, Hand::Left, true);
+        game.set_hand(id, Hand::Left, false);
+        let mut highest = f32::NEG_INFINITY;
+        for _ in 0..17 {
+            game.step();
+            if game.fighters[0].hands.state(Hand::Left).phase == crate::HandPhase::Strike {
+                let fighter = &game.fighters[0];
+                let hand = &game.world.bodies[fighter.bodies[BodyPart::LeftHand.index()]];
+                let chest = &game.world.bodies[fighter.bodies[BodyPart::Chest.index()]];
+                highest = highest.max(hand.translation().y - chest.translation().y);
+            }
+        }
+        highest
+    };
+    let (normal, raised) = (apex(false), apex(true));
+    assert!(raised > normal + 0.05, "plain {normal}, raised {raised}");
+}
