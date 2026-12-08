@@ -60,7 +60,7 @@ async function walkOntoWestPanel(host: Page) {
   await host.routeWebSocket(url => url.pathname === '/ws', client => {
     const server = client.connectToServer();
     let latest: Snapshot | undefined;
-    let stage: 'out' | 'back' | 'parked' = 'out';
+    let walkingBack = false;
     const pending = new Set<ReturnType<typeof setTimeout>>();
     let delayed = false;
     const forward = (send: () => void) => {
@@ -84,9 +84,10 @@ async function walkOntoWestPanel(host: Page) {
       if (!latest || latest.arenaTick < 6600 || latest.arenaTick >= 7200 ||
         !Buffer.isBuffer(message) || message[0] !== 1) { forward(() => server.send(message)); return; }
       const x = latest.bodies.get(3)!.position[0];
-      if (stage === 'out' && x <= -10.76) stage = 'back';
-      if (stage === 'back' && x >= -10.5) stage = 'parked';
-      const direction = stage === 'out' ? -1 : stage === 'back' ? Math.min(.8, Math.max(.12, (-10.5-x)*2)) : 0;
+      walkingBack ||= x <= -10.76;
+      // Keep facing the roof until the panel drops. Neutral input allows the body to
+      // turn while settling, so the same pelvis position can leave both hands facing away.
+      const direction = walkingBack ? Math.min(.8, Math.max(1/127, (-10.5-x)*2)) : -1;
       const outgoing = Buffer.from(message);
       outgoing.writeInt8(Math.round(127*direction),10);
       outgoing.writeInt8(0,11);
