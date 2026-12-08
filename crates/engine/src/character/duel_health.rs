@@ -9,6 +9,26 @@ impl Duel {
         &self.changes
     }
 
+    pub(super) fn scale_incoming_impacts(&mut self, impacts: &mut [f32; 8]) {
+        for &id in self.fighter_ids() {
+            let i = id as usize;
+            if impacts[i] == 0. && !self.hits.iter().any(|h| h.defender == id) {
+                continue;
+            }
+            let hanging = [crate::Hand::Left, crate::Hand::Right]
+                .into_iter()
+                .any(|h| {
+                    self.grips.lip_anchor(id, h).is_some()
+                        || self.grips.wall_anchor(id, h).is_some()
+                });
+            let scale = self.fighters[i].incoming_damage_scale(&self.world, hanging);
+            impacts[i] *= scale;
+            for hit in self.hits.iter_mut().filter(|h| h.defender == id) {
+                hit.damage *= scale;
+            }
+        }
+    }
+
     pub(super) fn resolve_health(&mut self, mut damage: [f32; FighterId::ALL.len()]) {
         // All attackers complete contact resolution before anyone can lose control.
         self.hits

@@ -316,6 +316,34 @@ impl Fighter {
         }
     }
 
+    pub fn incoming_damage_scale(&self, world: &PhysicsWorld, hanging: bool) -> f32 {
+        // A diving fighter is already airborne. Apply the strongest exposure once.
+        if self.headbutt.diving() || self.kick.drop_rules().is_some() {
+            return 1.6;
+        }
+        if !self.walking.state.feet.contains(&true)
+            && !hanging
+            && super::ground_posture::GroundPosture::stage_contact(
+                world,
+                &self.bodies,
+                &self.balance.config,
+            )
+            .is_none()
+        {
+            return 1.2;
+        }
+        if self.headbutt.strike().is_some()
+            || self.kick.strike().is_some()
+            || self.kick.drop_attack().is_some()
+            || [Hand::Left, Hand::Right]
+                .into_iter()
+                .any(|hand| self.hands.state(hand).phase == crate::HandPhase::Strike)
+        {
+            return 1.15;
+        }
+        1.
+    }
+
     pub fn has_stage_footing(&self, world: &PhysicsWorld) -> bool {
         super::support::stage_footing(world, &self.bodies, &self.balance.config)
     }

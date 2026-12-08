@@ -294,9 +294,14 @@ impl Duel {
                 &mut self.hits,
             );
         }
-        let mut landing_damage = self.settle_aerial_strikes();
-        self.resolve_slam_impacts(&mut landing_damage);
-        self.resolve_health(landing_damage);
+        let mut impact_damage = [0.; 8];
+        self.resolve_slam_impacts(&mut impact_damage);
+        self.scale_incoming_impacts(&mut impact_damage);
+        let mut damage = self.settle_aerial_strikes();
+        for (total, impact) in damage.iter_mut().zip(impact_damage) {
+            *total += impact;
+        }
+        self.resolve_health(damage);
         self.react_to_hits();
         self.knockdown_outcomes();
         self.score_round();

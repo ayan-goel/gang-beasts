@@ -37,9 +37,12 @@ impl GroundPosture {
         self.pose.is_some()
     }
 
-    fn stage_contact(rig: ReadRig, balance: &BalanceConfig) -> Option<FootSupport> {
+    pub(super) fn stage_contact(
+        world: &crate::physics::PhysicsWorld,
+        bodies: &[RigidBodyHandle; 15],
+        balance: &BalanceConfig,
+    ) -> Option<FootSupport> {
         use BodyPart::*;
-        let bodies = rig.parts.bodies;
         [
             Pelvis,
             Chest,
@@ -54,8 +57,8 @@ impl GroundPosture {
         ]
         .into_iter()
         .find_map(|part| {
-            foot_support(rig.world, bodies[part.index()], &bodies, balance)
-                .filter(|s| s.body.is_none_or(|b| !rig.world.bodies[b].is_dynamic()))
+            foot_support(world, bodies[part.index()], bodies, balance)
+                .filter(|s| s.body.is_none_or(|b| !world.bodies[b].is_dynamic()))
         })
     }
 
@@ -82,7 +85,7 @@ impl GroundPosture {
         if self.ticks < hold {
             return None;
         }
-        let contact = Self::stage_contact(rig.read(), balance);
+        let contact = Self::stage_contact(rig.world, &rig.parts.bodies, balance);
         let Some(contact) = contact else {
             self.pose = None;
             return None;

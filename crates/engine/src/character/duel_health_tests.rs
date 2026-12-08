@@ -199,3 +199,41 @@ fn focus_loss_cancels_unsampled_recovery_presses() {
     game.step();
     assert_eq!(game.vitals(id).health, 0.);
 }
+
+#[test]
+fn incoming_impacts_follow_the_defenders_strike_jump_and_dive() {
+    let id = FighterId::First;
+    let mut game = super::super::punch_drive_tests::facing(4.5, 0.);
+    let scale = |game: &mut Duel| {
+        let mut impacts = [10.; 8];
+        game.scale_incoming_impacts(&mut impacts);
+        impacts[0]
+    };
+    assert_eq!(scale(&mut game), 10.);
+    game.set_hand(id, Hand::Left, true);
+    game.set_hand(id, Hand::Left, false);
+    for _ in 0..20 {
+        game.step();
+        if game.hand_state(id, Hand::Left).phase == HandPhase::Strike {
+            break;
+        }
+    }
+    assert_eq!(scale(&mut game), 11.5);
+    game.set_input(id, [0., -1.], true).unwrap();
+    for _ in 0..40 {
+        game.step();
+    }
+    game.set_jump(id, true);
+    for _ in 0..3 {
+        game.step();
+    }
+    assert_eq!(scale(&mut game), 12.);
+    game.set_headbutt(id, true);
+    for _ in 0..30 {
+        game.step();
+        if game.fighters[0].headbutt.diving() {
+            break;
+        }
+    }
+    assert_eq!(scale(&mut game), 16.);
+}
