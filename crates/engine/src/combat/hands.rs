@@ -55,6 +55,8 @@ struct Action {
 pub(crate) struct Hands {
     actions: [Action; 2],
     next_id: u64,
+    last_punch: [Option<u64>; 2],
+    punch_strength: [f32; 2],
     pub tuning: HandTuning,
     /// Reaching down for an opponent on the floor; set by the duel each tick.
     pub stoop: bool,
@@ -65,6 +67,8 @@ impl Hands {
         Ok(Self {
             actions: Default::default(),
             next_id: 1,
+            last_punch: [None; 2],
+            punch_strength: [1.; 2],
             tuning: HandTuning::bundled()?,
             stoop: false,
         })
@@ -132,6 +136,8 @@ impl Hands {
     pub fn reset(&mut self) {
         self.clear();
         self.next_id = 1;
+        self.last_punch = [None; 2];
+        self.punch_strength = [1.; 2];
     }
     pub fn clear(&mut self) {
         self.actions = Default::default();
@@ -143,7 +149,11 @@ impl Hands {
         id
     }
 
-    pub fn advance(&mut self, hand: Hand) -> Option<[f32; 2]> {
+    pub fn punch_strength(&self, hand: Hand) -> f32 {
+        self.punch_strength[hand as usize]
+    }
+
+    pub fn advance(&mut self, hand: Hand, tick: u64) -> Option<[f32; 2]> {
         let started = std::mem::take(&mut self.actions[hand as usize].pending)
             .then(|| self.allocate_attack());
         let action = &mut self.actions[hand as usize];
@@ -154,6 +164,12 @@ impl Hands {
             (tuning.windup_pose_rad, tuning.strike_pose_rad)
         };
         if let Some(id) = started {
+            let side = hand as usize;
+            // Each arm recovers separately. Held grabs and taps rejected during cooldown leave the clock alone.
+            self.punch_strength[side] = self.last_punch[side].map_or(1., |last| {
+                ((tick.saturating_sub(last) as f32 - 9.) / 27.).clamp(0.35, 1.)
+            });
+            self.last_punch[side] = Some(tick);
             action.age = 1;
             action.state.attack_id = id;
         } else if action.age != 0 && action.age < tuning.length() {
@@ -193,5 +209,31 @@ impl Hands {
                 end[i] + (strike[i] - end[i]) * remaining
             }))
         }
+    }
+}
+
+#[cfg(test)]
+mod spacing_tests {
+    use super::*;
+
+    #[test]
+    fn quick_punches_weaken_only_the_repeated_arm() {
+        let mut hands = Hands::new().unwrap();
+        let interval = u64::from(hands.tuning.length());
+        for tick in 0..=interval + 36 {
+            for side in [Hand::Left, Hand::Right] {
+                if (side == Hand::Left && (tick == 0 || tick == interval + 36)) || tick == interval
+                {
+                    hands.set(side, true);
+                    hands.set(side, false);
+                }
+                hands.advance(side, tick);
+            }
+            if tick == interval {
+                assert!(hands.punch_strength(Hand::Left) < 0.8);
+                assert_eq!(hands.punch_strength(Hand::Right), 1.);
+            }
+        }
+        assert_eq!(hands.punch_strength(Hand::Left), 1.);
     }
 }

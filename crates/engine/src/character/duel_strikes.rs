@@ -69,8 +69,9 @@ impl Duel {
                 // Add speed toward the target only; never brake a fist already moving
                 // faster, so contact speed reflects the swing rather than the assist.
                 let closing = body.linvel().dot(&dir);
-                let impulse =
-                    (body.mass() * (drive.speed_m_s - closing)).clamp(0., drive.impulse_cap_n_s);
+                let strength = fighter.hands.punch_strength(hand);
+                let impulse = (body.mass() * (drive.speed_m_s * strength - closing))
+                    .clamp(0., drive.impulse_cap_n_s * strength);
                 if impulse == 0. {
                     continue;
                 }

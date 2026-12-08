@@ -29,7 +29,11 @@ impl StrikeSource {
         match self {
             Self::Punch(side) => {
                 let state = fighter.hands.state(side);
-                (state.phase == HandPhase::Strike).then_some((side.body(), state.attack_id, 1.))
+                (state.phase == HandPhase::Strike).then_some((
+                    side.body(),
+                    state.attack_id,
+                    fighter.hands.punch_strength(side),
+                ))
             }
             Self::Dropkick => fighter
                 .kick
