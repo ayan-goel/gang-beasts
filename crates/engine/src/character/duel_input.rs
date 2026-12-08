@@ -49,6 +49,7 @@ impl Duel {
         self.fighters[who as usize].kick.clear_acceleration();
         self.fighters[who as usize].headbutt.clear_input();
         self.pulls[who as usize].handstand = false;
+        self.throws[who as usize].clear_flip();
     }
     pub fn set_lift(&mut self, who: FighterId, held: bool) {
         let i = who as usize;

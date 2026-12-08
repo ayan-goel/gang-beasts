@@ -1,5 +1,5 @@
 use super::{Duel, FighterId};
-use crate::{BodyPart, Hand};
+use crate::{BodyPart, Hand, combat::WakeButton};
 use rapier3d::prelude::*;
 
 const IMPACT_PARTS: [BodyPart; 5] = [
@@ -13,6 +13,9 @@ const IMPACT_PARTS: [BodyPart; 5] = [
 #[derive(Default, Copy, Clone)]
 pub(super) struct ThrowState {
     pub lower: bool,
+    flip_target: Option<FighterId>,
+    flip_ticks: u8,
+    crossing: Option<(Vector<Real>, u8)>,
     impact_until: Option<u64>,
     incoming: [Vector<Real>; 5],
     driven_down: bool,
@@ -20,6 +23,12 @@ pub(super) struct ThrowState {
 }
 
 impl ThrowState {
+    pub fn clear_flip(&mut self) {
+        self.crossing = None;
+        self.flip_target = None;
+        self.flip_ticks = 0;
+    }
+
     pub fn arm_impact(&mut self, tick: u64, driven_down: bool) {
         // Only the first hard surface contact during the throw can deal slam damage.
         self.impact_until = Some(tick + 45);
@@ -33,6 +42,7 @@ impl Duel {
             let i = owner as usize;
             let lower = std::mem::take(&mut self.throws[i].lower);
             if !self.accepts_input(owner) {
+                self.throws[i].clear_flip();
                 continue;
             }
             let grips = [Hand::Left, Hand::Right].map(|h| self.grips.state(owner, h));
@@ -46,6 +56,24 @@ impl Duel {
                 }
             }
             self.throws[i].was_carrying = self.lifting[i] && grips.iter().any(Option::is_some);
+            let upper_grip =
+                |g: crate::GripState| matches!(g.region, BodyPart::Head | BodyPart::Chest);
+            let target = match grips {
+                [Some(a), Some(b)]
+                    if self.lifting[i]
+                        && a.target == b.target
+                        && upper_grip(a)
+                        && upper_grip(b) =>
+                {
+                    Some(a.target)
+                }
+                _ => None,
+            };
+            let Some(target) = target else {
+                self.throws[i].clear_flip();
+                continue;
+            };
+            self.drive_sunset_flip(owner, target);
         }
     }
 
@@ -89,6 +117,69 @@ impl Duel {
             body.apply_impulse(-impulse * (body.mass() / owner_mass), true);
         }
         self.throws[target as usize].arm_impact(self.tick, true);
+    }
+
+    fn drive_sunset_flip(&mut self, owner: FighterId, target: FighterId) {
+        let i = owner as usize;
+        let direction = self.fighters[i].walking.movement_intent();
+        let handles = self.fighters[i].bodies;
+        let holding = self.vitals[i].button_held(WakeButton::Headbutt);
+        if self.throws[i].flip_target != Some(target) {
+            self.throws[i].clear_flip();
+            if !holding {
+                return;
+            }
+            self.throws[i].flip_target = Some(target);
+        }
+        if !holding && self.throws[i].crossing.is_none() {
+            let hips = self.world.bodies[handles[BodyPart::Pelvis.index()]].translation();
+            let head = self.world.bodies[handles[BodyPart::Head.index()]].translation();
+            let Some(forward) = direction
+                .try_normalize(0.1)
+                .filter(|_| self.throws[i].flip_ticks >= 9 && hips.y > head.y)
+            else {
+                self.throws[i].clear_flip();
+                return;
+            };
+            self.throws[i].crossing = Some((forward, 0));
+            self.poise[target as usize].tumble = self.combat.throw.tumble_ticks;
+        }
+        self.throws[i].flip_ticks = self.throws[i].flip_ticks.saturating_add(1);
+        self.poise[i].tumble = self.poise[i].tumble.max(2);
+        let pivot = (self.world.bodies[handles[BodyPart::LeftHand.index()]].translation()
+            + self.world.bodies[handles[BodyPart::RightHand.index()]].translation())
+            * 0.5;
+        let chest = self.fighters[target as usize].bodies[BodyPart::Chest.index()];
+        let support = *self.world.bodies[chest].linvel();
+        let hip = self.world.bodies[handles[BodyPart::Pelvis.index()]].translation();
+        let offset = hip - self.world.bodies[chest].translation();
+        let away = vector![offset.x, 0., offset.z]
+            .try_normalize(0.01)
+            .unwrap_or(Vector::zeros());
+        let axis = if let Some((forward, age)) = &mut self.throws[i].crossing {
+            // Swing the lower body across the load before driving the feet back
+            // down. The equal reaction on the held fighter supplies the lift.
+            *age += 1;
+            let angle = f32::from(*age) / 28. * std::f32::consts::PI;
+            *forward * angle.sin() + Vector::y() * angle.cos()
+        } else {
+            let angle = (f32::from(self.throws[i].flip_ticks) / 24.).min(1.) * std::f32::consts::PI;
+            away * angle.sin() - Vector::y() * angle.cos()
+        };
+        // Move the legs toward a handstand around the actual grips. Losing either
+        // joint aborts the maneuver on the next tick.
+        for part in [BodyPart::Pelvis, BodyPart::LeftShin, BodyPart::RightShin] {
+            let body = &mut self.world.bodies[handles[part.index()]];
+            let height = if part == BodyPart::Pelvis { 0.35 } else { 0.85 };
+            let goal = pivot + axis * height;
+            let desired = ((goal - body.translation()) * 9.).cap_magnitude(5.) + support;
+            let impulse = (desired - body.linvel()).cap_magnitude(2.8) * body.mass();
+            body.apply_impulse(impulse, true);
+            self.world.bodies[chest].apply_impulse(-impulse, true);
+        }
+        if self.throws[i].crossing.is_some_and(|(_, age)| age >= 28) {
+            self.throws[i].clear_flip();
+        }
     }
 
     pub(super) fn sample_thrown_motion(&mut self) {

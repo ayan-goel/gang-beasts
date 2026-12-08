@@ -198,6 +198,63 @@ fn lowering_a_held_fighter_slams_only_on_a_surface_impact() {
 }
 
 #[test]
+fn sunset_flip_from_two_high_grips() {
+    let owner = FighterId::First;
+    let mut game = facing(0.55, 0.35);
+    game.set_lift(owner, true);
+    for _ in 0..28 {
+        game.step();
+    }
+    for h in [Hand::Left, Hand::Right] {
+        game.set_hand(owner, h, true);
+    }
+    game.set_input(owner, [0., -1.], false).unwrap();
+    for _ in 0..75 {
+        game.step();
+        if [Hand::Left, Hand::Right].into_iter().all(|h| {
+            game.grip(owner, h)
+                .is_some_and(|g| matches!(g.region, BodyPart::Head | BodyPart::Chest))
+        }) {
+            break;
+        }
+    }
+    game.set_headbutt(owner, true);
+    let mut above = -10.0_f32;
+    for _ in 0..50 {
+        game.step();
+        let handles = game.fighters[0].bodies;
+        let height = |p: BodyPart| game.world.bodies[handles[p.index()]].translation().y;
+        let feet = height(BodyPart::LeftFoot).min(height(BodyPart::RightFoot));
+        let palms = height(BodyPart::LeftHand).max(height(BodyPart::RightHand));
+        above = above.max(feet - palms);
+    }
+    assert!(above > 0.25, "feet above handholds by {above}");
+    let across = pelvis(&game, FighterId::Second) - pelvis(&game, owner);
+    game.set_input(owner, [across.x, across.z], false).unwrap();
+    game.set_headbutt(owner, false);
+    let mut max_diff = -10.0_f32;
+    let mut can_throw = false;
+    for _ in 0..75 {
+        game.step();
+        max_diff = max_diff.max(pelvis(&game, FighterId::Second).y - pelvis(&game, owner).y);
+        if pelvis(&game, FighterId::Second).y - pelvis(&game, owner).y > 0.18
+            && [Hand::Left, Hand::Right]
+                .into_iter()
+                .any(|h| game.grip(owner, h).is_some())
+        {
+            game.set_hand(owner, Hand::Left, false);
+            game.set_hand(owner, Hand::Right, false);
+            can_throw = !game.lifting[0];
+            break;
+        }
+    }
+    assert!(
+        can_throw,
+        "opponent stayed out of throwing position: {max_diff}"
+    );
+}
+
+#[test]
 fn a_thrown_fighter_takes_wall_impact_damage_only_once() {
     let (owner, target) = (FighterId::First, FighterId::Second);
     for thrown in [false, true] {
