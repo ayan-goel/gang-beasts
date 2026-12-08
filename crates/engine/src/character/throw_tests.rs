@@ -200,6 +200,24 @@ fn crouching_tiger_retracts_the_head_and_allows_an_upward_punch() {
 }
 
 #[test]
+fn a_jump_delays_new_grips_and_keeps_existing_joints() {
+    let owner = FighterId::First;
+    let mut game = super::lift_tests::encounter();
+    let grip = game.grip(owner, Hand::Left).unwrap();
+    game.set_jump(owner, true);
+    game.step();
+    assert_eq!(game.fighters[0].walking.grab_delay_ticks, 3);
+    assert_eq!(
+        game.grip(owner, Hand::Left).unwrap().created_tick,
+        grip.created_tick
+    );
+    for delay in [2, 1, 0] {
+        game.step();
+        assert_eq!(game.fighters[0].walking.grab_delay_ticks, delay);
+    }
+}
+
+#[test]
 fn lowering_a_held_fighter_slams_only_on_a_surface_impact() {
     let (owner, target) = (FighterId::First, FighterId::Second);
     for release in [false, true] {

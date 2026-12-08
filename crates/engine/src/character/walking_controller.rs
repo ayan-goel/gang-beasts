@@ -56,6 +56,7 @@ pub(super) struct WalkingController {
     step_approach: super::step_approach::StepApproach,
     reversal: super::reversal::ReversalBrake,
     jump: super::jump::Jump,
+    pub grab_delay_ticks: u8,
     pub crouching_tiger: bool,
     recovery: super::recovery::Recovery,
     stumbled: bool,
@@ -79,6 +80,7 @@ impl WalkingController {
             step_approach: Default::default(),
             reversal: Default::default(),
             jump: Default::default(),
+            grab_delay_ticks: 0,
             crouching_tiger: false,
             recovery: Default::default(),
             stumbled: false,
@@ -133,6 +135,7 @@ impl WalkingController {
     pub fn reset(&mut self) {
         self.recovery = Default::default();
         self.jump = Default::default();
+        self.grab_delay_ticks = 0;
         self.crouching_tiger = false;
         self.run_takeoff = None;
         self.step_approach = Default::default();
@@ -184,6 +187,7 @@ impl WalkingController {
         coasting: bool,
     ) -> [Rotation<Real>; 14] {
         self.sampled_motion = false;
+        self.grab_delay_ticks = self.grab_delay_ticks.saturating_sub(1);
         let idle = self.intent.norm_squared() == 0.0 && self.braking_ticks == 0;
         self.braking_ticks = self.braking_ticks.saturating_sub(1);
         let strength = if enabled {
@@ -262,6 +266,8 @@ impl WalkingController {
         let upright = !self.stumbled;
         let launch = self.jump.takeoff(count > 0, upright, &self.config.jump);
         if launch {
+            // Give both palms time to clear the surface the fighter is jumping away from.
+            self.grab_delay_ticks = 3;
             // Measure the run against the deck so a stationary passenger cannot dive from its speed.
             let pelvis = &rig.world.bodies[rig.parts.bodies[BodyPart::Pelvis.index()]];
             let surface = if count > 0 {

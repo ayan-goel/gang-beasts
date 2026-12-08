@@ -204,6 +204,9 @@ impl Grips {
                 continue;
             }
             let fighter = &fighters[owner as usize];
+            if fighter.walking.grab_delay_ticks > 0 {
+                continue;
+            }
             for hand in [Hand::Left, Hand::Right] {
                 if self.slots[owner as usize][hand as usize].is_some()
                     || fighter.hands.state(hand).phase != HandPhase::Reach
@@ -266,6 +269,9 @@ impl Grips {
     ) {
         for &owner in &FighterId::ALL[..self.slots.len()] {
             let fighter = &fighters[owner as usize];
+            if fighter.walking.grab_delay_ticks > 0 {
+                continue;
+            }
             for hand in [Hand::Left, Hand::Right] {
                 let state = fighter.hands.state(hand);
                 if self.slots[owner as usize][hand as usize].is_some()
