@@ -259,6 +259,7 @@ impl Duel {
             });
         self.apply_poise();
         self.sample_thrown_motion();
+        let props = prop_impacts::PropImpacts::capture(self);
         self.world.step();
         self.tick += 1;
         self.record_landings(&approach);
@@ -296,6 +297,9 @@ impl Duel {
         }
         let mut impact_damage = [0.; 8];
         self.resolve_slam_impacts(&mut impact_damage);
+        if let Some(frame) = props {
+            frame.resolve(self, &mut impact_damage);
+        }
         self.scale_incoming_impacts(&mut impact_damage);
         let mut damage = self.settle_aerial_strikes();
         for (total, impact) in damage.iter_mut().zip(impact_damage) {
@@ -390,6 +394,8 @@ mod health;
 #[path = "duel_poise.rs"]
 mod poise;
 
+#[path = "duel_prop_impacts.rs"]
+mod prop_impacts;
 #[path = "duel_reactions.rs"]
 mod reactions;
 #[path = "duel_strikes.rs"]
