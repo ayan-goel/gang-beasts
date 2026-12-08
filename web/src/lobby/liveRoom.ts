@@ -106,7 +106,9 @@ export function useLiveRoom(code: string) {
           if (bytes.length === 2 && bytes[1] === 1 && bytes[0] === 28 && last && !feed) {
             // Recover a live seat even if its socket drops while the arena is still loading.
             inMatch = true;
-            void content.ready(false);
+            // Rejoining creates a cold WebGL context too. Prepare it before announcing
+            // readiness so scene startup cannot starve the first snapshot receipts.
+            void content.ready();
             return;
           }
           if (bytes.length === 2 && bytes[1] === 1 && bytes[0] === 27 && feed) {

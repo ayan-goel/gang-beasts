@@ -24,6 +24,11 @@ test('the online rooftop warns both players before each hazard and clears the wa
     for (const player of [guest,host]) await player.getByRole('button', {name:'Ready up'}).click();
     await host.getByRole('button', {name:'Start match'}).click();
     const players = [host,guest];
+    const reloadGuest = async () => {
+      await guest.reload();
+      // Both reloads should restore Blue's own seat before checking its live warnings.
+      await expect(guest.getByRole('heading', {name:'Playing as Blue'})).toBeVisible({timeout:15_000});
+    };
     const notices = players.map(player => player.getByRole('status', {name:'Arena hazard'}));
     for (const notice of notices) await expect(notice).toHaveText('');
     let hostCues = 0;
@@ -52,8 +57,8 @@ test('the online rooftop warns both players before each hazard and clears the wa
       if (message === 'East walkway failing') {
         await expect.poll(() => warningSamples(guest)).toHaveLength(2);
         for (const player of players) await expect.poll(() => breakawayPans(player)).toHaveLength(1);
-        await guest.reload();
-        await expect(notices[1]!).toHaveText(message, {timeout:15000});
+        await reloadGuest();
+        await expect(notices[1]!).toHaveText(message);
         await guest.bringToFront();
         await guest.locator('canvas').press('KeyX');
         expect(await warningSamples(guest)).toHaveLength(0);
@@ -67,7 +72,7 @@ test('the online rooftop warns both players before each hazard and clears the wa
     const [west,east] = await breakawayPans(host);
     expect(west! * east!).toBeLessThan(0);
     await expect.poll(() => warningSamples(guest)).toEqual([{wave:'sine',state:'running'}, {wave:'sine',state:'running'}]);
-    await guest.reload();
+    await reloadGuest();
     await expect(notices[1]!).toHaveText('Sudden death · Crosswind');
     await guest.bringToFront();
     await guest.locator('canvas').press('KeyX');

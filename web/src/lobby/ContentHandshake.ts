@@ -19,7 +19,7 @@ export class ContentHandshake {
 
   constructor(private socket: WebSocket, private publish: (state: LoadState) => void) {}
 
-  async ready(prepareGraphics = true) {
+  async ready() {
     if (this.timer !== undefined) return;
     if (!supportsPhysics()) { this.finish(physicsUnsupported); return; }
     const attempt = ++this.attempt;
@@ -29,11 +29,11 @@ export class ContentHandshake {
     try {
       const [content, arena] = await Promise.all([loadSkyline(pending.signal), import('../online/OnlineMatch')]);
       if (attempt !== this.attempt || this.socket.readyState !== WebSocket.OPEN) return;
-      const graphics = prepareGraphics ? new arena.PreparedArena() : undefined;
+      const graphics = new arena.PreparedArena();
       this.arena?.graphics?.dispose();
-      await graphics?.prepare(content, pending.signal);
+      await graphics.prepare(content, pending.signal);
       if (attempt !== this.attempt || this.socket.readyState !== WebSocket.OPEN) {
-        graphics?.dispose();
+        graphics.dispose();
         return;
       }
       this.arena = {View: arena.default, content, graphics};
