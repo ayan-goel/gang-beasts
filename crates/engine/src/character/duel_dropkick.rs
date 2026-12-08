@@ -30,9 +30,19 @@ impl Duel {
             let Some(forward) = vector![direction.x, 0., direction.z].try_normalize(1e-4) else {
                 continue;
             };
-            fighter.kick.set_launch_heading(forward);
+            fighter
+                .kick
+                .set_launch_heading(forward, fighter.walking.movement_intent());
             // The running lunge leaves the deck under its own power. A kick from
             // an existing jump keeps its vertical velocity.
+            if fighter.kick.flipping() {
+                self.pitch_in_air(
+                    id,
+                    forward.cross(&Vector::y()) * rules.flip_pitch_rad_s,
+                    Vector::zeros(),
+                );
+                continue;
+            }
             let boost = if running {
                 forward * rules.running_boost_m_s + Vector::y() * rules.running_lift_m_s
             } else {

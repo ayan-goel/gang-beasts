@@ -415,3 +415,50 @@ fn ordered_airborne_taps_slide_on_touchdown_and_clear_on_release() {
     assert_eq!(slide[..=ground], normal[..=ground]);
     assert!(normal[ground + 8] - slide[ground + 8] > 0.2);
 }
+
+#[test]
+fn a_grounded_kick_hold_then_jump_turns_the_fighter_over_and_kicks_upward() {
+    let run = |held_ticks, advancing, cancel| {
+        let mut game = facing(6., 0.);
+        let id = FighterId::First;
+        game.set_kick(id, true);
+        for _ in 0..held_ticks {
+            game.step();
+        }
+        if advancing {
+            game.set_input(id, [0., -1.], false).unwrap();
+        }
+        game.set_jump(id, true);
+        if cancel {
+            game.clear_jump(id);
+        }
+        let mut power = None;
+        let mut min_up = 1_f32;
+        let mut foot_height = 0_f32;
+        for _ in 0..60 {
+            game.step();
+            let f = &game.fighters[0];
+            if let Some(direction) = f.kick.flip_strike_direction() {
+                assert!(direction.y > 0.8);
+                if let Some((_, scale)) = f.kick.drop_attack() {
+                    power = Some(scale);
+                }
+            }
+            let chest = &game.world.bodies[f.bodies[BodyPart::Chest.index()]];
+            min_up = min_up.min((chest.rotation() * Vector::y()).y);
+            let foot = &game.world.bodies[f.bodies[BodyPart::LeftFoot.index()]];
+            foot_height = foot_height.max(foot.translation().y - chest.translation().y);
+        }
+        (power, min_up, foot_height)
+    };
+    let (power, up, height) = run(30, false, false);
+    assert_eq!(power, Some(1.));
+    assert!(
+        up < -0.45 && height > 0.15,
+        "chest up {up}, foot over chest {height}"
+    );
+    let forward = run(30, true, false).0.unwrap();
+    assert!(forward < power.unwrap());
+    assert_eq!(run(18, false, false).0, None);
+    assert_eq!(run(30, false, true).0, None);
+}

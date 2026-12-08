@@ -121,10 +121,15 @@ impl ContactFrame {
                 let heading = self.0[attacker as usize][BodyPart::Chest.index()].forward();
                 // The belly can face backwards as it rolls past horizontal. Keep the
                 // launch heading for its shove; ordinary strikes follow the chest.
+                let counter = fighter
+                    .kick
+                    .flip_strike_direction()
+                    .filter(|_| source == StrikeSource::Dropkick);
                 let push = fighter
                     .headbutt
                     .flop_heading()
                     .filter(|_| source == StrikeSource::BellyFlop)
+                    .or(counter)
                     .unwrap_or_else(|| {
                         vector![heading.x, 0., heading.z]
                             .try_normalize(1e-4)
@@ -134,6 +139,12 @@ impl ContactFrame {
                     [None; FighterId::ALL.len()];
                 // Several striking colliders can land together. Count one hit per opponent.
                 let limbs: &[BodyPart] = match source {
+                    StrikeSource::Dropkick if counter.is_some() => &[
+                        BodyPart::LeftFoot,
+                        BodyPart::RightFoot,
+                        BodyPart::LeftShin,
+                        BodyPart::RightShin,
+                    ],
                     StrikeSource::Dropkick => &[
                         BodyPart::LeftFoot,
                         BodyPart::RightFoot,
@@ -171,7 +182,8 @@ impl ContactFrame {
                         }
                         let index = region.index();
                         let struck = self.0[defender as usize][index];
-                        let Some(speed) = closing_speed(pair, first, heading, striker, struck)
+                        let Some(speed) =
+                            closing_speed(pair, first, counter.unwrap_or(heading), striker, struck)
                         else {
                             continue;
                         };

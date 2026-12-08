@@ -80,7 +80,11 @@ impl Duel {
             {
                 self.fighters[who as usize].walking.clear_jump_input();
             } else {
-                self.fighters[who as usize].walking.set_jump(held);
+                let fighter = &mut self.fighters[who as usize];
+                if pressed && fighter.walking.state.feet.contains(&true) {
+                    fighter.kick.prepare_flip();
+                }
+                fighter.walking.set_jump(held);
             }
         }
     }

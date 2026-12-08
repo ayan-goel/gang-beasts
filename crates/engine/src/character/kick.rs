@@ -36,6 +36,9 @@ pub(super) struct DropRules {
     pub forward_boost_m_s: f32,
     pub acceleration_m_s: f32,
     slide_landing_m_s: f32,
+    flip_hold_ticks: u8,
+    pub flip_pitch_rad_s: f32,
+    advancing_flip_multiplier: f32,
     pub lean_rad_s: f32,
     pub landing_impulse_n_s: f32,
     pub miss_damage_per_n_s: f32,
@@ -73,12 +76,14 @@ enum DiveKind {
     Charged,
     Running,
     DropSlide,
+    Flip { advancing: bool },
 }
 
 impl DiveKind {
     fn multiplier(self, rules: DropRules) -> f32 {
         match self {
-            Self::Normal | Self::DropSlide => 1.,
+            Self::Normal | Self::DropSlide | Self::Flip { advancing: false } => 1.,
+            Self::Flip { advancing: true } => rules.advancing_flip_multiplier,
             Self::Charged => rules.charged_multiplier,
             Self::Running => rules.running_multiplier,
         }
@@ -106,6 +111,7 @@ pub(super) struct Kick {
     slide_left: u8,
     slide_attack: Option<u64>,
     winding_run: bool,
+    flip_buffer: u8,
     spent_jump: bool,
     dive: Option<Dive>,
     kick_tap: Tap,
@@ -163,6 +169,9 @@ impl Kick {
             || !(0.0..=3.).contains(&d.forward_boost_m_s)
             || !(0.1..=5.).contains(&d.acceleration_m_s)
             || !(0.5..=8.).contains(&d.slide_landing_m_s)
+            || !(20..=45).contains(&d.flip_hold_ticks)
+            || !(6.0..=18.).contains(&d.flip_pitch_rad_s)
+            || !(0.2..=1.).contains(&d.advancing_flip_multiplier)
             || !(0.0..=10.).contains(&d.lean_rad_s)
             || !(1.0..=100.).contains(&d.landing_impulse_n_s)
             || !(0.0..=2.).contains(&d.miss_damage_per_n_s)
@@ -181,6 +190,7 @@ impl Kick {
             slide_left: 0,
             slide_attack: None,
             winding_run: false,
+            flip_buffer: 0,
             spent_jump: false,
             dive: None,
             kick_tap: Tap::default(),
@@ -209,7 +219,15 @@ impl Kick {
         }
     }
 
+    pub fn prepare_flip(&mut self) {
+        if self.held && self.charge >= self.rules.drop.flip_hold_ticks && self.dive.is_none() {
+            // Allow the jump impulse to lift the soles clear of the contact manifold.
+            self.flip_buffer = self.rules.chamber_ticks;
+        }
+    }
+
     pub fn clear_jump(&mut self) {
+        self.flip_buffer = 0;
         self.release_drop_slide();
         self.jump_tap = Tap::default();
     }
@@ -244,6 +262,7 @@ impl Kick {
         self.held = held;
         if !held {
             self.release_drop_slide();
+            self.flip_buffer = 0;
             self.winding_run = false;
             self.slide_left = 0;
             self.charge = 0;
@@ -332,14 +351,28 @@ impl Kick {
             .is_some_and(|d| d.kind == DiveKind::Running)
     }
 
+    pub fn flipping(&self) -> bool {
+        self.dive
+            .as_ref()
+            .is_some_and(|d| matches!(d.kind, DiveKind::Flip { .. }))
+    }
+
+    pub fn flip_strike_direction(&self) -> Option<Vector<Real>> {
+        let dive = self.dive.as_ref().filter(|_| self.flipping())?;
+        Some((dive.launch_heading? + Vector::y() * 2.).normalize())
+    }
+
     pub fn launching(&self) -> bool {
         self.dive.as_ref().is_some_and(|d| d.age == 1)
     }
 
-    pub fn set_launch_heading(&mut self, heading: Vector<Real>) {
+    pub fn set_launch_heading(&mut self, heading: Vector<Real>, movement: Vector<Real>) {
         if let Some(dive) = &mut self.dive {
             // The torso rotates feet-first during flight, so retain the takeoff direction.
             dive.launch_heading = Some(heading);
+            if let DiveKind::Flip { advancing } = &mut dive.kind {
+                *advancing = heading.dot(&movement) > 0.25;
+            }
         }
     }
 
@@ -421,6 +454,8 @@ impl Kick {
             self.charge = self.charge.saturating_add(1);
         }
         let drop = self.rules.drop;
+        let flip = airborne && self.flip_buffer > 0;
+        self.flip_buffer = self.flip_buffer.saturating_sub(1);
         let retap = (self.charge >= drop.hold_ticks)
             .then(|| self.retap_kind())
             .flatten();
@@ -439,11 +474,19 @@ impl Kick {
                 d.kind = kind;
             }
             d.age = d.age.saturating_add(1);
-        } else if (running || air_kick) && !self.spent_jump && *stamina >= drop.extra_stamina {
+        } else if (flip || running || air_kick)
+            && !self.spent_jump
+            && *stamina >= drop.extra_stamina
+        {
             *stamina -= drop.extra_stamina;
             self.spent_jump = true;
             self.winding_run = false;
             self.slide_left = 0;
+            if flip {
+                // The priming stomp may have already hit. The jumping counter is a new strike.
+                self.attack = hands.allocate_attack();
+                self.flip_buffer = 0;
+            }
             self.dive = Some(Dive {
                 age: 1,
                 attack: self.attack,
@@ -451,7 +494,9 @@ impl Kick {
                 launch_heading: None,
                 can_accelerate: true,
                 boost_requested: false,
-                kind: if running {
+                kind: if flip {
+                    DiveKind::Flip { advancing: false }
+                } else if running {
                     DiveKind::Running
                 } else {
                     retap.unwrap_or(DiveKind::Normal)
