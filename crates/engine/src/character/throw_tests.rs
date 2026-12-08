@@ -130,3 +130,40 @@ fn an_overhead_throw_follows_the_releasing_hand_relative_to_its_support() {
         assert!((bonus.y - game.combat.throw.upward_speed_m_s).abs() < 0.001);
     }
 }
+
+#[test]
+fn power_throw_can_land_a_physical_followup_headbutt() {
+    let (owner, target) = (FighterId::First, FighterId::Second);
+    for follow_up in [false, true] {
+        let mut game = super::lift_tests::encounter();
+        let start = pelvis(&game, target);
+        game.set_lift(owner, true);
+        for _ in 0..14 {
+            game.step();
+        }
+        assert!(pelvis(&game, target).y > start.y + 0.075);
+        assert!(
+            [Hand::Left, Hand::Right]
+                .into_iter()
+                .all(|h| game.grip(owner, h).is_some())
+        );
+        for hand in [Hand::Left, Hand::Right] {
+            game.set_hand(owner, hand, false);
+        }
+        if follow_up {
+            game.set_headbutt(owner, true);
+            game.set_headbutt(owner, false);
+        }
+        let mut hit = false;
+        for _ in 0..24 {
+            game.step();
+            hit |= game.hits().iter().any(|h| {
+                h.attacker == owner
+                    && h.defender == target
+                    && h.source == crate::StrikeSource::Headbutt
+                    && h.damage > 0.
+            });
+        }
+        assert_eq!(hit, follow_up);
+    }
+}

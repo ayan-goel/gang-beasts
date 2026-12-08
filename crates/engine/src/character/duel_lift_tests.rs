@@ -1,6 +1,6 @@
 use crate::{BodyPart, Duel, FighterId, Hand, PhysicsConfig};
 
-fn encounter() -> Duel {
+pub(super) fn encounter() -> Duel {
     let owner = FighterId::First;
     let mut duel = Duel::new(PhysicsConfig::default()).unwrap();
     duel.set_input(owner, [-0.5, -1.], false).unwrap();
