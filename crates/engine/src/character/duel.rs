@@ -286,8 +286,8 @@ impl Duel {
                 &mut self.hits,
             );
         }
-        self.settle_aerial_strikes();
-        self.resolve_health();
+        let landing_damage = self.settle_aerial_strikes();
+        self.resolve_health(landing_damage);
         self.react_to_hits();
         self.knockdown_outcomes();
         self.score_round();

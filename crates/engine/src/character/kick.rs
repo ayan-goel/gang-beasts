@@ -58,7 +58,6 @@ pub(super) struct Kick {
     slide_left: u8,
     spent_jump: bool,
     dive: Option<Dive>,
-    pub miss_damage: f32,
 }
 
 impl Kick {
@@ -121,7 +120,6 @@ impl Kick {
             slide_left: 0,
             spent_jump: false,
             dive: None,
-            miss_damage: 0.,
         })
     }
 
@@ -150,7 +148,6 @@ impl Kick {
         self.age = 0;
         self.dive = None;
         self.spent_jump = false;
-        self.miss_damage = 0.;
     }
 
     fn leg(&self) -> [BodyPart; 3] {
@@ -203,22 +200,20 @@ impl Kick {
         self.dive.as_ref().is_some_and(|d| d.age == 1)
     }
 
-    pub fn land_or_hit(&mut self, landed: bool, impulse: f32, hit: bool) -> bool {
-        if let Some(dive) = &mut self.dive {
-            dive.hit |= hit;
-            if landed {
-                if !dive.hit {
-                    self.miss_damage = ((impulse - self.rules.drop.landing_impulse_n_s)
-                        * self.rules.drop.miss_damage_per_n_s)
-                        .clamp(0., 50.);
-                }
-                let missed = !dive.hit;
-                self.dive = None;
-                self.age = self.rules.chamber_ticks + self.rules.extend_ticks;
-                return missed;
-            }
+    /// A missed landing opens recovery even when the collision was too gentle to cost health.
+    pub fn land_or_hit(&mut self, landed: bool, impulse: f32, hit: bool) -> Option<f32> {
+        let dive = self.dive.as_mut()?;
+        dive.hit |= hit;
+        if !landed {
+            return None;
         }
-        false
+        let missed = !dive.hit;
+        self.dive = None;
+        self.age = self.rules.chamber_ticks + self.rules.extend_ticks;
+        missed.then(|| {
+            ((impulse - self.rules.drop.landing_impulse_n_s) * self.rules.drop.miss_damage_per_n_s)
+                .clamp(0., 50.)
+        })
     }
 
     pub fn strike(&self) -> Option<(BodyPart, u64, f32)> {

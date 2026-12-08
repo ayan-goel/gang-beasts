@@ -9,11 +9,10 @@ impl Duel {
         &self.changes
     }
 
-    pub(super) fn resolve_health(&mut self) {
+    pub(super) fn resolve_health(&mut self, mut damage: [f32; FighterId::ALL.len()]) {
         // All attackers complete contact resolution before anyone can lose control.
         self.hits
             .retain(|hit| self.vitals[hit.defender as usize].phase == Consciousness::Active);
-        let mut damage = [0.; FighterId::ALL.len()];
         for hit in &mut self.hits {
             let defender = hit.defender as usize;
             damage[defender] += hit.damage;
@@ -23,7 +22,6 @@ impl Duel {
         }
         for &id in self.fighter_ids() {
             let i = id as usize;
-            damage[i] += std::mem::take(&mut self.fighters[i].kick.miss_damage);
             if let Some(next) = self.vitals[i].advance(self.tick, damage[i], &self.health_rules) {
                 if next == Consciousness::KnockedOut {
                     self.release_hands(id);

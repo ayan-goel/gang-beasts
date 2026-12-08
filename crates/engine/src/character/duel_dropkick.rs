@@ -1,4 +1,4 @@
-use super::Duel;
+use super::{Duel, FighterId};
 use crate::{BodyPart, Consciousness, StrikeSource};
 use rapier3d::prelude::*;
 
@@ -52,7 +52,8 @@ impl Duel {
         }
     }
 
-    pub(super) fn settle_aerial_strikes(&mut self) {
+    pub(super) fn settle_aerial_strikes(&mut self) -> [f32; FighterId::ALL.len()] {
+        let mut self_damage = [0.; FighterId::ALL.len()];
         for &id in self.fighter_ids() {
             let i = id as usize;
             let fighter = &self.fighters[i];
@@ -62,6 +63,7 @@ impl Duel {
                 continue;
             }
             let mut impulse = 0.;
+            let mut head_impulse = 0.;
             for body in fighter.bodies {
                 let handle = self.world.bodies[body].colliders()[0];
                 for pair in self
@@ -81,25 +83,25 @@ impl Duel {
                     {
                         continue;
                     }
-                    impulse += pair.total_impulse_magnitude();
+                    let load = pair.total_impulse_magnitude();
+                    impulse += load;
+                    if body == fighter.bodies[BodyPart::Head.index()] {
+                        head_impulse += load;
+                    }
                 }
             }
             // A large surface impulse can end a dive against a wall as well as
             // the floor. Quiet foot support also ends a gentle landing.
             let supported =
                 !fighter.walking.jumping() && fighter.walking.state.feet.contains(&true);
-            if diving
-                && (supported
-                    || impulse >= fighter.headbutt.landing_impulse()
-                    || self.hits.iter().any(|hit| {
-                        hit.attacker == id
-                            && matches!(
-                                hit.source,
-                                StrikeSource::Headbutt | StrikeSource::BellyFlop
-                            )
-                    }))
-            {
-                self.fighters[i].headbutt.finish_dive();
+            if diving {
+                let hit = self.hits.iter().any(|h| {
+                    h.attacker == id
+                        && matches!(h.source, StrikeSource::Headbutt | StrikeSource::BellyFlop)
+                });
+                if hit || supported || impulse >= fighter.headbutt.landing_impulse() {
+                    self_damage[i] += self.fighters[i].headbutt.finish_dive(hit, head_impulse);
+                }
             }
             let Some(rules) = kick else { continue };
             let hit = self.hits.iter().any(|h| {
@@ -109,9 +111,11 @@ impl Duel {
             });
             let landed = !self.fighters[i].kick.launching()
                 && (impulse >= rules.landing_impulse_n_s || supported);
-            if self.fighters[i].kick.land_or_hit(landed, impulse, hit) {
+            if let Some(cost) = self.fighters[i].kick.land_or_hit(landed, impulse, hit) {
+                self_damage[i] += cost;
                 self.poise[i].tumble = u16::from(rules.recovery_ticks);
             }
         }
+        self_damage
     }
 }

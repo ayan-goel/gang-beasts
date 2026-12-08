@@ -25,6 +25,7 @@ struct Rules {
     flop_pitch_rad_s: f32,
     flop_forward_m_s: f32,
     dive_landing_impulse_n_s: f32,
+    miss_damage_per_n_s: f32,
     dive_multiplier: f32,
     /// Forward trunk velocity sought during the first strike ticks. Neck and
     /// chest pitch alone moved the head about 10 cm, so a headbutt only reached
@@ -110,6 +111,7 @@ impl Headbutt {
             || !(0.0..=3.).contains(&rules.flop_forward_m_s)
             || !(1.0..=3.).contains(&rules.dive_multiplier)
             || !(1.0..=100.).contains(&rules.dive_landing_impulse_n_s)
+            || !(0.0..=2.).contains(&rules.miss_damage_per_n_s)
             || !(0.0..=5.).contains(&rules.lunge_speed_m_s)
             || rules.lunge_ticks > rules.strike_ticks
             || !(0.0..=40.).contains(&rules.lunge_impulse_cap_n_s)
@@ -147,7 +149,7 @@ impl Headbutt {
                 self.followup = self.dive.is_none()
                     && self.tap_footing != Footing::Unsupported
                     && self.tap_footing == Footing::of(walking);
-            } else if self.age == 0 || self.age == self.duration() {
+            } else if self.dive.is_none() && (self.age == 0 || self.age == self.duration()) {
                 self.tap_footing = Footing::of(walking);
                 self.pending = true;
             }
@@ -198,16 +200,25 @@ impl Headbutt {
     }
 
     pub fn diving(&self) -> bool {
-        self.dive.is_some() && self.age > 0 && self.age <= self.strike_end()
+        self.dive.is_some()
     }
 
     pub fn landing_impulse(&self) -> f32 {
         self.rules.dive_landing_impulse_n_s
     }
 
-    pub fn finish_dive(&mut self) {
-        self.dive = None;
+    pub fn finish_dive(&mut self, hit: bool, head_impulse: f32) -> f32 {
+        // Only a missed head-first dive puts the attacker's head at risk.
+        let kind = self.dive.take().map(|dive| dive.kind);
+        let damage = match kind {
+            Some(DiveKind::Running | DiveKind::Charged) if !hit => ((head_impulse
+                - self.rules.dive_landing_impulse_n_s)
+                * self.rules.miss_damage_per_n_s)
+                .clamp(0., 50.),
+            _ => 0.,
+        };
         self.age = self.strike_end() + 1;
+        damage
     }
 
     pub fn dive_launch(&self) -> Option<(Vector<Real>, Vector<Real>)> {
@@ -269,9 +280,11 @@ impl Headbutt {
             self.charge += 1;
         } else if self.age > 0 && self.age < self.duration() {
             self.age += 1;
+        } else if self.diving() {
+            // The strike window and pose have ended, but a long fall still has a landing.
+            return;
         } else {
             self.age = 0;
-            self.dive = None;
             return;
         }
         if self.age == self.rules.windup_ticks && self.held {

@@ -230,6 +230,7 @@ fn a_running_jump_carries_a_held_headbutt_head_first_into_the_defender() {
         }
         assert_eq!(dive, expect_dive);
         if dive {
+            assert_eq!(game.vitals(id).health, 100.);
             assert!(head_lead > 0.25, "head led hips by {head_lead} m");
             assert_eq!(hits.len(), 1, "hits {hits:?}");
             assert_eq!(hits[0].source, crate::StrikeSource::Headbutt);
@@ -274,6 +275,13 @@ fn a_midair_tap_then_hold_launches_one_head_first_strike_without_a_run_up() {
                 scale = scale.max(damage_scale);
             }
             hits.extend_from_slice(game.hits());
+        }
+        if !hits.is_empty() {
+            assert_eq!(
+                game.vitals(id).health,
+                100.,
+                "a connected headbutt must not charge a miss on landing"
+            );
         }
         (head_lead, scale, hits)
     };
@@ -336,6 +344,7 @@ fn a_belly_flop_shoves_on_torso_contact_and_scores_one_light_hit() {
             }
         }
         assert!(tucked_forward);
+        assert_eq!(game.vitals(attacker).health, 100.);
         (hits, outward_speed)
     };
     for head_first in [true, false] {
@@ -352,4 +361,50 @@ fn a_belly_flop_shoves_on_torso_contact_and_scores_one_light_hit() {
         );
     }
     assert!(trial(3., true, false).0.is_empty());
+}
+
+#[test]
+fn a_missed_diving_headbutt_can_concuss_the_attacker_on_a_head_first_landing() {
+    let id = FighterId::First;
+    // The earlier running dive lands on other limbs. The later pitch and the
+    // charged dive drive the head into the same flat floor.
+    for (running, delay, head_first) in [(true, 4, false), (true, 16, true), (false, 4, true)] {
+        let mut game = facing_fighters(8.);
+        if running {
+            game.set_input(id, [0., -1.], true).unwrap();
+            for _ in 0..40 {
+                game.step();
+            }
+        }
+        game.set_jump(id, true);
+        for _ in 0..delay {
+            game.step();
+        }
+        game.set_headbutt(id, true);
+        if !running {
+            game.set_jump(id, false);
+            game.set_headbutt(id, false);
+            game.step();
+            game.set_headbutt(id, true);
+        }
+        let mut dived = false;
+        for _ in 0..100 {
+            game.step();
+            dived |= game.fighters[0].headbutt.diving();
+            assert!(game.hits().is_empty());
+        }
+        assert!(dived);
+        assert_eq!(game.vitals(FighterId::Second).health, 100.);
+        assert_eq!(game.vitals(id).knockouts, u32::from(head_first));
+        if head_first {
+            assert_eq!(game.vitals(id).phase, crate::Consciousness::KnockedOut);
+            for _ in 0..240 {
+                game.step();
+            }
+            assert_eq!(game.vitals(id).phase, crate::Consciousness::Active);
+            assert_eq!(game.vitals(id).knockouts, 1);
+        } else {
+            assert_eq!(game.vitals(id).health, 100.);
+        }
+    }
 }

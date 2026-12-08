@@ -104,7 +104,7 @@ fn losing_consciousness_releases_only_outgoing_grips_without_changing_body_state
     // Set the remaining health directly: incidental punches while the two walk
     // together now land reliably, so their damage is not a fixed quantity.
     d.vitals[1].health = 30.;
-    d.resolve_health();
+    d.resolve_health([0.; FighterId::ALL.len()]);
     assert_eq!(d.vitals(victim).phase, Consciousness::KnockedOut);
     assert!(d.grip(victim, Hand::Left).is_none());
     assert!(d.grip(FighterId::First, Hand::Left).is_some());
