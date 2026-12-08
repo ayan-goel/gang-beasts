@@ -34,6 +34,7 @@ pub(super) struct DropRules {
     extra_stamina: f32,
     leg_pitch: [f32; 3],
     pub forward_boost_m_s: f32,
+    pub acceleration_m_s: f32,
     pub lean_rad_s: f32,
     pub landing_impulse_n_s: f32,
     pub miss_damage_per_n_s: f32,
@@ -87,6 +88,8 @@ struct Dive {
     attack: u64,
     hit: bool,
     kind: DiveKind,
+    boost_heading: Option<Vector<Real>>,
+    boost_requested: bool,
 }
 
 pub(super) struct Kick {
@@ -154,6 +157,7 @@ impl Kick {
             || !(1..=90).contains(&d.recovery_ticks)
             || !(0.0..=100.).contains(&d.extra_stamina)
             || !(0.0..=3.).contains(&d.forward_boost_m_s)
+            || !(0.1..=5.).contains(&d.acceleration_m_s)
             || !(0.0..=10.).contains(&d.lean_rad_s)
             || !(1.0..=100.).contains(&d.landing_impulse_n_s)
             || !(0.0..=2.).contains(&d.miss_damage_per_n_s)
@@ -220,6 +224,7 @@ impl Kick {
     }
 
     pub fn clear(&mut self) {
+        self.clear_acceleration();
         self.kick_tap = Tap::default();
         self.clear_jump();
         self.winding_run = false;
@@ -298,6 +303,36 @@ impl Kick {
         self.dive.as_ref().is_some_and(|d| d.age == 1)
     }
 
+    pub fn set_launch_heading(&mut self, heading: Vector<Real>) {
+        if let Some(dive) = &mut self.dive {
+            // The torso rotates feet-first during flight, so retain the takeoff direction.
+            dive.boost_heading = Some(heading);
+        }
+    }
+
+    pub fn request_acceleration(&mut self) {
+        if let Some(dive) = &mut self.dive {
+            dive.boost_requested = dive.age <= self.rules.drop.strike_ticks && !dive.hit;
+        }
+    }
+
+    pub fn clear_acceleration(&mut self) {
+        if let Some(dive) = &mut self.dive {
+            dive.boost_requested = false;
+        }
+    }
+
+    pub fn take_acceleration(&mut self) -> Option<Vector<Real>> {
+        let dive = self.dive.as_mut()?;
+        if std::mem::take(&mut dive.boost_requested) {
+            return dive
+                .boost_heading
+                .take()
+                .map(|v| v * self.rules.drop.acceleration_m_s);
+        }
+        None
+    }
+
     /// A missed landing opens recovery even when the collision was too gentle to cost health.
     pub fn land_or_hit(&mut self, landed: bool, impulse: f32, hit: bool) -> Option<f32> {
         let dive = self.dive.as_mut()?;
@@ -364,6 +399,8 @@ impl Kick {
                 age: 1,
                 attack: self.attack,
                 hit: false,
+                boost_heading: None,
+                boost_requested: false,
                 kind: if running {
                     DiveKind::Running
                 } else if charged {

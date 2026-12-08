@@ -29,20 +29,24 @@ impl Duel {
         self.fighters[who as usize].kick.clear();
     }
     pub fn set_headbutt(&mut self, who: FighterId, held: bool) {
+        let pressed = held && !self.vitals[who as usize].button_held(WakeButton::Headbutt);
         self.vitals[who as usize].wake_input(WakeButton::Headbutt, held);
         if !held {
             self.pulls[who as usize].handstand = false;
         }
-        if !held
-            || (self.accepts_input(who)
-                && self.fighters[who as usize].walking.state.recovery_strength == 0.)
-        {
-            let fighter = &mut self.fighters[who as usize];
+        let active = self.accepts_input(who);
+        let fighter = &mut self.fighters[who as usize];
+        if pressed && active && fighter.kick.drop_rules().is_some() {
+            if !fighter.walking.state.feet.contains(&true) {
+                fighter.kick.request_acceleration();
+            }
+        } else if !held || (pressed && active && fighter.walking.state.recovery_strength == 0.) {
             fighter.headbutt.input(held, &fighter.walking);
         }
     }
     pub fn clear_headbutt(&mut self, who: FighterId) {
         self.vitals[who as usize].cancel_wake_input(WakeButton::Headbutt);
+        self.fighters[who as usize].kick.clear_acceleration();
         self.fighters[who as usize].headbutt.clear_input();
         self.pulls[who as usize].handstand = false;
     }

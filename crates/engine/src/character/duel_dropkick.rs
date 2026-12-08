@@ -6,12 +6,18 @@ impl Duel {
     pub(super) fn drive_dropkicks(&mut self) {
         for &id in self.fighter_ids() {
             let i = id as usize;
-            let fighter = &self.fighters[i];
+            let fighter = &mut self.fighters[i];
             let Some(rules) = fighter.kick.drop_rules() else {
                 continue;
             };
             self.poise[i].tumble = self.poise[i].tumble.max(2);
             if !fighter.kick.launching() {
+                if let Some(boost) = fighter.kick.take_acceleration() {
+                    for handle in fighter.bodies {
+                        let body = &mut self.world.bodies[handle];
+                        body.set_linvel(*body.linvel() + boost, true);
+                    }
+                }
                 continue;
             }
             let chest = &self.world.bodies[fighter.bodies[BodyPart::Chest.index()]];
@@ -24,6 +30,7 @@ impl Duel {
             let Some(forward) = vector![direction.x, 0., direction.z].try_normalize(1e-4) else {
                 continue;
             };
+            fighter.kick.set_launch_heading(forward);
             // The running lunge leaves the deck under its own power. A kick from
             // an existing jump keeps its vertical velocity.
             let boost = if running {

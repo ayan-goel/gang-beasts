@@ -322,3 +322,50 @@ fn a_sustained_running_kick_leaves_the_deck_once_and_release_cancels_the_windup(
         }
     }
 }
+
+#[test]
+fn a_midair_headbutt_accelerates_the_existing_dropkick_once() {
+    fn flight(press: bool, repeat: bool, cancel: bool) -> Vector<Real> {
+        let mut game = facing(5., 0.);
+        let id = FighterId::First;
+        game.set_jump(id, true);
+        game.set_jump(id, false);
+        for _ in 0..5 {
+            game.step();
+        }
+        game.set_kick(id, true);
+        for _ in 0..12 {
+            game.step();
+            if game.fighters[0].kick.drop_attack().is_some()
+                && !game.fighters[0].walking.state.feet.contains(&true)
+            {
+                break;
+            }
+        }
+        let attack = game.fighters[0].kick.drop_attack().unwrap();
+        let hip = game.fighters[0].bodies[BodyPart::Pelvis.index()];
+        let start = *game.world.bodies[hip].translation();
+        for tick in 0..8 {
+            if press && (tick == 0 || repeat) {
+                game.set_headbutt(id, true);
+                game.set_headbutt(id, false);
+                if cancel {
+                    game.clear_headbutt(id);
+                }
+            }
+            game.step();
+            assert_eq!(game.fighters[0].kick.drop_attack(), Some(attack));
+            assert_eq!(game.fighters[0].headbutt.attack_id, 0);
+        }
+        game.world.bodies[hip].translation() - start
+    }
+    let ordinary = flight(false, false, false);
+    let boosted = flight(true, false, false);
+    assert!(
+        (ordinary.z - boosted.z) > 0.20,
+        "{ordinary:?} to {boosted:?}"
+    );
+    assert!((ordinary.y - boosted.y).abs() < 0.03);
+    assert_eq!(boosted, flight(true, true, false));
+    assert_eq!(ordinary, flight(true, false, true));
+}
