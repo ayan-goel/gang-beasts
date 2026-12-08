@@ -270,3 +270,55 @@ fn stale_or_partially_released_dropkick_chords_cannot_charge() {
         assert_eq!(charged, release_jump && pause == 2);
     }
 }
+
+#[test]
+fn a_sustained_running_kick_leaves_the_deck_once_and_release_cancels_the_windup() {
+    let id = FighterId::First;
+    for (release, stop) in [(false, false), (true, false), (false, true)] {
+        let mut game = Duel::skyline(crate::PhysicsConfig::default()).unwrap();
+        for _ in 0..60 {
+            game.step();
+        }
+        game.set_input(id, [0., -1.], true).unwrap();
+        for _ in 0..42 {
+            game.step();
+        }
+        let hip = game.fighters[0].bodies[BodyPart::Pelvis.index()];
+        game.set_kick(id, true);
+        let mut start = None;
+        let mut height = 0_f32;
+        let mut distance = 0_f32;
+        for tick in 1..=145 {
+            if tick == 50 {
+                if release {
+                    game.set_kick(id, false);
+                }
+                if stop {
+                    game.set_input(id, [0., -1.], false).unwrap();
+                }
+            }
+            game.step();
+            let pos = *game.world.bodies[hip].translation();
+            let kick = &game.fighters[0].kick;
+            if kick.launching() && kick.running_dive() {
+                assert!(
+                    start.is_none() && (60..=80).contains(&tick),
+                    "launch at {tick}"
+                );
+                assert!(kick.drop_attack().unwrap().1 > 1.45);
+                start = Some(pos);
+            }
+            if let Some(origin) = start {
+                height = height.max(pos.y - origin.y);
+                distance = distance.max(origin.z - pos.z);
+            }
+        }
+        assert_eq!(start.is_some(), !release && !stop);
+        if start.is_some() {
+            assert!(
+                height > 0.2 && distance > 1.,
+                "height {height}, travel {distance}"
+            );
+        }
+    }
+}

@@ -25,6 +25,10 @@ pub(super) struct DropRules {
     chord_slop_ticks: u8,
     retap_ticks: u8,
     charged_multiplier: f32,
+    running_hold_ticks: u8,
+    running_multiplier: f32,
+    pub running_boost_m_s: f32,
+    pub running_lift_m_s: f32,
     strike_ticks: u8,
     pub recovery_ticks: u8,
     extra_stamina: f32,
@@ -61,11 +65,28 @@ impl Tap {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DiveKind {
+    Normal,
+    Charged,
+    Running,
+}
+
+impl DiveKind {
+    fn multiplier(self, rules: DropRules) -> f32 {
+        match self {
+            Self::Normal => 1.,
+            Self::Charged => rules.charged_multiplier,
+            Self::Running => rules.running_multiplier,
+        }
+    }
+}
+
 struct Dive {
     age: u8,
     attack: u64,
     hit: bool,
-    charged: bool,
+    kind: DiveKind,
 }
 
 pub(super) struct Kick {
@@ -77,6 +98,7 @@ pub(super) struct Kick {
     attack: u64,
     charge: u8,
     slide_left: u8,
+    winding_run: bool,
     spent_jump: bool,
     dive: Option<Dive>,
     kick_tap: Tap,
@@ -124,6 +146,10 @@ impl Kick {
             || !(1..=6).contains(&d.chord_slop_ticks)
             || !(d.chord_slop_ticks..=20).contains(&d.retap_ticks)
             || !(1.0..=2.0).contains(&d.charged_multiplier)
+            || !(30..=90).contains(&d.running_hold_ticks)
+            || !(d.charged_multiplier..=3.0).contains(&d.running_multiplier)
+            || !(0.1..=5.).contains(&d.running_boost_m_s)
+            || !(0.1..=4.5).contains(&d.running_lift_m_s)
             || !(1..=90).contains(&d.strike_ticks)
             || !(1..=90).contains(&d.recovery_ticks)
             || !(0.0..=100.).contains(&d.extra_stamina)
@@ -144,6 +170,7 @@ impl Kick {
             attack: 0,
             charge: 0,
             slide_left: 0,
+            winding_run: false,
             spent_jump: false,
             dive: None,
             kick_tap: Tap::default(),
@@ -186,6 +213,7 @@ impl Kick {
         self.pending |= held && !self.held && self.age == 0 && self.dive.is_none();
         self.held = held;
         if !held {
+            self.winding_run = false;
             self.slide_left = 0;
             self.charge = 0;
         }
@@ -194,6 +222,7 @@ impl Kick {
     pub fn clear(&mut self) {
         self.kick_tap = Tap::default();
         self.clear_jump();
+        self.winding_run = false;
         self.slide_left = 0;
         self.held = false;
         self.charge = 0;
@@ -226,19 +255,25 @@ impl Kick {
         velocity: Vector<Real>,
     ) {
         let rules = &self.rules.slide;
+        let relative = velocity - Vector::from(walking.state.support_velocity);
+        let speed = relative.dot(&walking.movement_intent());
+        let planted = walking.state.feet.contains(&true);
+        // The slide spends the approach speed. Allow the next planted foot to launch it.
+        self.winding_run &= walking.running()
+            && !walking.jumping()
+            && self.charge < self.rules.drop.running_hold_ticks + 6;
         if self.held
             && self.age > 0
             && self.age <= self.rules.chamber_ticks
             && self.charge >= rules.hold_ticks - 1
             && walking.running()
             && !walking.jumping()
-            && walking.state.feet.contains(&true)
+            && planted
+            && speed >= rules.minimum_speed_m_s
         {
-            let relative = velocity - Vector::from(walking.state.support_velocity);
-            if relative.dot(&walking.movement_intent()) >= rules.minimum_speed_m_s {
-                self.slide_left = rules.duration_ticks;
-                self.age = self.rules.chamber_ticks + self.rules.extend_ticks + 1;
-            }
+            self.winding_run = true;
+            self.slide_left = rules.duration_ticks;
+            self.age = self.rules.chamber_ticks + self.rules.extend_ticks + 1;
         }
     }
 
@@ -246,20 +281,17 @@ impl Kick {
         self.dive
             .as_ref()
             .filter(|d| d.age <= self.rules.drop.strike_ticks)
-            .map(|d| {
-                (
-                    d.attack,
-                    if d.charged {
-                        self.rules.drop.charged_multiplier
-                    } else {
-                        1.
-                    },
-                )
-            })
+            .map(|d| (d.attack, d.kind.multiplier(self.rules.drop)))
     }
 
     pub fn drop_rules(&self) -> Option<DropRules> {
         self.dive.as_ref().map(|_| self.rules.drop)
+    }
+
+    pub fn running_dive(&self) -> bool {
+        self.dive
+            .as_ref()
+            .is_some_and(|d| d.kind == DiveKind::Running)
     }
 
     pub fn launching(&self) -> bool {
@@ -274,11 +306,7 @@ impl Kick {
             return None;
         }
         let missed = !dive.hit;
-        let multiplier = if dive.charged {
-            self.rules.drop.charged_multiplier
-        } else {
-            1.
-        };
+        let multiplier = dive.kind.multiplier(self.rules.drop);
         self.dive = None;
         self.age = self.rules.chamber_ticks + self.rules.extend_ticks;
         missed.then(|| {
@@ -314,25 +342,35 @@ impl Kick {
         }
         let drop = self.rules.drop;
         let charged = self.charge >= drop.hold_ticks && self.charged_chord();
-        if let Some(d) = &mut self.dive {
-            // The first tap can already launch an ordinary dropkick. Keep its attack ID and takeoff impulse.
-            d.charged |= charged && !d.hit && d.age <= drop.retap_ticks;
-            d.age = d.age.saturating_add(1);
-        } else if airborne
+        // A stride can briefly leave both feet unsupported. Launch from the next
+        // foot plant after the windup, while the original run and kick are still held.
+        let running =
+            self.winding_run && self.charge >= drop.running_hold_ticks && feet.contains(&true);
+        let air_kick = airborne
             && self.charge == drop.hold_ticks
             && self.age > 0
-            && (self.age <= self.rules.chamber_ticks || charged)
-            && !self.spent_jump
-            && *stamina >= drop.extra_stamina
-        {
-            // The ordinary kick has already paid for its chamber. Upgrade that attack once per takeoff.
+            && (self.age <= self.rules.chamber_ticks || charged);
+        if let Some(d) = &mut self.dive {
+            if charged && !d.hit && d.age <= drop.retap_ticks && d.kind == DiveKind::Normal {
+                d.kind = DiveKind::Charged;
+            }
+            d.age = d.age.saturating_add(1);
+        } else if (running || air_kick) && !self.spent_jump && *stamina >= drop.extra_stamina {
             *stamina -= drop.extra_stamina;
             self.spent_jump = true;
+            self.winding_run = false;
+            self.slide_left = 0;
             self.dive = Some(Dive {
                 age: 1,
                 attack: self.attack,
                 hit: false,
-                charged,
+                kind: if running {
+                    DiveKind::Running
+                } else if charged {
+                    DiveKind::Charged
+                } else {
+                    DiveKind::Normal
+                },
             });
             self.age = 0;
         }

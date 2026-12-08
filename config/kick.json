@@ -8,6 +8,7 @@
   },
   "drop": {
     "hold_ticks": 3, "chord_slop_ticks": 2, "retap_ticks": 12, "charged_multiplier": 1.45, "strike_ticks": 34, "recovery_ticks": 23, "extra_stamina": 9,
+    "running_hold_ticks": 60, "running_multiplier": 1.7, "running_boost_m_s": 2.8, "running_lift_m_s": 3.5,
     "leg_pitch": [1.44, -0.12, 0.2], "forward_boost_m_s": 1.45,
     "lean_rad_s": 3.8, "landing_impulse_n_s": 12, "miss_damage_per_n_s": 0.31
   }

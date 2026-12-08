@@ -15,17 +15,23 @@ impl Duel {
                 continue;
             }
             let chest = &self.world.bodies[fighter.bodies[BodyPart::Chest.index()]];
-            let direction = chest.rotation() * -Vector::z();
+            let running = fighter.kick.running_dive();
+            let direction = if running {
+                fighter.walking.movement_intent()
+            } else {
+                chest.rotation() * -Vector::z()
+            };
             let Some(forward) = vector![direction.x, 0., direction.z].try_normalize(1e-4) else {
                 continue;
             };
-            // One bounded push preserves the run-up. Rotating around the center of
-            // mass brings both feet forward without giving the jump extra height.
-            self.pitch_in_air(
-                id,
-                forward.cross(&Vector::y()) * rules.lean_rad_s,
-                forward * rules.forward_boost_m_s,
-            );
+            // The running lunge leaves the deck under its own power. A kick from
+            // an existing jump keeps its vertical velocity.
+            let boost = if running {
+                forward * rules.running_boost_m_s + Vector::y() * rules.running_lift_m_s
+            } else {
+                forward * rules.forward_boost_m_s
+            };
+            self.pitch_in_air(id, forward.cross(&Vector::y()) * rules.lean_rad_s, boost);
         }
     }
 
