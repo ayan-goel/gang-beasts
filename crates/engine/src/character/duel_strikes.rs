@@ -24,6 +24,11 @@ impl Duel {
                 let chest = fighter.bodies[BodyPart::Chest.index()];
                 let shoulder = self.shoulder(id, hand);
                 let target = match fighter.aim[hand as usize] {
+                    Some(aim) if aim.rear => {
+                        let foe = &self.fighters[aim.fighter as usize];
+                        self.world.bodies[foe.bodies[aim.region.index()]].position()
+                            * aim.local_point
+                    }
                     Some(aim) => {
                         let foe = &self.fighters[aim.fighter as usize];
                         let head =
@@ -59,10 +64,12 @@ impl Duel {
                     }
                     None => continue,
                 };
-                let fist = fighter.bodies[hand.body().index()];
+                let rear = fighter.aim[hand as usize].is_some_and(|aim| aim.rear);
+                let part = if rear { hand.parts()[1] } else { hand.body() };
+                let fist = fighter.bodies[part.index()];
                 let body = &self.world.bodies[fist];
                 let mut reach = target - body.center_of_mass();
-                if self.lifting[i] || fighter.walking.crouching_tiger {
+                if !rear && (self.lifting[i] || fighter.walking.crouching_tiger) {
                     reach.y = reach.y.max(0.6 * reach.x.hypot(reach.z));
                 }
                 let Some(dir) = reach.try_normalize(1e-3) else {

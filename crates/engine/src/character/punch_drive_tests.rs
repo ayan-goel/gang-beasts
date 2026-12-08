@@ -137,3 +137,18 @@ fn lift_raises_a_free_hand_strike_even_without_a_target() {
     let (normal, raised) = (apex(false), apex(true));
     assert!(raised > normal + 0.05, "plain {normal}, raised {raised}");
 }
+
+#[test]
+fn an_opponent_close_behind_can_be_hit_by_a_rear_elbow() {
+    let mut landed = false;
+    for gap in [-0.28, -0.34, -0.4, -0.46] {
+        for hand in [Hand::Left, Hand::Right] {
+            let mut game = facing(gap, 0.);
+            let hits = tap(&mut game, hand);
+            landed |= hits
+                .iter()
+                .any(|hit| hit.direction[2] > 0.5 && hit.damage > 0.);
+        }
+    }
+    assert!(landed);
+}

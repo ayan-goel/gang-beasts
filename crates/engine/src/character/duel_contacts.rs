@@ -30,7 +30,11 @@ impl StrikeSource {
             Self::Punch(side) => {
                 let state = fighter.hands.state(side);
                 (state.phase == HandPhase::Strike).then_some((
-                    side.body(),
+                    if fighter.aim[side as usize].is_some_and(|aim| aim.rear) {
+                        side.parts()[1]
+                    } else {
+                        side.body()
+                    },
                     state.attack_id,
                     fighter.hands.punch_strength(side),
                 ))
@@ -123,6 +127,14 @@ impl ContactFrame {
                     continue;
                 };
                 let heading = self.0[attacker as usize][BodyPart::Chest.index()].forward();
+                let heading = if source
+                    .hand()
+                    .is_some_and(|h| fighter.aim[h as usize].is_some_and(|a| a.rear))
+                {
+                    -heading
+                } else {
+                    heading
+                };
                 // The belly can face backwards as it rolls past horizontal. Keep the
                 // launch heading for its shove; ordinary strikes follow the chest.
                 let counter = fighter

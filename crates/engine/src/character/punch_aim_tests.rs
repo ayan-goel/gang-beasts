@@ -70,6 +70,13 @@ fn visible_reachable_targets_rank_by_alignment_distance_and_stable_slot() {
         &mut game,
         &[(1, hand, [0., 0., 0.32]), (2, hand, [0., 0., -1.1])],
     );
+    assert!(select(&game, Hand::Left).unwrap().rear);
+    targets(
+        &mut game,
+        &[(1, hand, [0., 0., 0.32]), (2, hand, [0., 0., -0.45])],
+    );
+    assert!(!select(&game, Hand::Left).unwrap().rear);
+    targets(&mut game, &[(1, hand, [0., 0., 0.70])]);
     assert!(select(&game, Hand::Left).is_none());
     targets(&mut game, &[(1, hand, [0.42, 0., -0.14])]);
     assert!(select(&game, Hand::Left).is_none());
