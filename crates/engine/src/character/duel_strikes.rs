@@ -52,11 +52,18 @@ impl Duel {
                         }
                     }
                     // No opponent in reach: keep the original swing untouched.
+                    None if fighter.walking.crouching_tiger => {
+                        shoulder + self.level_forward(id) * 0.5 + Vector::y() * 0.35
+                    }
                     None => continue,
                 };
                 let fist = fighter.bodies[hand.body().index()];
                 let body = &self.world.bodies[fist];
-                let Some(dir) = (target - body.center_of_mass()).try_normalize(1e-3) else {
+                let mut reach = target - body.center_of_mass();
+                if fighter.walking.crouching_tiger {
+                    reach.y = reach.y.max(0.6 * reach.x.hypot(reach.z));
+                }
+                let Some(dir) = reach.try_normalize(1e-3) else {
                     continue;
                 };
                 // Add speed toward the target only; never brake a fist already moving

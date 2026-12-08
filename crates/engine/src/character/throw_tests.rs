@@ -169,6 +169,37 @@ fn power_throw_can_land_a_physical_followup_headbutt() {
 }
 
 #[test]
+fn crouching_tiger_retracts_the_head_and_allows_an_upward_punch() {
+    let owner = FighterId::First;
+    let mut game = facing(3., 0.);
+    let head = game.fighters[0].bodies[BodyPart::Head.index()];
+    let hip = game.fighters[0].bodies[BodyPart::Pelvis.index()];
+    let initial = game.world.bodies[head].translation() - game.world.bodies[hip].translation();
+    game.set_jump(owner, true);
+    game.set_headbutt(owner, true);
+    game.set_kick(owner, true);
+    for _ in 0..24 {
+        game.step();
+    }
+    let crouch = game.world.bodies[head].translation() - game.world.bodies[hip].translation();
+    assert!(game.fighters[0].walking.crouching_tiger);
+    assert!(crouch.z > initial.z + 0.04, "{initial:?} -> {crouch:?}");
+    let fist = game.fighters[0].bodies[Hand::Left.body().index()];
+    let start = game.world.bodies[fist].translation().y;
+    game.set_hand(owner, Hand::Left, true);
+    game.set_hand(owner, Hand::Left, false);
+    let mut rise = 0.0_f32;
+    for _ in 0..18 {
+        game.step();
+        rise = rise.max(game.world.bodies[fist].translation().y - start);
+    }
+    assert!(rise > 0.08, "rise {rise}");
+    game.clear_kick(owner);
+    game.step();
+    assert!(!game.fighters[0].walking.crouching_tiger);
+}
+
+#[test]
 fn lowering_a_held_fighter_slams_only_on_a_surface_impact() {
     let (owner, target) = (FighterId::First, FighterId::Second);
     for release in [false, true] {

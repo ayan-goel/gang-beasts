@@ -56,6 +56,7 @@ pub(super) struct WalkingController {
     step_approach: super::step_approach::StepApproach,
     reversal: super::reversal::ReversalBrake,
     jump: super::jump::Jump,
+    pub crouching_tiger: bool,
     recovery: super::recovery::Recovery,
     stumbled: bool,
     sampled_motion: bool,
@@ -78,6 +79,7 @@ impl WalkingController {
             step_approach: Default::default(),
             reversal: Default::default(),
             jump: Default::default(),
+            crouching_tiger: false,
             recovery: Default::default(),
             stumbled: false,
             sampled_motion: false,
@@ -131,6 +133,7 @@ impl WalkingController {
     pub fn reset(&mut self) {
         self.recovery = Default::default();
         self.jump = Default::default();
+        self.crouching_tiger = false;
         self.run_takeoff = None;
         self.step_approach = Default::default();
         self.intent = Vector::zeros();
@@ -361,7 +364,9 @@ impl WalkingController {
             self.config.braking_ticks,
         );
         let intent = self.intent * (1.0 - reversal_weight);
-        let speed = if self.running {
+        let speed = if self.crouching_tiger {
+            self.config.walk_speed_m_s * 0.18
+        } else if self.running {
             self.config.run_speed_m_s
         } else {
             self.config.walk_speed_m_s

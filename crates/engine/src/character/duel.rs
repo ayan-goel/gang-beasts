@@ -195,6 +195,7 @@ impl Duel {
                     fighter.hands.set_targeted(hand, aim.is_some());
                 }
             }
+            self.update_tiger_stance(id);
             self.apply_limp_damping(id);
             let stoop = self.wants_stoop(id);
             self.fighters[id as usize].hands.stoop = stoop;

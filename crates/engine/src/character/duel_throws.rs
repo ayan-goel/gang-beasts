@@ -13,6 +13,7 @@ const IMPACT_PARTS: [BodyPart; 5] = [
 #[derive(Default, Copy, Clone)]
 pub(super) struct ThrowState {
     pub lower: bool,
+    tiger_chord_held: bool,
     flip_target: Option<FighterId>,
     flip_ticks: u8,
     crossing: Option<(Vector<Real>, u8)>,
@@ -37,6 +38,33 @@ impl ThrowState {
 }
 
 impl Duel {
+    pub(super) fn update_tiger_stance(&mut self, owner: FighterId) {
+        let i = owner as usize;
+        let held = [WakeButton::Jump, WakeButton::Kick, WakeButton::Headbutt]
+            .into_iter()
+            .all(|button| self.vitals[i].button_held(button));
+        let was_held = std::mem::replace(&mut self.throws[i].tiger_chord_held, held);
+        let fighter = &mut self.fighters[i];
+        if !held {
+            fighter.walking.crouching_tiger = false;
+        } else if !was_held
+            && fighter.walking.state.feet.contains(&true)
+            && !fighter.walking.jumping()
+            && fighter.kick.drop_rules().is_none()
+            && !fighter.headbutt.diving()
+            && fighter.walking.state.recovery_strength == 0.
+            && ![Hand::Left, Hand::Right]
+                .into_iter()
+                .any(|h| self.grips.attached(owner, h))
+        {
+            // Resolve the chord once after all input edges and before spending the jump.
+            fighter.walking.crouching_tiger = true;
+            fighter.walking.clear_jump_input();
+            fighter.kick.cancel();
+            fighter.headbutt.cancel();
+        }
+    }
+
     pub(super) fn drive_throws(&mut self) {
         for &owner in self.fighter_ids() {
             let i = owner as usize;

@@ -233,6 +233,19 @@ impl Fighter {
                 &mut targets,
             );
         }
+        if self.walking.crouching_tiger {
+            for (index, joint) in definition.joints.iter().enumerate() {
+                let pitch: f32 = match joint.child {
+                    BodyPart::Chest => 0.45,
+                    BodyPart::Head => -0.14,
+                    BodyPart::LeftThigh | BodyPart::RightThigh => 0.95,
+                    BodyPart::LeftShin | BodyPart::RightShin => -1.6,
+                    _ => continue,
+                };
+                let [min, max] = joint.angular_limits[0];
+                targets[index] = Rotation::from_euler_angles(pitch.clamp(min, max), 0., 0.);
+            }
+        }
         if pulling {
             let bracing = [Hand::Left, Hand::Right].map(|h| {
                 attached[h as usize]
