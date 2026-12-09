@@ -109,7 +109,7 @@ def cuff(mesh, side):
 
 def build(light=False):
     mesh = SuitMesh()
-    skin_surface(mesh,field,weights,step=.056 if light else .04)
+    skin_surface(mesh,field,weights,step=.060 if light else .04)
     for side in (-1,1):
         cuff(mesh,side)
         x, y = .020+side*.107, 1.46+side*.007

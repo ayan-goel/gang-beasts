@@ -75,8 +75,7 @@ test('the online menu honors the saved quality and switches fighter detail in pl
       const mesh = scene?.getObjectByName('RoofCrew') as import('three').SkinnedMesh | undefined;
       return (mesh?.geometry.index?.count ?? 0) / 3;
     });
-    await expect.poll(triangles).toBeGreaterThan(4000);
-    expect(await triangles()).toBeLessThan(5500);
+    await expect.poll(triangles).toBe(4712);
     await host.locator('canvas').press('Escape');
     const choice = host.getByLabel('Graphics');
     await expect(choice).toHaveValue('low');
