@@ -72,6 +72,7 @@ export class FixtureScene {
   private frameSeconds = 0;
   beginLocalPlay?: () => void;
   private reducedScenery = false;
+  private paceSoftwareFrames = false;
   private softwareContext?: WebGL2RenderingContext;
   get softwareRendering() { return this.softwareContext !== undefined; }
   private pendingDraw: WebGLSync | null = null;
@@ -143,7 +144,10 @@ export class FixtureScene {
       sun.shadow.normalBias = 0.03;
       this.scene.add(sun);
       const software = softwareGraphics(driver);
-      if (software && map) this.softwareContext = this.renderer.getContext() as WebGL2RenderingContext;
+      if (software && map) {
+        this.softwareContext = this.renderer.getContext() as WebGL2RenderingContext;
+        this.paceSoftwareFrames = !!options.online;
+      }
       // Warm the cheaper shaders before a software-rendered online match starts accepting timed inputs.
       const adaptive = new AdaptiveQuality(options.online && software && graphicsPreference() === 'auto' ? 2 : 0);
       const adapt = () => options.online || (software && graphicsPreference() === 'auto');
@@ -166,6 +170,7 @@ export class FixtureScene {
         applySkylineQuality(this.renderer, this.scene, sun, quality);
       };
       if (map && software && !options.online) this.beginLocalPlay = () => {
+        this.paceSoftwareFrames = true;
         // Start the countdown with room for audio and physics. A manual preset still takes precedence.
         if (graphicsPreference() === 'auto') {
           adaptive.step = 2;
@@ -387,7 +392,8 @@ export class FixtureScene {
       }
     }
     if (this.graphicsInterrupted) return;
-    const gl = this.softwareContext;
+    // Live animation can coalesce draws. A caller stepping poses for pixel readback needs each one.
+    const gl = this.paceSoftwareFrames ? this.softwareContext : undefined;
     if (gl && this.pendingDraw) {
       // A busy CPU renderer can block the browser's input and socket callbacks if draws stack up.
       // Keep sampling the latest match state while the previous draw finishes.
