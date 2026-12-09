@@ -5,6 +5,7 @@ import deckPrintUrl from './art/studio-deck.webp';
 import { recentBreakawayMount } from '../audio/breakawaySound';
 import type { SkylineContent } from '../lobby/content';
 import { createSceneRenderer } from './createSceneRenderer';
+import { AdaptiveQuality } from './AdaptiveQuality';
 import { GraphicsRecovery } from './GraphicsRecovery';
 import type { LandingEvent } from '../audio/landingSound';
 import { graphicsDriver, skylineQuality } from './skylineQuality';
@@ -65,6 +66,8 @@ export class FixtureScene {
   readonly groupCamera?: GroupCamera;
   private readonly practice?: PracticeTargetView;
   private readonly rig?: RagdollView | FighterSkin;
+  private adaptFrame?: (seconds: number) => void;
+  private reducedScenery = false;
   private modelRequest?: AbortController;
   private model?: THREE.Object3D;
   readonly contactNormals?: ContactNormals;
@@ -132,9 +135,25 @@ export class FixtureScene {
       sun.shadow.camera.bottom = -9;
       sun.shadow.normalBias = 0.03;
       this.scene.add(sun);
-      const applyQuality = () => applySkylineQuality(this.renderer, this.scene, sun,
-        skylineQuality(driver, window.devicePixelRatio, map ? graphicsPreference() : 'auto',
-          options.online ? this.container.clientWidth * this.container.clientHeight : undefined));
+      const adaptive = new AdaptiveQuality();
+      const applyQuality = () => {
+        const pixels = this.container.clientWidth * this.container.clientHeight;
+        const base = skylineQuality(driver, window.devicePixelRatio, map ? graphicsPreference() : 'auto',
+          options.online ? pixels : undefined);
+        const step = adaptive.step;
+        const quality = step ? {
+          pixelRatio: Math.min(base.pixelRatio * (step === 1 ? .75 : .5),
+            Math.sqrt((step === 1 ? 128000 : 57600) / Math.max(1, pixels))),
+          shadowSize: Math.min(base.shadowSize, 512), basic:true,
+        } : base;
+        this.renderer.shadowMap.enabled = step === 0;
+        this.reducedScenery = step === 2;
+        if (this.skyline) this.skyline.scenery.visible = !this.reducedScenery;
+        applySkylineQuality(this.renderer, this.scene, sun, quality);
+      };
+      if (options.online) this.adaptFrame = seconds => {
+        if (adaptive.observe(seconds, !document.hidden)) applyQuality();
+      };
       const refreshSize = () => {
         if (this.graphicsInterrupted) return;
         applyQuality();
@@ -145,7 +164,7 @@ export class FixtureScene {
         this.onGraphicsChange?.(lost);
       });
       if (map) {
-        this.unsubscribeGraphics = subscribeGraphics(() => { refreshSize(); this.refreshModel(); });
+        this.unsubscribeGraphics = subscribeGraphics(() => { adaptive.reset(); refreshSize(); this.refreshModel(); });
         this.refreshModel();
       }
       this.resizeObserver = new ResizeObserver(refreshSize);
@@ -191,6 +210,7 @@ export class FixtureScene {
       this.skyline.root.removeFromParent();
       disposeMeshes(this.skyline.root);
     }
+    next.scenery.visible = !this.reducedScenery;
     this.skyline = next;
     this.scene.add(next.root);
     this.arenaId = id;
@@ -281,6 +301,7 @@ export class FixtureScene {
   }
 
   renderSkyline(players: Float32Array[], props: Float32Array, match: MatchView, dt: number, owner?: Float32Array, follow?: number | null): boolean {
+    this.adaptFrame?.(dt);
     this.playerPoses = players;
     this.skyline!.update(props, match.hazard, dt, players, match);
     this.rig!.root.visible = match.visible[0]!;

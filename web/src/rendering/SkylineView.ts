@@ -36,6 +36,7 @@ const box = (width: number, height: number, depth: number, color: number) => {
 };
 export class SkylineView {
   readonly obstacles = new CameraObstacles();
+  readonly scenery = new THREE.Group();
   readonly root = new THREE.Group();
   private readonly objects: THREE.Mesh<THREE.BoxGeometry, THREE.MeshStandardMaterial>[];
   private readonly panels: { id: number; material: THREE.MeshStandardMaterial }[] = [];
@@ -102,7 +103,8 @@ export class SkylineView {
       details.attach(mesh);
       return mesh;
     });
-    dressDistrict(this.root, this.obstacles);
+    this.root.add(this.scenery);
+    dressDistrict(this.scenery, this.obstacles);
   }
   update(poses: Float32Array, hazard: MatchView['hazard']) {
     if (poses.length !== this.objects.length * 8) throw new Error('Invalid Skyline pose buffer');
