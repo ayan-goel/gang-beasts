@@ -27,7 +27,7 @@ def linear_channel(channel):
     return value / 12.92 if value <= .04045 else ((value + .055) / 1.055) ** 2.4
 
 
-def export():
+def export(light=False):
     rig = json.loads((ROOT / 'config/character.json').read_text())
     names = [body['part'] for body in rig['bodies']]
     anchors = {body['part']: body['position'] for body in rig['bodies']}
@@ -78,7 +78,7 @@ def export():
         return len(doc['accessors']) - 1
 
     palette = [tuple(map(linear_channel, bytes.fromhex(color))) for color in COLORS]
-    data, indices, closed_eyes = build().attributes(palette, names)
+    data, indices, closed_eyes = build(light).attributes(palette, names)
     attributes = {
         name: accessor(values, *FORMATS[name], ARRAY_BUFFER, bounds=name == 'POSITION')
         for name, values in data.items()
@@ -112,8 +112,9 @@ def export():
     length = 28 + len(metadata) + len(buffer)
     header = struct.pack('<4sIIII', b'glTF', 2, length, len(metadata), 0x4e4f534a)
     binary_header = struct.pack('<I4s', len(buffer), b'BIN\0')
-    (ROOT / 'assets/fighters/roof-crew.glb').write_bytes(header + metadata + binary_header + buffer)
+    (ROOT / 'assets/fighters' / ('roof-crew-light.glb' if light else 'roof-crew.glb')).write_bytes(header + metadata + binary_header + buffer)
 
 
 if __name__ == '__main__':
     export()
+    export(light=True)

@@ -37,6 +37,12 @@ export class SnapshotTimeline {
   delayTicks = 5;
   get size() { return this.entries.length; }
 
+  isSilent(now: number) {
+    const last = this.entries.at(-1);
+    // Prediction stops early to limit pose drift. A connection warning needs sustained silence.
+    return !!last && now - last.received >= 1000;
+  }
+
   push(frame: Snapshot, received: number): boolean {
     const last = this.entries.at(-1);
     const spacing = last ? (frame.tick - last.frame.tick) >>> 0 : 0;

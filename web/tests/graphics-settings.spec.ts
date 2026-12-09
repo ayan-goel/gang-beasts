@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/skylineTest';
 import type { DirectionalLight } from 'three';
 import { observeArenaMeshes } from './support/arenaMeshes';
 import { graphicsQuality } from './support/graphicsQuality';
@@ -65,21 +65,21 @@ test('changing graphics replaces the shadow target in place and retains the choi
   } finally { await practice.close(); }
 });
 
-test('online quality follows the renderer even with an old low preset', async ({page:host,browser}) => {
+test('the online menu honors the saved quality and switches fighter detail in place', async ({page:host,browser}) => {
   await host.addInitScript(() => localStorage.setItem('skyline.graphics.v1.preset','low'));
-  await gripMatch(host,browser,async (guest,start) => {
-    for (const player of [host,guest]) await observeArenaMeshes(player);
+  await gripMatch(host,browser,async (_guest,start) => {
+    await observeArenaMeshes(host);
     await start();
-    for (const player of [host,guest]) {
-      const expected = await player.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
-        const gl = canvas.getContext('webgl2')!;
-        const info = gl.getExtension('WEBGL_debug_renderer_info');
-        const software = info && /swiftshader|llvmpipe|softpipe|software rasterizer|basic render driver/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
-        const cpuRatio = Math.min(.75*Math.min(1,devicePixelRatio),Math.sqrt(230400/(canvas.clientWidth*canvas.clientHeight)));
-        return software ? {ratio:Number((Math.floor(cpuRatio*canvas.clientWidth)/canvas.clientWidth).toFixed(2)),shadow:512} : {ratio:Math.min(2,devicePixelRatio),shadow:2048};
-      });
-      await expect.poll(() => graphicsQuality(player)).toEqual(expected);
-      await expect(player.getByLabel('Graphics')).toHaveCount(0);
-    }
+    const triangles = () => host.evaluate(() => {
+      const scene = window.skylineScenes.map(ref => ref.deref()).find(s => s?.getObjectByName('RoofCrew'));
+      return scene?.getObjectsByProperty('name','RoofCrew').map(object =>
+        ((object as import('three').SkinnedMesh).geometry.index?.count ?? 0) / 3);
+    });
+    await expect.poll(triangles).toEqual([4712,4712]);
+    await host.locator('canvas').press('Escape');
+    const choice = host.getByLabel('Graphics');
+    await expect(choice).toHaveValue('low');
+    await choice.selectOption('high');
+    await expect.poll(triangles, {timeout:15000}).toEqual([9636,9636]);
   });
 });

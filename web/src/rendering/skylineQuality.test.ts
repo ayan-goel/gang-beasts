@@ -22,8 +22,8 @@ it('applies explicit choices before automatic driver selection and scales once',
   expect(skylineQuality('Apple GPU', .8, 'high').pixelRatio).toBe(.8);
 });
 
-it('keeps high online quality on hardware and bounds software rendering during network play', () => {
-  expect(skylineQuality('Apple M3 Pro', 2, 'online')).toEqual({pixelRatio:2, shadowSize:2048, basic:false});
-  expect(skylineQuality('SwiftShader', 2, 'online', 1280*720).pixelRatio).toBe(.5);
-  expect(skylineQuality('SwiftShader', 2, 'online')).toEqual({pixelRatio:.75, shadowSize:512, basic:true});
+it('honors online quality on hardware and bounds software rendering during network play', () => {
+  expect(skylineQuality('Apple M3 Pro', 2, 'high', 1280*720)).toEqual({pixelRatio:2, shadowSize:2048, basic:false});
+  expect(skylineQuality('SwiftShader', 2, 'auto', 1280*720).pixelRatio).toBe(.5);
+  expect(skylineQuality('SwiftShader', 2, 'auto')).toEqual({pixelRatio:.75, shadowSize:512, basic:true});
 });

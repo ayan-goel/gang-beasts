@@ -2,10 +2,9 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { RigDefinition } from '../src/game/rigDefinition';
 import { decodeSnapshot } from '../src/net/snapshot';
-import { GroupCamera } from '../src/rendering/GroupCamera';
 import { delayRelay } from './support/delayRelay';
 import { measureLink } from './support/measureLink';
-import { approachOpponent, gripMatch } from './support/gripMatch';
+import { approachOpponent, gripMatch, keyboardApproach } from './support/gripMatch';
 
 const rig: RigDefinition = JSON.parse(readFileSync(new URL('../../config/character.json',import.meta.url),'utf8'));
 
@@ -26,20 +25,6 @@ function observeHands(page: Page, hand: 0 | 1) {
     if (record.target && target === 0) record.released = true;
   }));
   return record;
-}
-
-function keyboardApproach(host: Page, positions: {dx: number; dz: number}) {
-  const [rx,rz] = new GroupCamera([]).movement(1,0);
-  const held = new Set<string>();
-  return async (stop: boolean) => {
-    const x = positions.dx*rx + positions.dz*rz, z = positions.dz*rx - positions.dx*rz;
-    const keys = new Set<string>();
-    // Quantize the direction to the nearest of eight keyboard headings in the initial camera view.
-    if (!stop && Math.abs(x) > Math.abs(z) * Math.tan(Math.PI/8)) keys.add(x > 0 ? 'KeyD' : 'KeyA');
-    if (!stop && Math.abs(z) > Math.abs(x) * Math.tan(Math.PI/8)) keys.add(z > 0 ? 'KeyS' : 'KeyW');
-    for (const key of held) if (!keys.has(key)) { await host.keyboard.up(key); held.delete(key); }
-    for (const key of keys) if (!held.has(key)) { await host.keyboard.down(key); held.add(key); }
-  };
 }
 
 async function checkGripAndPunch(host: Page, browser: Browser, hand: 0 | 1, regional = false) {

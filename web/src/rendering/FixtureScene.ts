@@ -5,11 +5,13 @@ import deckPrintUrl from './art/studio-deck.webp';
 import { recentBreakawayMount } from '../audio/breakawaySound';
 import type { SkylineContent } from '../lobby/content';
 import { createSceneRenderer } from './createSceneRenderer';
+import { AdaptiveQuality } from './AdaptiveQuality';
 import { GraphicsRecovery } from './GraphicsRecovery';
 import type { LandingEvent } from '../audio/landingSound';
-import { graphicsDriver, skylineQuality } from './skylineQuality';
+import { graphicsDriver, skylineQuality, softwareGraphics } from './skylineQuality';
 import { applySkylineQuality } from './applySkylineQuality';
 import { graphicsPreference, subscribeGraphics } from './graphicsPreference';
+import { loadFighterModel } from './fighter/loadFighterModel';
 import { FighterSkin } from './fighter/FighterSkin';
 import { ContactNormals } from './ContactNormals';
 import { observeCameraMotion } from './cameraMotion';
@@ -51,6 +53,7 @@ export class FixtureScene {
   get graphicsInterrupted() { return this.recovery?.interrupted ?? false; }
 
   private readonly resizeObserver?: ResizeObserver;
+  private readonly refreshSize?: () => void;
   private readonly unsubscribeMotion?: () => void;
   private readonly unsubscribeGraphics?: () => void;
   private readonly opponents: (RagdollView | FighterSkin)[] = [];
@@ -61,10 +64,20 @@ export class FixtureScene {
   private arenaName = 'Skyline rooftop';
   private deckPrint?: THREE.Texture;
   private stationSky?: THREE.Texture;
+  private readonly skyColor = new THREE.Color();
   readonly groupCamera?: GroupCamera;
   private readonly practice?: PracticeTargetView;
   private readonly rig?: RagdollView | FighterSkin;
-  private readonly model?: THREE.Object3D;
+  private adaptFrame?: (seconds: number) => void;
+  private frameSeconds = 0;
+  beginLocalPlay?: () => void;
+  private reducedScenery = false;
+  private paceSoftwareFrames = false;
+  private softwareContext?: WebGL2RenderingContext;
+  get softwareRendering() { return this.softwareContext !== undefined; }
+  private pendingDraw: WebGLSync | null = null;
+  private modelRequest?: AbortController;
+  private model?: THREE.Object3D;
   readonly contactNormals?: ContactNormals;
   private readonly joints?: JointOverlay;
 
@@ -130,19 +143,59 @@ export class FixtureScene {
       sun.shadow.camera.bottom = -9;
       sun.shadow.normalBias = 0.03;
       this.scene.add(sun);
-      const applyQuality = () => applySkylineQuality(this.renderer, this.scene, sun,
-        skylineQuality(driver, window.devicePixelRatio, options.online ? 'online' : map ? graphicsPreference() : 'auto',
-          this.container.clientWidth * this.container.clientHeight));
-      const refreshSize = () => {
+      const software = softwareGraphics(driver);
+      if (software && map) {
+        this.softwareContext = this.renderer.getContext() as WebGL2RenderingContext;
+        this.paceSoftwareFrames = !!options.online;
+      }
+      // Warm the cheaper shaders before a software-rendered online match starts accepting timed inputs.
+      const adaptive = new AdaptiveQuality(options.online && software && graphicsPreference() === 'auto' ? 2 : 0);
+      const adapt = () => options.online || (software && graphicsPreference() === 'auto');
+      const applyQuality = () => {
+        const pixels = this.container.clientWidth * this.container.clientHeight;
+        const base = skylineQuality(driver, window.devicePixelRatio, map ? graphicsPreference() : 'auto',
+          options.online ? pixels : undefined);
+        const step = adapt() ? adaptive.step : 0;
+        const quality = step ? {
+          pixelRatio: Math.min(base.pixelRatio * (step === 1 ? .75 : .5),
+            Math.sqrt((step === 1 ? 128000 : 57600) / Math.max(1, pixels))),
+          shadowSize: Math.min(base.shadowSize, 512), basic:true,
+        } : base;
+        this.renderer.shadowMap.enabled = step === 0;
+        this.reducedScenery = step === 2;
+        if (this.skyline) {
+          this.skyline.scenery.visible = !this.reducedScenery;
+          this.refreshSky();
+        }
+        applySkylineQuality(this.renderer, this.scene, sun, quality);
+      };
+      if (map && software && !options.online) this.beginLocalPlay = () => {
+        this.paceSoftwareFrames = true;
+        // Start the countdown with room for audio and physics. A manual preset still takes precedence.
+        if (graphicsPreference() === 'auto') {
+          adaptive.step = 2;
+          applyQuality();
+        }
+        this.beginLocalPlay = undefined;
+      };
+      if (map) this.adaptFrame = seconds => {
+        if (adapt() && adaptive.observe(seconds, !document.hidden)) applyQuality();
+      };
+      const refreshSize = this.refreshSize = () => {
         if (this.graphicsInterrupted) return;
         applyQuality();
         this.resize();
       };
       this.recovery = new GraphicsRecovery(this.renderer.domElement, !!options.online, lost => {
-        if (!lost) refreshSize();
+        if (lost) this.pendingDraw = null;
+        else refreshSize();
         this.onGraphicsChange?.(lost);
       });
-      if (map && !options.online) this.unsubscribeGraphics = subscribeGraphics(refreshSize);
+      if (map) {
+        // Keep the measured frame budget during a preference change so a mesh swap cannot restart expensive passes.
+        this.unsubscribeGraphics = subscribeGraphics(() => { refreshSize(); this.refreshModel(); });
+        this.refreshModel();
+      }
       this.resizeObserver = new ResizeObserver(refreshSize);
       this.resizeObserver.observe(container);
       refreshSize();
@@ -150,6 +203,21 @@ export class FixtureScene {
       this.dispose();
       throw error;
     }
+  }
+
+  private refreshModel() {
+    this.modelRequest?.abort();
+    const detailed = graphicsPreference() === 'high';
+    if (!this.model || this.model.userData.detailed === detailed) return;
+    const request = this.modelRequest = new AbortController();
+    void loadFighterModel(request.signal, detailed).then(model => {
+      if (request.signal.aborted) return;
+      this.model = model;
+      for (const fighter of [this.rig, ...this.opponents]) {
+        if (fighter instanceof FighterSkin) fighter.setGeometry(model);
+      }
+      this.invalidated = true;
+    }).catch(() => { /* Keep the loaded mesh if the alternate detail download fails. */ });
   }
 
   setArena(map: SkylineMap) {
@@ -171,6 +239,7 @@ export class FixtureScene {
       this.skyline.root.removeFromParent();
       disposeMeshes(this.skyline.root);
     }
+    next.scenery.visible = !this.reducedScenery;
     this.skyline = next;
     this.scene.add(next.root);
     this.arenaId = id;
@@ -178,12 +247,13 @@ export class FixtureScene {
     this.groupCamera?.setArena(next.obstacles,map);
     this.deckPrint?.dispose();
     this.deckPrint = floor;
-    this.scene.background = new THREE.Color(haze);
+    this.skyColor.set(haze);
+    this.scene.background = this.skyColor;
     this.stationSky?.dispose();
     this.stationSky = loader.load(isTour ? new URL(`./tour/art/${id}-sky.webp`,import.meta.url).href : stationSkyUrl, sky => {
       // A slow image from the last round must never replace the current arena's sky.
       if (this.stationSky === sky) {
-        this.scene.background = sky;
+        this.refreshSky();
         this.invalidated = true;
       }
     });
@@ -192,6 +262,12 @@ export class FixtureScene {
     this.renderer.setClearColor(haze);
     this.scene.fog = new THREE.FogExp2(haze,isTour ? .017 : .015);
     this.updateArenaLabel();
+  }
+
+  private refreshSky() {
+    // Three converts the panorama into six full-resolution faces on its first draw.
+    // The cheapest tier uses the map haze so that conversion cannot stall player input.
+    this.scene.background = this.stationSky?.image && !this.reducedScenery ? this.stationSky : this.skyColor;
   }
 
   private updateArenaLabel() {
@@ -226,7 +302,8 @@ export class FixtureScene {
     this.container = container;
     container.append(this.renderer.domElement);
     this.resizeObserver?.observe(container);
-    this.resize();
+    // The detached lobby had no viewport budget. Apply the arena's cap before its first full-size draw.
+    this.refreshSize?.();
   }
 
   addOpponent(definition: RigDefinition, color = '#24aeeb', kit = 1): void {
@@ -261,6 +338,7 @@ export class FixtureScene {
   }
 
   renderSkyline(players: Float32Array[], props: Float32Array, match: MatchView, dt: number, owner?: Float32Array, follow?: number | null): boolean {
+    this.frameSeconds += dt;
     this.playerPoses = players;
     this.skyline!.update(props, match.hazard, dt, players, match);
     this.rig!.root.visible = match.visible[0]!;
@@ -314,12 +392,27 @@ export class FixtureScene {
       }
     }
     if (this.graphicsInterrupted) return;
+    // Live animation can coalesce draws. A caller stepping poses for pixel readback needs each one.
+    const gl = this.paceSoftwareFrames ? this.softwareContext : undefined;
+    if (gl && this.pendingDraw) {
+      // A busy CPU renderer can block the browser's input and socket callbacks if draws stack up.
+      // Keep sampling the latest match state while the previous draw finishes.
+      if (gl.clientWaitSync(this.pendingDraw, 0, 0) === gl.TIMEOUT_EXPIRED) return;
+      gl.deleteSync(this.pendingDraw);
+      this.pendingDraw = null;
+    }
+    // Only presented frames count toward recovery when the driver is still drawing.
+    this.adaptFrame?.(this.frameSeconds);
+    this.frameSeconds = 0;
     this.renderer.render(this.scene, this.camera);
+    if (gl) this.pendingDraw = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     this.invalidated = false;
   }
 
   dispose(): void {
+    this.modelRequest?.abort();
     this.recovery?.dispose();
+    if (this.pendingDraw) this.softwareContext?.deleteSync(this.pendingDraw);
     this.resizeObserver?.disconnect();
     this.unsubscribeGraphics?.();
     this.unsubscribeMotion?.();

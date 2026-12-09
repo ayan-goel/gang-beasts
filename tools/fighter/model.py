@@ -107,17 +107,17 @@ def cuff(mesh, side):
             mesh.faces.extend([((lower[i],upper[i],lower[n]),paint),((lower[n],upper[i],upper[n]),paint)])
 
 
-def build():
+def build(light=False):
     mesh = SuitMesh()
-    skin_surface(mesh,field,weights)
+    skin_surface(mesh,field,weights,step=.060 if light else .04)
     for side in (-1,1):
         cuff(mesh,side)
         x, y = .020+side*.107, 1.46+side*.007
         front = -surface_radius((x,y,0),(0,0,-1))
         eye_start = len(mesh.points)
-        mesh.oval((x,y,front+.003),(.043,.051,.018),'head',INK,24)
+        mesh.oval((x,y,front+.003),(.043,.051,.018),'head',INK,16 if light else 24)
         glint_start = len(mesh.points)
-        mesh.oval((x-.012,y+.016,front-.013),(.010,.012,.004),'head',CREAM,16)
+        mesh.oval((x-.012,y+.016,front-.013),(.010,.012,.004),'head',CREAM,10 if light else 16)
         for i in range(eye_start, len(mesh.points)):
             (px,py,_), _ = mesh.points[i]
             # Flatten the original eye into a shallow arc and tuck its glint inside the head.

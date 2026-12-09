@@ -49,6 +49,7 @@ export function startDuel(container: HTMLElement, publish: (snapshot: DuelState)
   const duel = practice?.duel ?? (series ? LocalDuel.tour_match(configuration, series.seed, series.wins) : skyline ? LocalDuel.skyline_match(configuration) : new LocalDuel(configuration));
   const clock = new FixedClock();
   let frame = 0;
+  let simulationTimer: number | undefined;
   let scene: FixtureScene | undefined;
   let unbindOrbit: (() => void) | undefined;
   let unbind: (() => void) | undefined;
@@ -56,14 +57,16 @@ export function startDuel(container: HTMLElement, publish: (snapshot: DuelState)
   let hits: [number, number] = [0, 0];
   let latest: DuelHit | undefined;
   let previous = performance.now();
+  let lastDraw = previous;
   let solveMs = 1.5;
   let displayed = 0;
   let disposed = false;
-  const resetClock = () => { clock.clearDebt(); previous = performance.now(); };
+  const resetClock = () => { clock.clearDebt(); previous = lastDraw = performance.now(); };
   const dispose = () => {
     if (disposed) return;
     disposed = true;
     cancelAnimationFrame(frame);
+    window.clearInterval(simulationTimer);
     document.removeEventListener('visibilitychange', resetClock);
     unbindOrbit?.();
     try { unbind?.(); } finally { try { scene?.dispose(); } finally { duel.free(); } }
@@ -153,12 +156,12 @@ export function startDuel(container: HTMLElement, publish: (snapshot: DuelState)
       resetClock();
       snapshot();
     };
-    const animate = (now: number) => {
+    const update = (now: number, draw: boolean) => {
       // Paused poses only change when graphics are restored, assets load or the
       // viewport changes. Leave the renderer available to a second live client.
       if (renderer.graphicsInterrupted || document.hidden || (paused && !renderer.needsRedraw)) {
         previous = now;
-        frame = requestAnimationFrame(animate);
+        lastDraw = now;
         return;
       }
       const previousHit = latest;
@@ -181,7 +184,10 @@ export function startDuel(container: HTMLElement, publish: (snapshot: DuelState)
         match = next;
       }
       const previousPracticeStatus = practice?.status;
-      render((now - previous) / 1000);
+      if (draw) {
+        render((now - lastDraw) / 1000);
+        lastDraw = now;
+      }
       if (practice?.finished && !paused) {
         paused = true;
         inputs.forEach(input => input.clear());
@@ -192,8 +198,19 @@ export function startDuel(container: HTMLElement, publish: (snapshot: DuelState)
         snapshot();
         displayed = now;
       }
+    };
+    const animate = () => {
+      update(performance.now(), true);
       frame = requestAnimationFrame(animate);
     };
+    if (renderer.softwareRendering && skyline && !practice) {
+      // A software compositor can hold back animation frames while JavaScript is free.
+      // Keep the local match and its HUD progressing within the usual fixed-step budget.
+      simulationTimer = window.setInterval(() => {
+        const now = performance.now();
+        if (!paused && !document.hidden && !renderer.graphicsInterrupted && now - previous >= 50) update(now, false);
+      }, 50);
+    }
     render();
     snapshot();
     if (skyline) document.addEventListener('visibilitychange', resetClock);
@@ -201,6 +218,7 @@ export function startDuel(container: HTMLElement, publish: (snapshot: DuelState)
     return {
       toggle() {
         paused = !paused;
+        if (!paused) renderer.beginLocalPlay?.();
         if (paused) inputs.forEach(input => input.clear());
         else canvas.focus({ preventScroll: true });
         resetClock();

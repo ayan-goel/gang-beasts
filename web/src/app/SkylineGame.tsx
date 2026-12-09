@@ -47,7 +47,7 @@ export function SkylineGame() {
   const complete = match?.phase === 'match_results';
   const menu = !started || state?.paused || complete;
   const conditions = state?.conditions.map(c => c.phase) ?? [];
-  useMatchSound(match, started && !state?.paused, conditions, state);
+  useMatchSound(match, started && !state?.paused, conditions, state, 'local');
   useEffect(() => {
     if (!complete) return;
     const timer = window.setTimeout(() => location.replace('/'), 4500);

@@ -1,6 +1,7 @@
 import { expect, type Browser, type Page } from '@playwright/test';
 import { decodeSnapshot, type Snapshot } from '../../src/net/snapshot';
 import { buttons, quantizeDirection } from '../../src/net/inputFrame';
+import { GroupCamera } from '../../src/rendering/GroupCamera';
 import { releaseRoom } from './releaseRoom';
 
 export async function gripMatch(host: Page, browser: Browser, run: (guest: Page, start: () => Promise<void>) => Promise<void>) {
@@ -30,17 +31,12 @@ export async function gripMatch(host: Page, browser: Browser, run: (guest: Page,
   }
 }
 
-export async function approachOpponent(page: Page, hand: 0 | 1, onConnection?: (disconnect: () => void) => void) {
+export async function approachOpponent(page: Page, hand: 0 | 1) {
   let steering = true;
   const handButton = hand === 0 ? buttons.leftHand : buttons.rightHand;
   // Steer toward the opponent using the latest server positions. Hand buttons still come from the keyboard.
   await page.routeWebSocket(url => url.pathname === '/ws', client => {
     const server = client.connectToServer();
-    onConnection?.(() => {
-      // Close the network link with the canvas still focused and the physical key still down.
-      server.close({code:1000});
-      client.close({code:4012,reason:'Temporary outage'});
-    });
     let latest: Snapshot | undefined;
     server.onMessage(message => {
       if (Buffer.isBuffer(message) && message[0] === 2) latest = decodeSnapshot(message);
@@ -60,4 +56,18 @@ export async function approachOpponent(page: Page, hand: 0 | 1, onConnection?: (
     });
   });
   return () => { steering = false; };
+}
+
+export function keyboardApproach(host: Page, positions: {dx: number; dz: number}) {
+  const [rx,rz] = new GroupCamera([]).movement(1,0);
+  const held = new Set<string>();
+  return async (stop: boolean) => {
+    const x = positions.dx*rx + positions.dz*rz, z = positions.dz*rx - positions.dx*rz;
+    const keys = new Set<string>();
+    // Quantize the direction to the nearest of eight keyboard headings in the initial camera view.
+    if (!stop && Math.abs(x) > Math.abs(z) * Math.tan(Math.PI/8)) keys.add(x > 0 ? 'KeyD' : 'KeyA');
+    if (!stop && Math.abs(z) > Math.abs(x) * Math.tan(Math.PI/8)) keys.add(z > 0 ? 'KeyS' : 'KeyW');
+    for (const key of held) if (!keys.has(key)) { await host.keyboard.up(key); held.delete(key); }
+    for (const key of keys) if (!held.has(key)) { await host.keyboard.down(key); held.add(key); }
+  };
 }

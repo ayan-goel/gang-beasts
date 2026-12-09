@@ -1,5 +1,6 @@
 import type { PreparedArena } from './preparedArena';
 import { GraphicsUnavailable } from '../rendering/createSceneRenderer';
+import { GraphicsSelect } from '../app/GraphicsSelect';
 import { GripNotices } from '../app/GripNotices';
 import { MatchMenu, openMenuFromArena } from '../app/MatchMenu';
 import { StaminaMeter } from '../app/StaminaMeter';
@@ -12,7 +13,6 @@ import { SpectatorControls } from './SpectatorControls';
 import { hazardWarnings } from '../game/skylineHazards';
 import { arenaName, SeriesCard, stageWarning } from '../app/SeriesCard';
 import type { SkylineContent } from '../lobby/content';
-import type { StreamStatus } from './SnapshotTimeline';
 import { matchView, startRemoteScene } from './RemoteScene';
 import type { MatchFeed } from './MatchFeed';
 import './match.css';
@@ -34,7 +34,7 @@ interface Props {
 export default function OnlineMatch({feed, content, graphics, exit, wins = 3, highLatency, leaveError, leaving}: Props) {
   const container = useRef<HTMLDivElement>(null);
   const [match, setMatch] = useState(() => matchView(feed.latest!, content));
-  const [status, setStatus] = useState<StreamStatus>('buffering');
+  const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState('');
   const [menuPhase, setMenuPhase] = useState<string | null>(null);
   const [graphicsAttempt, setGraphicsAttempt] = useState(0);
@@ -43,11 +43,12 @@ export default function OnlineMatch({feed, content, graphics, exit, wins = 3, hi
   useLayoutEffect(() => { cameraChoice.current = choice; }, [choice]);
   useEffect(() => {
     setError('');
+    setWaiting(false);
     let stop: (() => void) | undefined;
     // A reconnect may start in an occluded tab where animation frames are suspended.
     // Mount the canvas and bind network input on the event loop before requesting its first draw.
     const timer = window.setTimeout(() => {
-      try { stop = startRemoteScene(container.current!, content, feed, setMatch, setStatus, cameraChoice, graphics?.take()); }
+      try { stop = startRemoteScene(container.current!, content, feed, setMatch, setWaiting, cameraChoice, graphics?.take()); }
       catch (failure) {
         setError(failure instanceof GraphicsUnavailable ? failure.message : 'Could not display the arena.');
         const scoreboard = () => { if (feed.latest) setMatch(matchView(feed.latest, content)); };
@@ -58,7 +59,7 @@ export default function OnlineMatch({feed, content, graphics, exit, wins = 3, hi
     }, 0);
     return () => { clearTimeout(timer); stop?.(); };
   }, [feed, content, graphics, graphicsAttempt]);
-  useMatchSound(match, status !== 'stalled' && !error, match.conditions, match);
+  useMatchSound(match, !waiting && !error, match.conditions, match);
   const names = feed.fighters.map(f => f.name);
   const spectator = canSpectate(match, feed.own);
   const name = arenaName(match.arena);
@@ -73,6 +74,7 @@ export default function OnlineMatch({feed, content, graphics, exit, wins = 3, hi
       setMenuPhase(null);
       container.current?.querySelector<HTMLCanvasElement>('canvas:not([inert])')?.focus({preventScroll:true});
     }}>
+      <GraphicsSelect />
       {spectator && <SpectatorControls names={names} visible={match.visible} target={followedFighter(match, feed.own, choice)}
         choose={slot => setChoice(slot === null ? null : {epoch:match.epoch, slot})}/>}
       <button className="match-menu-leave" onClick={exit} disabled={leaving}>Leave room</button>
@@ -97,7 +99,7 @@ export default function OnlineMatch({feed, content, graphics, exit, wins = 3, hi
       </>}
       {highLatency && <p>High network delay. Controls may feel delayed.</p>}
     </div>
-    {status === 'stalled' && !error && <p className="arena-connection" role="status">Waiting for the server…</p>}
+    {waiting && !error && <p className="arena-connection" role="status">Waiting for the server…</p>}
     {error && <div className="arena-connection"><p role="alert">{error}</p>
       <button onClick={() => setGraphicsAttempt(n => n + 1)}>Retry graphics</button>
       <button onClick={exit} disabled={leaving}>Leave room</button>

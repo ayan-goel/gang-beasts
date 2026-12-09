@@ -40,6 +40,7 @@ function bodyMaterial(obj: ArenaObject, p: StagePalette, texture?: Texture) {
 }
 
 export class TourView {
+  readonly scenery = new Group();
   readonly root = new Group();
   readonly obstacles = new CameraObstacles();
   private readonly objects: Group[] = [];
@@ -68,7 +69,8 @@ export class TourView {
       dressProp(group,obj,palette);
       this.objects.push(group);
     }
-    this.mobiles = dressSurroundings(this.root,palette);
+    this.root.add(this.scenery);
+    this.mobiles = dressSurroundings(this.scenery,palette);
     if (tour.water != null) {
       this.water = new ArenaWater(tour.water,palette.water,palette.haze,map.objects);
       this.root.add(this.water.mesh);
