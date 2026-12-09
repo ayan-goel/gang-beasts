@@ -1,7 +1,11 @@
 import type { GraphicsPreset } from './graphicsPreference';
 
+export function softwareGraphics(driver: string) {
+  return /swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render driver/i.test(driver);
+}
+
 export function skylineQuality(driver: string, deviceRatio: number, preset: GraphicsPreset = 'auto', viewportPixels?: number) {
-  const software = /swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render driver/i.test(driver);
+  const software = softwareGraphics(driver);
   // Software rasterization shares the CPU with input delivery. A high-resolution
   // shadow pass on each client can stall the next input past the server's hold deadline.
   const quality = preset === 'auto' ? (software ? 'low' : 'medium') : preset;

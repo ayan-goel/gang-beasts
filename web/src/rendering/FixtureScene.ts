@@ -8,7 +8,7 @@ import { createSceneRenderer } from './createSceneRenderer';
 import { AdaptiveQuality } from './AdaptiveQuality';
 import { GraphicsRecovery } from './GraphicsRecovery';
 import type { LandingEvent } from '../audio/landingSound';
-import { graphicsDriver, skylineQuality } from './skylineQuality';
+import { graphicsDriver, skylineQuality, softwareGraphics } from './skylineQuality';
 import { applySkylineQuality } from './applySkylineQuality';
 import { graphicsPreference, subscribeGraphics } from './graphicsPreference';
 import { loadFighterModel } from './fighter/loadFighterModel';
@@ -135,12 +135,15 @@ export class FixtureScene {
       sun.shadow.camera.bottom = -9;
       sun.shadow.normalBias = 0.03;
       this.scene.add(sun);
-      const adaptive = new AdaptiveQuality();
+      const software = softwareGraphics(driver);
+      // Warm the cheaper shaders before a software-rendered online match starts accepting timed inputs.
+      const adaptive = new AdaptiveQuality(options.online && software && graphicsPreference() === 'auto' ? 1 : 0);
+      const adapt = () => options.online || (software && graphicsPreference() === 'auto');
       const applyQuality = () => {
         const pixels = this.container.clientWidth * this.container.clientHeight;
         const base = skylineQuality(driver, window.devicePixelRatio, map ? graphicsPreference() : 'auto',
           options.online ? pixels : undefined);
-        const step = adaptive.step;
+        const step = adapt() ? adaptive.step : 0;
         const quality = step ? {
           pixelRatio: Math.min(base.pixelRatio * (step === 1 ? .75 : .5),
             Math.sqrt((step === 1 ? 128000 : 57600) / Math.max(1, pixels))),
@@ -151,8 +154,8 @@ export class FixtureScene {
         if (this.skyline) this.skyline.scenery.visible = !this.reducedScenery;
         applySkylineQuality(this.renderer, this.scene, sun, quality);
       };
-      if (options.online) this.adaptFrame = seconds => {
-        if (adaptive.observe(seconds, !document.hidden)) applyQuality();
+      if (map) this.adaptFrame = seconds => {
+        if (adapt() && adaptive.observe(seconds, !document.hidden)) applyQuality();
       };
       const refreshSize = () => {
         if (this.graphicsInterrupted) return;

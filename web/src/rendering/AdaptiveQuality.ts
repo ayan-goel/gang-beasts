@@ -1,6 +1,6 @@
 // Short dips include shader warm-up. Restoring detail needs longer evidence of headroom.
 export class AdaptiveQuality {
-  step = 0;
+  constructor(public step = 0) {}
   private slow = 0;
   private fast = 0;
 
