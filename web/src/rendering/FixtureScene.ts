@@ -164,7 +164,8 @@ export class FixtureScene {
         this.onGraphicsChange?.(lost);
       });
       if (map) {
-        this.unsubscribeGraphics = subscribeGraphics(() => { adaptive.reset(); refreshSize(); this.refreshModel(); });
+        // Keep the measured frame budget during a preference change so a mesh swap cannot restart expensive passes.
+        this.unsubscribeGraphics = subscribeGraphics(() => { refreshSize(); this.refreshModel(); });
         this.refreshModel();
       }
       this.resizeObserver = new ResizeObserver(refreshSize);

@@ -4,12 +4,8 @@ export class AdaptiveQuality {
   private slow = 0;
   private fast = 0;
 
-  reset() {
-    this.step = this.slow = this.fast = 0;
-  }
-
   observe(seconds: number, visible: boolean) {
-    if (!visible || seconds <= 0 || seconds > 1) {
+    if (!visible || seconds <= 0) {
       this.slow = this.fast = 0;
       return false;
     }
