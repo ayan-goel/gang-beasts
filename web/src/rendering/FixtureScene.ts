@@ -53,6 +53,7 @@ export class FixtureScene {
   get graphicsInterrupted() { return this.recovery?.interrupted ?? false; }
 
   private readonly resizeObserver?: ResizeObserver;
+  private readonly refreshSize?: () => void;
   private readonly unsubscribeMotion?: () => void;
   private readonly unsubscribeGraphics?: () => void;
   private readonly opponents: (RagdollView | FighterSkin)[] = [];
@@ -63,6 +64,7 @@ export class FixtureScene {
   private arenaName = 'Skyline rooftop';
   private deckPrint?: THREE.Texture;
   private stationSky?: THREE.Texture;
+  private readonly skyColor = new THREE.Color();
   readonly groupCamera?: GroupCamera;
   private readonly practice?: PracticeTargetView;
   private readonly rig?: RagdollView | FighterSkin;
@@ -156,7 +158,10 @@ export class FixtureScene {
         } : base;
         this.renderer.shadowMap.enabled = step === 0;
         this.reducedScenery = step === 2;
-        if (this.skyline) this.skyline.scenery.visible = !this.reducedScenery;
+        if (this.skyline) {
+          this.skyline.scenery.visible = !this.reducedScenery;
+          this.refreshSky();
+        }
         applySkylineQuality(this.renderer, this.scene, sun, quality);
       };
       if (map && software && !options.online) this.beginLocalPlay = () => {
@@ -170,7 +175,7 @@ export class FixtureScene {
       if (map) this.adaptFrame = seconds => {
         if (adapt() && adaptive.observe(seconds, !document.hidden)) applyQuality();
       };
-      const refreshSize = () => {
+      const refreshSize = this.refreshSize = () => {
         if (this.graphicsInterrupted) return;
         applyQuality();
         this.resize();
@@ -236,12 +241,13 @@ export class FixtureScene {
     this.groupCamera?.setArena(next.obstacles,map);
     this.deckPrint?.dispose();
     this.deckPrint = floor;
-    this.scene.background = new THREE.Color(haze);
+    this.skyColor.set(haze);
+    this.scene.background = this.skyColor;
     this.stationSky?.dispose();
     this.stationSky = loader.load(isTour ? new URL(`./tour/art/${id}-sky.webp`,import.meta.url).href : stationSkyUrl, sky => {
       // A slow image from the last round must never replace the current arena's sky.
       if (this.stationSky === sky) {
-        this.scene.background = sky;
+        this.refreshSky();
         this.invalidated = true;
       }
     });
@@ -250,6 +256,12 @@ export class FixtureScene {
     this.renderer.setClearColor(haze);
     this.scene.fog = new THREE.FogExp2(haze,isTour ? .017 : .015);
     this.updateArenaLabel();
+  }
+
+  private refreshSky() {
+    // Three converts the panorama into six full-resolution faces on its first draw.
+    // The cheapest tier uses the map haze so that conversion cannot stall player input.
+    this.scene.background = this.stationSky?.image && !this.reducedScenery ? this.stationSky : this.skyColor;
   }
 
   private updateArenaLabel() {
@@ -284,7 +296,8 @@ export class FixtureScene {
     this.container = container;
     container.append(this.renderer.domElement);
     this.resizeObserver?.observe(container);
-    this.resize();
+    // The detached lobby had no viewport budget. Apply the arena's cap before its first full-size draw.
+    this.refreshSize?.();
   }
 
   addOpponent(definition: RigDefinition, color = '#24aeeb', kit = 1): void {
