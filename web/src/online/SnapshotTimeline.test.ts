@@ -187,3 +187,14 @@ it('derives camera velocity from authoritative tick spacing and clears it on cut
   timeline.push(frame(6, -8, 2n), 41 * dt);
   expect(read(41 * dt)).toEqual([0, 0, 0]);
 });
+
+it('warns after one second of silence and clears only on a fresh snapshot', () => {
+  const timeline = new SnapshotTimeline();
+  timeline.push(frame(2, 0), 100);
+  expect(timeline.sample(400)?.status).toBe('stalled');
+  expect(timeline.isSilent(1099)).toBe(false);
+  expect(timeline.push(frame(2, 0), 1099)).toBe(false);
+  expect(timeline.isSilent(1100)).toBe(true);
+  timeline.push(frame(64, 1), 1120);
+  expect(timeline.isSilent(1120)).toBe(false);
+});

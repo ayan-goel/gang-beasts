@@ -1,7 +1,6 @@
 import type { MatchAudioState } from '../audio/MatchCues';
 import { fighterPhases, type FighterPhase } from '../game/fighterCondition';
 import { writeLinearVelocity, writePose } from './samplePose';
-import type { StreamStatus } from './SnapshotTimeline';
 import { bindRemoteControls } from './RemoteControls';
 import { FixtureScene } from '../rendering/FixtureScene';
 import type { MatchView } from '../rendering/SkylineView';
@@ -30,14 +29,14 @@ export function matchView(frame: Snapshot, content: SkylineContent): RemoteMatch
     hazard: t >= s.gust_tick ? 'gust' : t >= s.east_tick ? 'gust_warning' : t >= s.west_tick ? 'east_warning' : t >= s.warn_tick ? 'west_warning' : 'quiet'};
 }
 
-export function startRemoteScene(container: HTMLElement, content: SkylineContent, feed: MatchFeed, update: (match: RemoteMatch) => void, status: (value: StreamStatus) => void, choice: {readonly current: CameraChoice | null}, prepared?: FixtureScene) {
+export function startRemoteScene(container: HTMLElement, content: SkylineContent, feed: MatchFeed, update: (match: RemoteMatch) => void, setWaiting: (value: boolean) => void, choice: {readonly current: CameraChoice | null}, prepared?: FixtureScene) {
   const kit = feed.fighters[0]!.color;
   const scene = prepared ?? new FixtureScene(container, content.fighter, {online:true, map:content.map, model:content.model, kit, color:colors[kit]});
   const bodies = feed.fighters.map(() => new Float32Array(15*14));
   let arena = content.map;
   let objects = new Float32Array(8*arena.objects.length);
   let animation = 0, priorTime = performance.now(), prior: Snapshot | null = null, match: RemoteMatch | null = null;
-  let previousStatus: StreamStatus | undefined;
+  let previousWaiting = false;
   let unbind: (() => void) | undefined;
   try {
     prepared?.mountSkyline(container, colors[kit]!, kit);
@@ -61,7 +60,8 @@ export function startRemoteScene(container: HTMLElement, content: SkylineContent
         arena.objects.forEach(({id}, i) => {
           objects[i*8+7] = Number(writePose(sample, 65536+id, objects, i*8));
         });
-        if (sample.status !== previousStatus) { status(sample.status); previousStatus = sample.status; }
+        const waiting = feed.timeline.isSilent(now);
+        if (waiting !== previousWaiting) { setWaiting(waiting); previousWaiting = waiting; }
       }
       if (match) scene.renderSkyline(bodies, objects, match, (now-priorTime)/1000,
         feed.own === null ? undefined : bodies[feed.own], followedFighter(match, feed.own, choice.current));
