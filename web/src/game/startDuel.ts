@@ -201,6 +201,7 @@ export function startDuel(container: HTMLElement, publish: (snapshot: DuelState)
     return {
       toggle() {
         paused = !paused;
+        if (!paused) renderer.beginLocalPlay?.();
         if (paused) inputs.forEach(input => input.clear());
         else canvas.focus({ preventScroll: true });
         resetClock();

@@ -67,7 +67,11 @@ export class FixtureScene {
   private readonly practice?: PracticeTargetView;
   private readonly rig?: RagdollView | FighterSkin;
   private adaptFrame?: (seconds: number) => void;
+  private frameSeconds = 0;
+  beginLocalPlay?: () => void;
   private reducedScenery = false;
+  private softwareContext?: WebGL2RenderingContext;
+  private pendingDraw: WebGLSync | null = null;
   private modelRequest?: AbortController;
   private model?: THREE.Object3D;
   readonly contactNormals?: ContactNormals;
@@ -136,8 +140,9 @@ export class FixtureScene {
       sun.shadow.normalBias = 0.03;
       this.scene.add(sun);
       const software = softwareGraphics(driver);
+      if (software && map) this.softwareContext = this.renderer.getContext() as WebGL2RenderingContext;
       // Warm the cheaper shaders before a software-rendered online match starts accepting timed inputs.
-      const adaptive = new AdaptiveQuality(options.online && software && graphicsPreference() === 'auto' ? 1 : 0);
+      const adaptive = new AdaptiveQuality(options.online && software && graphicsPreference() === 'auto' ? 2 : 0);
       const adapt = () => options.online || (software && graphicsPreference() === 'auto');
       const applyQuality = () => {
         const pixels = this.container.clientWidth * this.container.clientHeight;
@@ -154,6 +159,14 @@ export class FixtureScene {
         if (this.skyline) this.skyline.scenery.visible = !this.reducedScenery;
         applySkylineQuality(this.renderer, this.scene, sun, quality);
       };
+      if (map && software && !options.online) this.beginLocalPlay = () => {
+        // Start the countdown with room for audio and physics. A manual preset still takes precedence.
+        if (graphicsPreference() === 'auto') {
+          adaptive.step = 2;
+          applyQuality();
+        }
+        this.beginLocalPlay = undefined;
+      };
       if (map) this.adaptFrame = seconds => {
         if (adapt() && adaptive.observe(seconds, !document.hidden)) applyQuality();
       };
@@ -163,7 +176,8 @@ export class FixtureScene {
         this.resize();
       };
       this.recovery = new GraphicsRecovery(this.renderer.domElement, !!options.online, lost => {
-        if (!lost) refreshSize();
+        if (lost) this.pendingDraw = null;
+        else refreshSize();
         this.onGraphicsChange?.(lost);
       });
       if (map) {
@@ -305,7 +319,7 @@ export class FixtureScene {
   }
 
   renderSkyline(players: Float32Array[], props: Float32Array, match: MatchView, dt: number, owner?: Float32Array, follow?: number | null): boolean {
-    this.adaptFrame?.(dt);
+    this.frameSeconds += dt;
     this.playerPoses = players;
     this.skyline!.update(props, match.hazard, dt, players, match);
     this.rig!.root.visible = match.visible[0]!;
@@ -359,13 +373,26 @@ export class FixtureScene {
       }
     }
     if (this.graphicsInterrupted) return;
+    const gl = this.softwareContext;
+    if (gl && this.pendingDraw) {
+      // A busy CPU renderer can block the browser's input and socket callbacks if draws stack up.
+      // Keep sampling the latest match state while the previous draw finishes.
+      if (gl.clientWaitSync(this.pendingDraw, 0, 0) === gl.TIMEOUT_EXPIRED) return;
+      gl.deleteSync(this.pendingDraw);
+      this.pendingDraw = null;
+    }
+    // Only presented frames count toward recovery when the driver is still drawing.
+    this.adaptFrame?.(this.frameSeconds);
+    this.frameSeconds = 0;
     this.renderer.render(this.scene, this.camera);
+    if (gl) this.pendingDraw = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     this.invalidated = false;
   }
 
   dispose(): void {
     this.modelRequest?.abort();
     this.recovery?.dispose();
+    if (this.pendingDraw) this.softwareContext?.deleteSync(this.pendingDraw);
     this.resizeObserver?.disconnect();
     this.unsubscribeGraphics?.();
     this.unsubscribeMotion?.();
