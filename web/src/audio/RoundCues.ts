@@ -4,13 +4,15 @@ type RoundState = Pick<MatchView, 'epoch' | 'phase' | 'remaining' | 'winner'>;
 export type RoundCue = 'count' | 'go' | 'round_win' | 'draw' | 'match_win';
 const beat = (ticks: number) => Math.ceil(ticks / 60);
 
+export type RoundClock = 'network' | 'local';
+
 export class RoundCues {
   private previous?: RoundState;
   private observedAt = 0;
 
   reset() { this.previous = undefined; }
 
-  observe(match: RoundState, now: number): RoundCue | undefined {
+  observe(match: RoundState, now: number, clock: RoundClock = 'network'): RoundCue | undefined {
     const previous = this.previous;
     const gap = now - this.observedAt;
     this.previous = match;
@@ -21,7 +23,9 @@ export class RoundCues {
       if (previous.phase === 'round_results' && match.phase === 'countdown' && match.remaining >= 150 && match.remaining <= 180) return 'count';
       return;
     }
-    if (gap > 500) return;
+    // A resumed network stream may describe an old transition. Local rounds advance on the
+    // render loop, so their newly displayed verdict or start cue is current even after a slow draw.
+    if (clock === 'network' && gap > 500) return;
     if (previous.phase === 'countdown') {
       if (match.phase === 'playing') return 'go';
       if (match.phase === 'countdown' && beat(match.remaining) < beat(previous.remaining)) return 'count';

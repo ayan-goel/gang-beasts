@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import type { MatchView } from '../rendering/SkylineView';
 import type { FighterPhase } from '../game/fighterCondition';
 import { MatchCues, type MatchAudioState } from './MatchCues';
-import { RoundCues } from './RoundCues';
+import { RoundCues, type RoundClock } from './RoundCues';
 import { SoundOutput } from './SoundOutput';
 import { defaultVolume, readVolume, saveVolume, type VolumeSettings, type VolumeChannel } from './volumeSettings';
 import './sound.css';
@@ -59,7 +59,7 @@ export function VolumeControls() {
   </fieldset>;
 }
 
-export function useMatchSound(match: MatchView | undefined, active: boolean, phases: readonly FighterPhase[], audio?: MatchAudioState) {
+export function useMatchSound(match: MatchView | undefined, active: boolean, phases: readonly FighterPhase[], audio?: MatchAudioState, clock: RoundClock = 'network') {
   const output = useContext(AudioSettings)?.output;
   const playing = active && match?.phase === 'playing';
   const gust = match?.hazard === 'gust' && (!match.mapId || match.mapId === 'skyline');
@@ -80,7 +80,7 @@ export function useMatchSound(match: MatchView | undefined, active: boolean, pha
       return;
     }
     const now = performance.now();
-    const round = rounds.current.observe(match, now);
+    const round = rounds.current.observe(match, now, clock);
     if (round) output?.playRound(round);
     if (match.phase !== 'playing') {
       cursor.current.reset();
@@ -88,5 +88,5 @@ export function useMatchSound(match: MatchView | undefined, active: boolean, pha
     }
     const cues = cursor.current.observe(match.epoch, match.hazard, phases, now, audio?.impacts, audio);
     if (cues.warning || cues.condition || cues.impact || cues.grip || cues.landing || cues.footstep) output?.play(cues);
-  }, [match, active, output, phases, audio]);
+  }, [match, active, output, phases, audio, clock]);
 }

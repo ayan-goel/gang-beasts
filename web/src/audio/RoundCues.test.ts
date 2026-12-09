@@ -49,3 +49,15 @@ it('sounds the current opening beat after loading a new arena and skips an old b
   at('round_results', 20, '2');
   expect(at('countdown', 132, '3', null, 1100)).toBeUndefined();
 });
+
+it('plays the newly displayed local phase once after a slow draw, and resets across pause', () => {
+  const cues = new RoundCues();
+  const frame = (phase: MatchView['phase'], remaining: number, now: number) =>
+    cues.observe({phase, remaining, epoch:'1', winner:null}, now, 'local');
+  expect(frame('countdown', 12, 100)).toBeUndefined();
+  expect(frame('playing', 0, 850)).toBe('go');
+  expect(frame('round_results', 297, 1450)).toBe('draw');
+  expect(frame('round_results', 296, 1600)).toBeUndefined();
+  cues.reset();
+  expect(frame('round_results', 240, 3600)).toBeUndefined();
+});
