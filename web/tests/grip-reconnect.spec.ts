@@ -49,8 +49,14 @@ test('losing the holding socket releases its grip and restores a neutral fighter
       if (held && releasedAt !== undefined) staleGrip = true;
     }));
     await start();
-    await host.keyboard.down('KeyJ');
     try {
+      // Walk into grabbing range before the single press. A momentarily stale input
+      // during the walk expires a reach begun at spawn and requires a fresh press.
+      await expect.poll(async () => {
+        await steer(false);
+        return Math.hypot(approach.dx, approach.dz);
+      }, {intervals:[50], timeout:10_000}).toBeLessThan(1.55);
+      await host.keyboard.down('KeyJ');
       await expect.poll(async () => {
         await steer(approach.held);
         return approach.held;
