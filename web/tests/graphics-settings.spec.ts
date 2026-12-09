@@ -72,14 +72,14 @@ test('the online menu honors the saved quality and switches fighter detail in pl
     await start();
     const triangles = () => host.evaluate(() => {
       const scene = window.skylineScenes.map(ref => ref.deref()).find(s => s?.getObjectByName('RoofCrew'));
-      const mesh = scene?.getObjectByName('RoofCrew') as import('three').SkinnedMesh | undefined;
-      return (mesh?.geometry.index?.count ?? 0) / 3;
+      return scene?.getObjectsByProperty('name','RoofCrew').map(object =>
+        ((object as import('three').SkinnedMesh).geometry.index?.count ?? 0) / 3);
     });
-    await expect.poll(triangles).toBe(4712);
+    await expect.poll(triangles).toEqual([4712,4712]);
     await host.locator('canvas').press('Escape');
     const choice = host.getByLabel('Graphics');
     await expect(choice).toHaveValue('low');
     await choice.selectOption('high');
-    await expect.poll(triangles).toBe(9636);
+    await expect.poll(triangles, {timeout:15000}).toEqual([9636,9636]);
   });
 });

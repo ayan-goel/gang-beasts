@@ -42,7 +42,7 @@ test('the private menu releases held controls while both round clocks advance', 
     const menu = host.getByRole('dialog', {name:'Match menu'});
     await expect(menu).toBeVisible();
     await expect.poll(() => [axis,held]).toEqual([0,0]);
-    await expect(menu.getByRole('combobox')).toHaveCount(0);
+    await expect(menu.getByRole('combobox', {name:'Graphics'})).toBeVisible();
     for (const player of [host,guest]) {
       const clock = player.getByLabel('Round time remaining');
       await expect(clock).not.toHaveText(await clock.innerText());
