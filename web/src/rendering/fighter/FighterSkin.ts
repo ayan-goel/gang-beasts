@@ -41,6 +41,14 @@ export class FighterSkin {
     this.silhouette = addOccludedSilhouette(mesh, team);
   }
 
+  setGeometry(model: Object3D) {
+    const source = model.getObjectByName('RoofCrew');
+    if (!(source instanceof SkinnedMesh)) throw new Error('Missing fighter geometry');
+    // Both meshes share the bind pose and facial target, so a quality change preserves the live pose.
+    this.mesh.geometry = source.geometry;
+    for (const child of this.mesh.children) if (child instanceof SkinnedMesh) child.geometry = source.geometry;
+  }
+
   setKit(team: string, kit: number) {
     paintSuit(this.material.map, team, kit);
     this.silhouette.color.set(team);

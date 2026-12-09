@@ -10,6 +10,7 @@ import type { LandingEvent } from '../audio/landingSound';
 import { graphicsDriver, skylineQuality } from './skylineQuality';
 import { applySkylineQuality } from './applySkylineQuality';
 import { graphicsPreference, subscribeGraphics } from './graphicsPreference';
+import { loadFighterModel } from './fighter/loadFighterModel';
 import { FighterSkin } from './fighter/FighterSkin';
 import { ContactNormals } from './ContactNormals';
 import { observeCameraMotion } from './cameraMotion';
@@ -64,7 +65,8 @@ export class FixtureScene {
   readonly groupCamera?: GroupCamera;
   private readonly practice?: PracticeTargetView;
   private readonly rig?: RagdollView | FighterSkin;
-  private readonly model?: THREE.Object3D;
+  private modelRequest?: AbortController;
+  private model?: THREE.Object3D;
   readonly contactNormals?: ContactNormals;
   private readonly joints?: JointOverlay;
 
@@ -131,8 +133,8 @@ export class FixtureScene {
       sun.shadow.normalBias = 0.03;
       this.scene.add(sun);
       const applyQuality = () => applySkylineQuality(this.renderer, this.scene, sun,
-        skylineQuality(driver, window.devicePixelRatio, options.online ? 'online' : map ? graphicsPreference() : 'auto',
-          this.container.clientWidth * this.container.clientHeight));
+        skylineQuality(driver, window.devicePixelRatio, map ? graphicsPreference() : 'auto',
+          options.online ? this.container.clientWidth * this.container.clientHeight : undefined));
       const refreshSize = () => {
         if (this.graphicsInterrupted) return;
         applyQuality();
@@ -142,7 +144,10 @@ export class FixtureScene {
         if (!lost) refreshSize();
         this.onGraphicsChange?.(lost);
       });
-      if (map && !options.online) this.unsubscribeGraphics = subscribeGraphics(refreshSize);
+      if (map) {
+        this.unsubscribeGraphics = subscribeGraphics(() => { refreshSize(); this.refreshModel(); });
+        this.refreshModel();
+      }
       this.resizeObserver = new ResizeObserver(refreshSize);
       this.resizeObserver.observe(container);
       refreshSize();
@@ -150,6 +155,21 @@ export class FixtureScene {
       this.dispose();
       throw error;
     }
+  }
+
+  private refreshModel() {
+    this.modelRequest?.abort();
+    const detailed = graphicsPreference() === 'high';
+    if (!this.model || this.model.userData.detailed === detailed) return;
+    const request = this.modelRequest = new AbortController();
+    void loadFighterModel(request.signal, detailed).then(model => {
+      if (request.signal.aborted) return;
+      this.model = model;
+      for (const fighter of [this.rig, ...this.opponents]) {
+        if (fighter instanceof FighterSkin) fighter.setGeometry(model);
+      }
+      this.invalidated = true;
+    }).catch(() => { /* Keep the loaded mesh if the alternate detail download fails. */ });
   }
 
   setArena(map: SkylineMap) {
@@ -319,6 +339,7 @@ export class FixtureScene {
   }
 
   dispose(): void {
+    this.modelRequest?.abort();
     this.recovery?.dispose();
     this.resizeObserver?.disconnect();
     this.unsubscribeGraphics?.();

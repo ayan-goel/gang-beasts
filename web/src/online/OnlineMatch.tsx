@@ -1,5 +1,6 @@
 import type { PreparedArena } from './preparedArena';
 import { GraphicsUnavailable } from '../rendering/createSceneRenderer';
+import { GraphicsSelect } from '../app/GraphicsSelect';
 import { GripNotices } from '../app/GripNotices';
 import { MatchMenu, openMenuFromArena } from '../app/MatchMenu';
 import { StaminaMeter } from '../app/StaminaMeter';
@@ -73,6 +74,7 @@ export default function OnlineMatch({feed, content, graphics, exit, wins = 3, hi
       setMenuPhase(null);
       container.current?.querySelector<HTMLCanvasElement>('canvas:not([inert])')?.focus({preventScroll:true});
     }}>
+      <GraphicsSelect />
       {spectator && <SpectatorControls names={names} visible={match.visible} target={followedFighter(match, feed.own, choice)}
         choose={slot => setChoice(slot === null ? null : {epoch:match.epoch, slot})}/>}
       <button className="match-menu-leave" onClick={exit} disabled={leaving}>Leave room</button>
