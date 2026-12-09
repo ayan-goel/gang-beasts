@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/skylineTest';
 import type { DirectionalLight } from 'three';
 import { observeArenaMeshes } from './support/arenaMeshes';
 import { graphicsQuality } from './support/graphicsQuality';

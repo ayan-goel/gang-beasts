@@ -73,6 +73,7 @@ export class FixtureScene {
   beginLocalPlay?: () => void;
   private reducedScenery = false;
   private softwareContext?: WebGL2RenderingContext;
+  get softwareRendering() { return this.softwareContext !== undefined; }
   private pendingDraw: WebGLSync | null = null;
   private modelRequest?: AbortController;
   private model?: THREE.Object3D;
