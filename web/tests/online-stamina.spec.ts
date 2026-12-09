@@ -3,6 +3,9 @@ import { gripPitches, observeWarningAudio } from './support/warningAudio';
 import { decodeSnapshot } from '../src/net/snapshot';
 import { gripMatch, keyboardApproach } from './support/gripMatch';
 
+// Both views share the runner's compositor during a 25-second uninterrupted hold.
+test.use({viewport:{width:640, height:480}});
+
 function observeFatigue(page: Page) {
   const record = {dx: 0, dz: 0, target: 0, minimumHeld: 100, releasedTired: false, refilled: false, reattached: false};
   page.on('websocket', socket => socket.on('framereceived', ({payload}) => {
