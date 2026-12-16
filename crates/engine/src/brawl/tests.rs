@@ -300,3 +300,44 @@ fn kick_moves_a_foot_forward_and_registers_a_real_contact() {
     assert_eq!(hits[0].source, StrikeSource::Kick);
     assert_eq!(hits[0].defender, B);
 }
+
+#[test]
+fn a_jump_kick_drives_both_feet_and_registers_one_airborne_hit() {
+    let mut game = duel();
+    run(&mut game, 60);
+    game.set_jump(A, true);
+    run(&mut game, 6);
+    game.set_jump(A, false);
+    game.set_kick(A, true);
+    let mut hits = vec![];
+    let mut extension = 0.0_f32;
+    for _ in 0..34 {
+        game.step();
+        let f = &game.fighters[0].beast;
+        let hip = f.position(&game.world, BodyPart::Pelvis);
+        let both = [BodyPart::LeftFoot, BodyPart::RightFoot]
+            .map(|part| (f.position(&game.world, part) - hip).dot(&f.forward()));
+        extension = extension.max(both[0].min(both[1]));
+        hits.extend_from_slice(game.hits());
+    }
+    assert!(extension > 0.22, "both feet only extended {extension}");
+    assert_eq!(hits.len(), 1, "{hits:?}");
+    assert_eq!(hits[0].source, StrikeSource::Dropkick);
+    assert_eq!(hits[0].defender, B);
+}
+
+#[test]
+fn a_missed_dropkick_lands_on_the_back_then_recovers() {
+    let mut game = Duel::skyline(PhysicsConfig::default()).unwrap();
+    run(&mut game, 45);
+    game.set_jump(A, true);
+    run(&mut game, 8);
+    game.set_kick(A, true);
+    run(&mut game, 42);
+    assert_eq!(game.stance(A), Stance::Down);
+    game.set_kick(A, false);
+    game.set_jump(A, false);
+    run(&mut game, 300);
+    assert_eq!(game.stance(A), Stance::Standing);
+    assert_eq!(game.vitals(B).health, 100.);
+}

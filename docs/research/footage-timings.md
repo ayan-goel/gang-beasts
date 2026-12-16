@@ -29,3 +29,7 @@ The clips do not show inputs, a calibrated floor, or a full uncontested knockout
 ### Local observations
 
 In the 60 Hz Skyline WASM build, a jump after 210 steps reached its apex at step 21, 0.59 m above the initial hip height. The hips crossed that height again after 42 steps (0.70 s). The slight difference between a hip-height crossing and the first toe contact makes finer calibration unreliable. A separate carry test put the opponent's hips at 0.96 m after 45 lift steps, up from 0.58 m. Both hands remained attached during the next 40 running steps. After release the opponent traveled about 1.06 m horizontally in 18 steps. This measures one run with a conscious target, not the cone lift shown above.
+
+## Running dropkick
+
+[BlastUniverse, *How To Dropkick*, 00:52.8–00:54.3](https://www.youtube.com/watch?v=FnJw5jgMHQc&t=52s) shows a running attempt with no opponent. I sampled the 29.97 fps clip every 50 ms. The feet separate from the shadow around 53.15–53.25 s. The legs come forward as the trunk tips back around 53.55–53.70 s. The back reaches the floor by 53.80–53.90 s and the torso starts rising again around 54.10–54.25 s. This is one clear miss. It supports checking that the fighter commits to the rotation and lands on its back. It gives no damage, contact or stun threshold.

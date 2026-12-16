@@ -302,7 +302,16 @@ impl Duel {
     }
     pub fn set_kick(&mut self, who: FighterId, held: bool) {
         if held && !self.fighters[who as usize].kick {
-            self.begin_move(who, StrikeSource::Kick);
+            let fighter = &self.fighters[who as usize];
+            let jumping = fighter.jump_pressed || fighter.beast.stance == Stance::Airborne;
+            self.begin_move(
+                who,
+                if jumping {
+                    StrikeSource::Dropkick
+                } else {
+                    StrikeSource::Kick
+                },
+            );
         }
         self.fighters[who as usize].kick = held;
     }
@@ -310,7 +319,7 @@ impl Duel {
         let f = &mut self.fighters[who as usize];
         f.kick = false;
         if f.active_move
-            .is_some_and(|m| m.source == StrikeSource::Kick)
+            .is_some_and(|m| matches!(m.source, StrikeSource::Kick | StrikeSource::Dropkick))
         {
             f.active_move = None;
         }

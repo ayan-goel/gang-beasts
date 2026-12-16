@@ -31,3 +31,9 @@ A close right punch contacted the head on tick 204 in a keyboard exchange. The n
 ![A one-handed catch near the south rim](ledge.webp)
 
 Hold either hand near an exposed edge and steer back toward it while falling. Hold jump once a hand catches to pull up. An obstructed landing blocks the pull. Release both hands to drop. In the manual build, advance 210 ticks from a fresh game, hold S for 270, switch to W with J and K for 24, then release W for 90. Coral catches the south edge with the right hand. Hold Space for another 165 ticks to return to the deck.
+
+## Dropkick
+
+![An airborne two-foot strike in the keyboard preview](dropkick.webp)
+
+Jump, then press kick in the air. A missed kick leaves the fighter down on the deck. Both feet can make contact, but the same attack can only score once against a given opponent. In a short-range browser test, the hit registered on tick 202 and the kicker fell back to the roof. This build still allows substantial landing damage after a successful hit.

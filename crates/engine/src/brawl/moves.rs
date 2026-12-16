@@ -20,7 +20,8 @@ impl Move {
         let (windup, strike, recovery) = match source {
             StrikeSource::Headbutt => (7, 10, 19),
             StrikeSource::Kick => (6, 11, 14),
-            _ => unreachable!("only standing moves use this timing"),
+            StrikeSource::Dropkick => (3, 29, 23),
+            _ => unreachable!("hand strikes use their own timing"),
         };
         Self {
             source,
@@ -38,6 +39,14 @@ impl Move {
         self.striking()
             && match self.source {
                 StrikeSource::Headbutt => part == BodyPart::Head,
+                StrikeSource::Dropkick => matches!(
+                    part,
+                    BodyPart::LeftShin
+                        | BodyPart::RightShin
+                        | BodyPart::RightFoot
+                        | BodyPart::LeftFoot
+                        | BodyPart::Pelvis
+                ),
                 StrikeSource::Kick => matches!(part, BodyPart::RightShin | BodyPart::RightFoot),
                 _ => false,
             }
@@ -46,12 +55,42 @@ impl Move {
         match self.source {
             StrikeSource::Headbutt => 1.3,
             StrikeSource::Kick => 0.85,
+            StrikeSource::Dropkick => 1.65,
             _ => 1.,
         }
     }
 }
 
 impl Fighter {
+    fn dropkick(&mut self, world: &mut PhysicsWorld, launch: bool) {
+        let forward = self.beast.forward();
+        let hip = self.beast.part(BodyPart::Pelvis);
+        if launch {
+            // Retract the rolling support before rotating. Leaving it active
+            // catches the roof before the back lands and stands the fighter up.
+            self.beast.knock_down(world);
+            let center = self.beast.center_of_mass(world);
+            let pitch = forward.cross(&Vector::y());
+            crate::beast::drive::spin_group(
+                &mut world.bodies,
+                &self.beast.body.parts,
+                center,
+                pitch * 4.,
+                1600.,
+                crate::TICK_SECONDS,
+            );
+        }
+        for foot in [BodyPart::LeftFoot, BodyPart::RightFoot] {
+            let leg = self.beast.part(foot);
+            let offset = world.bodies[leg].center_of_mass() - world.bodies[hip].center_of_mass();
+            let relative = world.bodies[leg].linvel() - world.bodies[hip].linvel();
+            let desired = (forward * 0.46 - offset) * 22.;
+            let push = ((desired - relative) * world.bodies[leg].mass()).cap_magnitude(5.);
+            world.bodies[leg].apply_impulse(push, true);
+            world.bodies[hip].apply_impulse(-push, true);
+        }
+    }
+
     pub(super) fn advance_move(&mut self) {
         if let Some(m) = &mut self.active_move {
             m.age += 1;
@@ -66,6 +105,12 @@ impl Fighter {
             return;
         };
         if m.age >= m.end {
+            return;
+        }
+        if m.source == StrikeSource::Dropkick {
+            if m.striking() {
+                self.dropkick(world, m.age == m.windup);
+            }
             return;
         }
         let forward = self.beast.forward();
