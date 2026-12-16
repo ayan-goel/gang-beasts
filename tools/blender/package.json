@@ -1,0 +1,13 @@
+{
+  "name": "sprout-art",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fighter": "blender -b --python-exit-code 1 -P fighter/build.py -- .cache && node fighter/compress.mjs"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "meshoptimizer": "1.2.0"
+  }
+}

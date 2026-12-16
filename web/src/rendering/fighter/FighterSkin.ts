@@ -19,7 +19,7 @@ export class FighterSkin {
 
   constructor(model: Object3D, rig: RigDefinition, team: string, kit: number) {
     this.root = clone(model);
-    const mesh = this.root.getObjectByName('RoofCrew');
+    const mesh = this.root.getObjectByName('Sprout') ?? this.root.getObjectByName('RoofCrew');
     if (!(mesh instanceof SkinnedMesh)) throw new Error('Skyline fighter skin is missing');
     this.mesh = mesh;
     const {bones, boneInverses} = mesh.skeleton;
@@ -42,7 +42,7 @@ export class FighterSkin {
   }
 
   setGeometry(model: Object3D) {
-    const source = model.getObjectByName('RoofCrew');
+    const source = model.getObjectByName(this.mesh.name);
     if (!(source instanceof SkinnedMesh)) throw new Error('Missing fighter geometry');
     // Both meshes share the bind pose and facial target, so a quality change preserves the live pose.
     this.mesh.geometry = source.geometry;
