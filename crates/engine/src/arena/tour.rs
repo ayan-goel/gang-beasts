@@ -118,7 +118,42 @@ impl TourStage {
     }
 }
 
+pub const JELLY_STAGES: [&str; 10] = [
+    "skyline",
+    "cloud-courier",
+    "ice-radio",
+    "metro-splice",
+    "kiln-line",
+    "orbital-dock",
+    "crane-yard",
+    "carnival-wheel",
+    "rolling-stock",
+    "drum-machine",
+];
+
 impl MapDefinition {
+    /// Low four bits select a fixed venue, or zero for the shuffled tour.
+    /// The existing round epoch carries the seed to late joiners and spectators.
+    pub fn jelly_round(seed: u32, round: u32) -> Result<Self, CharacterError> {
+        if round == 0 {
+            return Err(CharacterError::Invalid("round numbers start at one"));
+        }
+        let choice = (seed & 15) as usize;
+        let i = if choice == 0 {
+            stage_index(seed >> 4, round, JELLY_STAGES.len())
+        } else {
+            choice - 1
+        };
+        let id = JELLY_STAGES
+            .get(i)
+            .ok_or(CharacterError::Invalid("unknown Jelly stage"))?;
+        Self::tour_catalog()?
+            .iter()
+            .find(|m| m.id == *id)
+            .cloned()
+            .ok_or(CharacterError::Invalid("missing Jelly stage"))
+    }
+
     pub fn tour_catalog() -> Result<&'static [Self], CharacterError> {
         static CATALOG: OnceLock<Result<Vec<MapDefinition>, &'static str>> = OnceLock::new();
         CATALOG

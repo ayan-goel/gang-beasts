@@ -6,6 +6,7 @@ mod hands;
 mod matchplay;
 mod moves;
 mod tuning;
+mod water;
 
 #[cfg(test)]
 mod grip_tests;
@@ -46,6 +47,7 @@ pub(crate) struct Fighter {
     stride: f32,
     fall_speed: f32,
     eliminated: bool,
+    swimmer: water::Swimmer,
 }
 
 pub struct Duel {
@@ -139,6 +141,7 @@ impl Duel {
                 stride: 0.0,
                 fall_speed: 0.0,
                 eliminated: false,
+                swimmer: Default::default(),
             });
         }
         Ok(Self {
@@ -199,8 +202,14 @@ impl Duel {
     pub fn arena_grip(&self, who: FighterId, hand: Hand) -> Option<u16> {
         self.grips.arena_target(who, hand)
     }
-    pub fn breath_remaining(&self, _id: FighterId) -> u16 {
-        360
+    pub fn breath_remaining(&self, id: FighterId) -> u16 {
+        self.fighters[id as usize].swimmer.breath()
+    }
+    pub fn arena_events(&self) -> &[crate::SkylineEvent] {
+        self.arena.as_ref().map_or(&[], |a| &a.events)
+    }
+    pub fn rig_definition() -> crate::CharacterDefinition {
+        rig::definition()
     }
     pub fn last_footstep(&self, id: FighterId) -> Option<u64> {
         self.fighters[id as usize].footstep
@@ -410,6 +419,7 @@ impl Duel {
             .assist_reach(&mut self.world, &self.fighters, |id| {
                 self.fighters[id as usize].vitals.phase == Consciousness::Active
             });
+        self.apply_water();
         self.assist_lifts();
         self.pull_up();
         let motion = self.capture_motion();

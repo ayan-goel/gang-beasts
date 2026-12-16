@@ -25,17 +25,7 @@ impl Swimmer {
     }
 }
 
-fn immerse(body: &mut RigidBody, level: f32, gravity: f32, lift: f32, stroke: Vector<Real>) {
-    // Partial immersion distributes buoyancy among the ragdoll's limbs. Velocity
-    // damping is mass-scaled so a small hand and a heavy torso settle together.
-    let fraction = ((level - body.center_of_mass().y + 0.14) / 0.28).clamp(0., 1.);
-    if fraction == 0. {
-        return;
-    }
-    let accel = Vector::y() * (gravity * lift) + stroke - body.linvel() * 2.4;
-    body.apply_impulse(accel * (fraction * body.mass() * TICK_SECONDS), true);
-    body.set_angvel(*body.angvel() * (1. - fraction * 1.6 * TICK_SECONDS), true);
-}
+use crate::physics::immerse;
 
 impl Duel {
     pub(super) fn apply_water(&mut self) {

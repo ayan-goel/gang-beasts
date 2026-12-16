@@ -341,3 +341,54 @@ fn a_missed_dropkick_lands_on_the_back_then_recovers() {
     assert_eq!(game.stance(A), Stance::Standing);
     assert_eq!(game.vitals(B).health, 100.);
 }
+
+#[test]
+fn ten_stage_tour_respects_fixed_picks_and_shuffles_without_repeats() {
+    let mut visited = std::collections::HashSet::new();
+    for round in 1..=10 {
+        let random = crate::MapDefinition::jelly_round(0x59a80, round).unwrap();
+        assert!(visited.insert(random.id));
+        let id = crate::JELLY_STAGES[(round - 1) as usize];
+        for repeat in [1, 2, 12] {
+            let picked = crate::MapDefinition::jelly_round(0x59a80 + round, repeat).unwrap();
+            assert_eq!(picked.id, id);
+        }
+    }
+    assert!(crate::MapDefinition::jelly_round(15, 1).is_err());
+    assert!(crate::MapDefinition::jelly_round(1, 0).is_err());
+}
+
+#[test]
+fn jelly_stage_spawns_and_hazards_run_for_full_rosters() {
+    for (i, id) in crate::JELLY_STAGES.into_iter().enumerate() {
+        let mut game =
+            Duel::tour_match(PhysicsConfig::default(), 8, ((i as u64 + 1) << 32) | 1, 5).unwrap();
+        run(&mut game, 240);
+        assert_eq!(game.map_definition().unwrap().id, id);
+        assert_eq!(game.match_state().unwrap().wins(), 5);
+        for &slot in game.fighter_ids() {
+            assert_eq!(
+                game.vitals(slot).phase,
+                Consciousness::Active,
+                "{id} {slot:?}"
+            );
+            assert_eq!(game.stance(slot), Stance::Standing, "{id} {slot:?}");
+        }
+        let before = game.arena_states();
+        let at = game
+            .map_definition()
+            .unwrap()
+            .tour
+            .as_ref()
+            .map(|t| t.motions.iter().map(|m| m.start).max().unwrap() + 45)
+            .unwrap_or(7250);
+        game.tick = u64::from(at);
+        game.step();
+        assert_ne!(before, game.arena_states(), "{id} needs a transformation");
+        assert!(
+            game.arena_states()
+                .iter()
+                .all(|o| o.position.iter().all(|v| v.is_finite()))
+        );
+    }
+}

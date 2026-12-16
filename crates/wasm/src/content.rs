@@ -19,3 +19,16 @@ pub fn tour_map(seed: u32, round: u32) -> Result<String, JsValue> {
         MapDefinition::tour_round(seed, round).map_err(|e| JsValue::from_str(&e.to_string()))?;
     Ok(serde_json::to_string(&map).expect("validated map"))
 }
+
+#[wasm_bindgen]
+pub fn jelly_map(seed: u32, round: u32) -> Result<String, JsValue> {
+    let map =
+        MapDefinition::jelly_round(seed, round).map_err(|e| JsValue::from_str(&e.to_string()))?;
+    Ok(serde_json::to_string(&map).expect("validated stage"))
+}
+
+#[wasm_bindgen]
+pub fn jelly_definition() -> String {
+    serde_json::to_string(&brawler_engine::RollingDuel::rig_definition())
+        .expect("validated bind pose")
+}

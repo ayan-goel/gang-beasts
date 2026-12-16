@@ -32,7 +32,7 @@ impl Duel {
         let mut game = Self::on_map(
             physics,
             count,
-            Some(crate::MapDefinition::tour_round(seed, 1)?),
+            Some(crate::MapDefinition::jelly_round(seed, 1)?),
             Some(seed),
         )?;
         game.melee = Some(MeleeState::series(
@@ -59,7 +59,7 @@ impl Duel {
             .ok_or(CharacterError::Invalid("expected a melee match"))?
             .next_lineup(previous)?;
         let map = match self.tour_seed {
-            Some(seed) => crate::MapDefinition::tour_round(seed, next.round_number)?,
+            Some(seed) => crate::MapDefinition::jelly_round(seed, next.round_number)?,
             None => crate::MapDefinition::skyline()?,
         };
         let mut game = Self::on_map(
@@ -106,7 +106,8 @@ impl Duel {
         let mut alive = 0u8;
         for slot in 0..self.fighters.len() {
             let id = FighterId::ALL[slot];
-            if self.fall_state(id).is_some_and(|f| f.below_plane) {
+            if self.fall_state(id).is_some_and(|f| f.below_plane) || self.breath_remaining(id) == 0
+            {
                 self.eliminate(slot);
             }
             if self.fighters[slot].vitals.phase != Consciousness::Eliminated {

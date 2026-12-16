@@ -8,6 +8,7 @@ pub use definition::{ArenaKind, MapDefinition};
 pub(crate) use landing::Landing;
 use rapier3d::prelude::*;
 use serde::Serialize;
+pub use tour::JELLY_STAGES;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
