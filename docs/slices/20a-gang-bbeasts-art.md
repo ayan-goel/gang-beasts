@@ -24,7 +24,7 @@ The title screen, room forms, local start screen, match menus and scoreboard sha
 
 ## Title illustration
 
-The cover illustration was generated with the built-in image generation tool and encoded as a 1350 × 900 WebP. The gameplay pictures above were captured from the project's Three.js renderer. The throw uses simulated poses eight ticks after release from the [east-edge throw fixture](../../web/tests/skyline-throw.spec.ts). [Illustration asset](../../web/src/menu/skyline-scramble.webp)
+The cover illustration was generated with the built-in image generation tool and encoded as a 1350 × 900 WebP. The gameplay pictures above were captured from the project's Three.js renderer. The throw uses simulated poses eight ticks after release from the [east-edge throw fixture](../../web/tests/skyline-throw.spec.ts). [Illustration asset](../art-history/skyline-scramble.webp)
 
 Generation prompt:
 

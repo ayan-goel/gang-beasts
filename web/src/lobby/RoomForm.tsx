@@ -1,9 +1,11 @@
+import type {Preview} from './ArenaGallery';
+import {OutfitPortrait} from './OutfitPortrait';
 import {looks} from '../rendering/relay/Wardrobe';
 import {stageInfo,venues} from '../rendering/relay/TourStage';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { colors, enter, errorText, isCode, RoomRequestError, takenColors, winTargets } from './api';
 
-export function RoomForm({ invite, joinByCode, onEnter }: { invite: string; joinByCode: boolean; onEnter: (code: string) => void }) {
+export function RoomForm({ invite, joinByCode, onEnter, onPreview }: { onPreview:(stage: Preview)=>void; invite: string; joinByCode: boolean; onEnter: (code: string) => void }) {
   const [join, setJoin] = useState(!!invite || joinByCode);
   const [code, setCode] = useState(invite);
   const [name, setName] = useState('');
@@ -16,11 +18,17 @@ export function RoomForm({ invite, joinByCode, onEnter }: { invite: string; join
   const [error, setError] = useState('');
   const requestId = useRef('');
   const target = join && isCode(code) ? code : null;
-  const [availability, setAvailability] = useState<{code:string; taken:number[]; jelly?:boolean} | null>(null);
+  const [availability, setAvailability] = useState<{code:string; taken:number[]; stage?:number} | null>(null);
   const [refresh, setRefresh] = useState(0);
   const taken = target && availability?.code === target ? availability.taken : null;
   const blocked = (index: number) => join && (!taken || taken.includes(index));
-  const jelly=join ? availability?.code===target && availability?.jelly : stage!=='classic';
+  const roomInfo=target && availability?.code===target ? availability : null;
+  const jelly=join ? roomInfo?.stage!==undefined : stage!=='classic';
+  // Invite links carry only the room code. Once metadata arrives, use the
+  // host's actual venue even when the joining page has no game parameter.
+  const preview=join ? (roomInfo ? roomInfo.stage ?? 'classic' : 0) : stage==='classic' ? 'classic' : Number(stage);
+  useEffect(()=>onPreview(preview),[preview,onPreview]);
+  const tint=color==='' ? Math.max(0, colors.findIndex((_,i)=>!taken?.includes(i))) : Number(color);
   const conflict = color !== '' && blocked(Number(color));
   useEffect(() => {
     if (!target) return;
@@ -48,7 +56,7 @@ export function RoomForm({ invite, joinByCode, onEnter }: { invite: string; join
         jelly && !join ? Number(stage) : undefined, jelly ? outfit : undefined));
     } catch (err) {
       if (target && err instanceof RoomRequestError && err.code === 'color_taken') {
-        setAvailability({code:target, jelly, taken:[...(taken ?? []), Number(color)]});
+        setAvailability({code:target, stage:roomInfo?.stage, taken:[...(taken ?? []), Number(color)]});
         setRefresh(n => n + 1);
       } else {
         setError(errorText(err));
@@ -71,9 +79,9 @@ export function RoomForm({ invite, joinByCode, onEnter }: { invite: string; join
         {venues.map((id,i)=><option key={id} value={i+1}>{stageInfo(id).name}</option>)}
         <option value="classic">Classic · 22 arenas</option>
       </select></label>}
-      {jelly && <label>Outfit<select value={outfit} onChange={e=>setOutfit(Number(e.target.value))}>
+      {jelly && <div className="outfit-picker"><OutfitPortrait outfit={outfit} tint={tint}/><label>Outfit<select value={outfit} onChange={e=>setOutfit(Number(e.target.value))}>
         {looks.map(([key,label],i)=><option key={key} value={i}>{label}</option>)}
-      </select></label>}
+      </select></label></div>}
       <div className="room-fields"><label>Fighter color<select value={color} onChange={e => {setColor(e.target.value); setError('');}}>
         <option value="">Automatic</option>{colors.map((c,i) => <option key={c} value={i} disabled={blocked(i)}>{c}{taken?.includes(i) ? ' (taken)' : ''}</option>)}
       </select></label>

@@ -47,7 +47,7 @@ export async function takenColors(code: string, signal: AbortSignal) {
   if (!object(data) || data.code !== code || !Array.isArray(data.takenColors) || !data.takenColors.every(slot)) {
     throw new Error('Color availability is unavailable.');
   }
-  return {taken:data.takenColors as number[],jelly:typeof data.stage === 'number'};
+  return {taken:data.takenColors as number[],stage:typeof data.stage === 'number' ? data.stage : undefined};
 }
 
 export async function enter(name: string, color: number | undefined, code: string | null, capacity: number, requestId: string, wins = 3, stage?:number, outfit?:number): Promise<string> {

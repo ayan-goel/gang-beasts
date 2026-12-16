@@ -78,3 +78,22 @@ body { background: var(--panel); }
 .room-roster li { padding:.45rem .2rem; }
 .swatch { height:1.03rem;width:1.03rem;border-radius:50% 50% 44% 41%;transform:rotate(-8deg);border:1px solid #271529; }
 .room-code { border:2px dashed #a98297;border-radius:.55rem;padding:.85rem 1rem; }
+
+.outfit-picker { display:grid;grid-template-columns:5.7rem minmax(0,1fr);gap:1rem;align-items:center; }
+.outfit-portrait {
+  display:block;aspect-ratio:1;background-color:#56354e;background-size:600% 500%;background-repeat:no-repeat;
+  border-radius:1rem;box-shadow:inset 0 0 0 2px #9d6371,0 3px #271529;
+}
+@media (max-height:850px) {
+  .room-console { padding-block:1.5rem; }
+  .room-panel { gap:.9rem; }
+  .room-panel form fieldset { gap:.9rem; }
+  .room-panel h1 { margin-bottom:.2rem; }
+}
+/* Keep the nameplate below the fighters when the gallery becomes a short
+   strip under the form. The desktop card otherwise covers both torsos. */
+@media (max-width:720px) {
+  .room-layout figure img { object-position:50% 58%; }
+  .room-layout figcaption { bottom:.6rem;left:.7rem;padding:.3rem .65rem;border-width:2px;transform:rotate(-1deg); }
+  .room-layout figcaption strong { font-size:1.1rem; }
+}

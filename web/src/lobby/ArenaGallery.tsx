@@ -1,3 +1,4 @@
+import {stageInfo,venues,thumbnail} from '../rendering/relay/TourStage';
 import { useEffect, useRef, useState } from 'react';
 
 const images = import.meta.glob<string>('./previews/*.webp', {eager:true, import:'default'});
@@ -5,12 +6,11 @@ const classic = Object.entries(images).map(([path, src]) => {
   const id = path.slice('./previews/'.length, -'.webp'.length);
   return {src, name:id.split('-').map(word => word[0]!.toUpperCase() + word.slice(1)).join(' ')};
 });
-import {stageInfo,venues,thumbnail} from '../rendering/relay/TourStage';
-const arenas = new URLSearchParams(location.search).get('game')==='jelly'
-  ? venues.map(id=>({name:stageInfo(id).name,src:thumbnail(id)!})) : classic;
-type Arena = typeof arenas[number];
+const jelly = venues.map(id=>({name:stageInfo(id).name,src:thumbnail(id)!}));
+type Arena = typeof jelly[number];
+export type Preview = 'classic' | number;
 
-function shuffle(last?: Arena) {
+function shuffle(arenas: Arena[], last?: Arena) {
   const deck = [...arenas];
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -20,11 +20,13 @@ function shuffle(last?: Arena) {
   return deck;
 }
 
-export function ArenaGallery() {
+export function ArenaGallery({stage}: {stage: Preview}) {
+  const fixed=stage==='classic' ? undefined : jelly[stage-1];
+  const arenas=stage==='classic' ? classic : jelly;
   const panel = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   const [slide, setSlide] = useState(() => {
-    const deck = shuffle();
+    const deck = shuffle(arenas);
     return {current:deck.shift()!, previous:null as Arena | null, deck};
   });
   useEffect(() => {
@@ -36,12 +38,12 @@ export function ArenaGallery() {
     return () => { observer.disconnect(); document.removeEventListener('visibilitychange', update); };
   }, []);
   useEffect(() => {
-    if (!visible) return;
+    if (fixed || !visible) return;
     let active = true;
     let timer: number;
     let deck = [...slide.deck];
     async function prepare() {
-      if (!deck.length) deck = shuffle(slide.current);
+      if (!deck.length) deck = shuffle(arenas,slide.current);
       const next = deck.shift()!;
       const image = new Image();
       image.src = next.src;
@@ -57,9 +59,9 @@ export function ArenaGallery() {
     }
     void prepare();
     return () => { active = false; clearTimeout(timer); };
-  }, [slide, visible]);
+  }, [slide, visible, arenas, fixed]);
   return <div className="arena-gallery" ref={panel} role="region" aria-label="Arena previews">
-    {[slide.previous, slide.current].map(arena => arena && <figure key={arena.src} aria-hidden={arena !== slide.current}
+    {(fixed ? [fixed] : [slide.previous, slide.current]).map(arena => arena && <figure key={arena.src} aria-hidden={arena !== (fixed ?? slide.current)}
       className={arena === slide.current && slide.previous ? 'arriving' : undefined}>
       <img src={arena.src} alt="" />
       <figcaption><strong>{arena.name}</strong></figcaption>
