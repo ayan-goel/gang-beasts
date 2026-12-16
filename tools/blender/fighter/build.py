@@ -81,7 +81,7 @@ def build(out, light):
         slots.extend(colors)
         weights.extend([[float(name == bone) for name in rig_spec.PARTS]] * len(points))
 
-    eyes, lids, polys, colors = shape.eyes(2 if light else 4, 10 if light else 16)
+    eyes, lids, polys, colors = shape.eyes(3 if light else 4, 12 if light else 16)
     # Face points are authored looking down -Z, reversing the disk winding.
     detail(eyes, [poly[::-1] for poly in polys], colors, "head", lids)
 

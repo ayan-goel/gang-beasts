@@ -28,7 +28,7 @@ class Beast:
         q = p * np.array([1, 1, 1 / DEPTH])
         # A narrow throat keeps the lower hemisphere readable through a
         # headbutt. The chest and belly overlap through the waist hinge.
-        head = sdf.ellipsoid(p,(0,1.262,-.016),(.225,.217,.217))
+        head = sdf.ellipsoid(p,(0,1.27,-.016),(.225,.23,.217))
         neck = sdf.round_cone(p,(0,1.008,0),(0,1.112,-.01),.113,.101)
         chest = sdf.ellipsoid(q,(0,.851,0),(.258,.241,.225))
         belly = sdf.ellipsoid(q,(0,.657,-.013),(.251,.248,.237))
@@ -37,7 +37,7 @@ class Beast:
 
     def leg(self, p, side):
         thigh = sdf.round_cone(p,(.121*side,.494,0),(.148*side,.112,-.016),.12,.064)
-        toe = sdf.ellipsoid(p,(.148*side,.083,-.034),(.066,.068,.084))
+        toe = sdf.ellipsoid(p,(.148*side,.077,-.034),(.066,.068,.084))
         return sdf.smin(thigh,toe,.038)
 
     def arm(self, p, side, posed):
