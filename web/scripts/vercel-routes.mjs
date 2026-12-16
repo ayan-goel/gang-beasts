@@ -1,4 +1,6 @@
-import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+// Serve the public game from Vite's static output. Railway still verifies
+// room membership, so all API requests must reach it with their session cookies.
+import { mkdirSync, writeFileSync } from 'node:fs';
 
 const raw = process.env.VITE_BACKEND_URL?.trim();
 const backend = URL.parse(raw ?? '');
@@ -9,15 +11,19 @@ if (!backend || backend.protocol !== 'https:' || backend.href !== backend.origin
 // Vercel imports the project before running its build. Resolve the external destination here.
 const routes = [
   { src: '^/api/(.*)$', dest: backend.origin + '/api/$1' },
-  { src: '^/(.*)$', dest: '/access?gamepath=$1' },
+  // Keep invite URLs out of cross-site referrers and search results.
+  {
+    src: '^/.*$',
+    headers: {
+      'Referrer-Policy': 'same-origin',
+      'X-Robots-Tag': 'noindex, nofollow',
+      'X-Content-Type-Options': 'nosniff',
+    },
+    continue: true,
+  },
+  { src: '^/(play|rooms|melee)/?$', dest: '/$1/index.html' },
+  { src: '^/$', dest: '/index.html' },
+  { handle: 'filesystem' },
 ];
-// The static directory is deliberately empty. A missing route must never
-// make an authenticated HTML page or its WASM modules public via the CDN.
-const fn = '.vercel/output/functions/access.func';
-mkdirSync(fn, { recursive: true });
-mkdirSync('.vercel/output/static', { recursive: true });
-copyFileSync(new URL('./access.cjs',import.meta.url),fn+'/index.cjs');
-writeFileSync(fn+'/.vc-config.json',JSON.stringify({
-  runtime:'nodejs24.x', handler:'index.cjs', launcherType:'Nodejs', shouldAddHelpers:false,
-}));
+mkdirSync('.vercel/output', { recursive: true });
 writeFileSync('.vercel/output/config.json', JSON.stringify({ version: 3, routes }, null, 2) + '\n');

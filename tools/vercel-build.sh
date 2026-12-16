@@ -15,4 +15,4 @@ fi
 rustup show active-toolchain >/dev/null
 rustup target add wasm32-unknown-unknown
 cargo install wasm-pack --version 0.13.1 --locked --root .tools
-npm --prefix web run build -- --outDir .vercel/output/functions/access.func/site --emptyOutDir
+npm --prefix web run build -- --outDir .vercel/output/static --emptyOutDir

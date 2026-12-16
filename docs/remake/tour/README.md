@@ -1,6 +1,6 @@
 # Jelly Melee
 
-Sign in with the private game passcode. Choose **Local melee** for two players on a keyboard. **Host a room** opens the same ten-stage game for two to eight people. The host can choose a fixed arena or shuffle and set a target of 3, 5 or 7 wins. The last fighter left scores. If everybody goes out together, nobody scores. The 22-stage classic series remains an option for existing room clients.
+Choose **Local melee** for two players on a keyboard. **Host a room** opens the same ten-stage game for two to eight people. The host can choose a fixed arena or shuffle and set a target of 3, 5 or 7 wins. The last fighter left scores. If everybody goes out together, nobody scores. The 22-stage classic series remains an option for existing room clients.
 
 ![Ten stage overviews captured in the browser](stages.png)
 

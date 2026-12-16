@@ -1,4 +1,3 @@
-mod access;
 use brawler_server::{WorkerPool, api_for_origin};
 use std::{env, error::Error, net::SocketAddr, sync::Arc};
 use tokio::net::TcpListener;
@@ -31,15 +30,6 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let workers = setting("BRAWLER_WORKERS", 1usize)?;
     let origin = setting("BRAWLER_ORIGIN", "http://127.0.0.1:5173".to_owned())?;
     let app = api_for_origin(Arc::new(WorkerPool::new(workers)?), &origin)?;
-    // Only a loopback development listener may omit the production gate.
-    let app = if address.ip().is_loopback()
-        && env::var_os("RAILWAY_ENVIRONMENT").is_none()
-        && env::var_os("JELLY_PRIVATE").is_none()
-    {
-        app
-    } else {
-        app.layer(axum::middleware::from_fn(access::protect))
-    };
     let listener = TcpListener::bind(address).await?;
     println!(
         "Skyline server listening on http://{}",
