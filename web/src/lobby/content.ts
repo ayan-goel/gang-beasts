@@ -6,6 +6,7 @@ import type { SkylineMap } from '../rendering/SkylineView';
 export interface SkylineContent {
   map: SkylineMap & { schedule: { warn_tick: number; west_tick: number; east_tick: number; gust_tick: number; end_tick: number } };
   mapForRound?: (seed:number, round:number) => SkylineContent['map'];
+  jelly?: {fighter:RigDefinition; mapForRound:(seed:number,round:number)=>SkylineContent['map']};
   fighter: RigDefinition;
   model: Group;
   engineHash: string;
@@ -27,7 +28,14 @@ export async function loadSkyline(signal: AbortSignal): Promise<SkylineContent> 
     throw new Error('Invalid Skyline build');
   }
   let last: {seed:number; round:number; map:SkylineContent['map']} | undefined;
-  cached = {...content, model, mapForRound(seed, round) {
+  let lastJelly: typeof last;
+  const jelly = {fighter:JSON.parse(wasm.jelly_definition()),mapForRound(seed:number,round:number) {
+    if(!lastJelly || lastJelly.seed!==seed || lastJelly.round!==round) {
+      lastJelly={seed,round,map:JSON.parse(wasm.jelly_map(seed,round))};
+    }
+    return lastJelly.map;
+  }};
+  cached = {...content, jelly, model, mapForRound(seed, round) {
     if (!last || last.seed !== seed || last.round !== round) {
       last = {seed, round, map:JSON.parse(wasm.tour_map(seed, round))};
     }

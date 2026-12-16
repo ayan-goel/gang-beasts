@@ -6,6 +6,8 @@ import { MatchMenu, openMenuFromArena } from '../app/MatchMenu';
 import { StaminaMeter } from '../app/StaminaMeter';
 import { onlineGripLabels } from './gripLabels';
 import { FighterNotices } from '../app/FighterNotices';
+import {stageInfo,warning,palette} from '../rendering/relay/TourStage';
+import {looks} from '../rendering/relay/Wardrobe';
 import { useMatchSound } from '../audio/SkylineSound';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { canSpectate, followedFighter, type CameraChoice } from './spectatorCamera';
@@ -35,6 +37,7 @@ export default function OnlineMatch({feed, content, graphics, exit, wins = 3, hi
   const container = useRef<HTMLDivElement>(null);
   const [match, setMatch] = useState(() => matchView(feed.latest!, content));
   const [waiting, setWaiting] = useState(false);
+  const [mounting,setMounting] = useState(feed.jelly);
   const [error, setError] = useState('');
   const [menuPhase, setMenuPhase] = useState<string | null>(null);
   const [graphicsAttempt, setGraphicsAttempt] = useState(0);
@@ -47,9 +50,22 @@ export default function OnlineMatch({feed, content, graphics, exit, wins = 3, hi
     let stop: (() => void) | undefined;
     // A reconnect may start in an occluded tab where animation frames are suspended.
     // Mount the canvas and bind network input on the event loop before requesting its first draw.
-    const timer = window.setTimeout(() => {
-      try { stop = startRemoteScene(container.current!, content, feed, setMatch, setWaiting, cameraChoice, graphics?.take()); }
+    let disposed=false;
+    const timer = window.setTimeout(async () => {
+      try {
+        if (feed.jelly) {
+          setMounting(true);
+          graphics?.dispose();
+          const {createOnlineRelay}=await import('./createOnlineRelay');
+          if(disposed) return;
+          const scene=await createOnlineRelay(container.current!,content,feed);
+          if(disposed){scene.dispose();return;}
+          stop=startRemoteScene(container.current!,content,feed,setMatch,setWaiting,cameraChoice,undefined,scene,setError);
+          setMounting(false);
+        } else stop = startRemoteScene(container.current!, content, feed, setMatch, setWaiting, cameraChoice, graphics?.take());
+      }
       catch (failure) {
+        if(disposed) return;
         setError(failure instanceof GraphicsUnavailable ? failure.message : 'Could not display the arena.');
         const scoreboard = () => { if (feed.latest) setMatch(matchView(feed.latest, content)); };
         feed.onSnapshot = scoreboard;
@@ -57,18 +73,24 @@ export default function OnlineMatch({feed, content, graphics, exit, wins = 3, hi
         stop = () => { if (feed.onSnapshot === scoreboard) feed.onSnapshot = undefined; };
       }
     }, 0);
-    return () => { clearTimeout(timer); stop?.(); };
+    return () => { disposed=true; clearTimeout(timer); stop?.(); };
   }, [feed, content, graphics, graphicsAttempt]);
-  useMatchSound(match, !waiting && !error, match.conditions, match);
+  useMatchSound(match, !waiting && !error, match.conditions, match,'network',feed.jelly);
   const names = feed.fighters.map(f => f.name);
   const spectator = canSpectate(match, feed.own);
-  const name = arenaName(match.arena);
+  const name = feed.jelly ? stageInfo(match.mapId??'skyline').name : arenaName(match.arena);
   // A round verdict dismisses the menu so it cannot cover the standings or capture the next round's inputs.
   const phaseKey = match.epoch + '/' + match.phase;
   return <section className="online-match" aria-label={'Online ' + name + ' arena'} data-phase={match.phase}>
     <div className="online-scene" ref={container} onKeyDown={event => openMenuFromArena(event, () => setMenuPhase(phaseKey))}/>
     {match.phase !== 'playing' && <div className="online-callout">
       <SeriesCard match={match} map={match.arena} names={names} wins={wins} />
+    </div>}
+    {mounting && !error && <p className="arena-connection" role="status">Loading {name}…</p>}
+    {feed.jelly && !mounting && menuPhase!==phaseKey && match.phase==='playing' && <div className="tour-score">
+      {feed.fighters.map((f,i)=><span key={f.slot} style={{borderColor:palette[f.color],opacity:match.visible[i]?1:.55}}
+        data-outfit={looks[f.outfit??1]?.[1]}>{f.name} <b>{match.scores[i]}</b></span>)}
+      <em>{warning(match.arena,match.arenaTick??0) || (match.arena.tour ? '' : hazardWarnings[match.hazard]) || name}</em>
     </div>}
     {menuPhase === phaseKey && <MatchMenu resume={() => {
       setMenuPhase(null);

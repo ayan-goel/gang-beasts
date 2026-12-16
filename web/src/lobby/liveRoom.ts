@@ -140,7 +140,11 @@ export function useLiveRoom(code: string) {
                 feed.transmit(receipt);
                 pendingReceipt = 0;
               }
-              if (entering && content.arena) setGame({...content.arena, feed});
+              if (entering && content.arena) {
+                const loaded=content.arena.content;
+                const shared=feed.jelly ? {...loaded,...loaded.jelly} : loaded;
+                setGame({...content.arena,content:shared,feed});
+              }
               const probe = latency?.probe(performance.now());
               if (probe) feed.transmit(probe);
               if (!closed) recovery.restored();

@@ -1,3 +1,5 @@
+import {looks} from '../rendering/relay/Wardrobe';
+import {stageInfo,venues} from '../rendering/relay/TourStage';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { colors, enter, errorText, isCode, RoomRequestError, takenColors, winTargets } from './api';
 
@@ -5,6 +7,8 @@ export function RoomForm({ invite, joinByCode, onEnter }: { invite: string; join
   const [join, setJoin] = useState(!!invite || joinByCode);
   const [code, setCode] = useState(invite);
   const [name, setName] = useState('');
+  const [stage,setStage]=useState(new URLSearchParams(location.search).get('game')==='jelly' ? '0' : 'classic');
+  const [outfit,setOutfit]=useState(1);
   const [color, setColor] = useState('');
   const [capacity, setCapacity] = useState(8);
   const [wins, setWins] = useState(3);
@@ -12,10 +16,11 @@ export function RoomForm({ invite, joinByCode, onEnter }: { invite: string; join
   const [error, setError] = useState('');
   const requestId = useRef('');
   const target = join && isCode(code) ? code : null;
-  const [availability, setAvailability] = useState<{code:string; taken:number[]} | null>(null);
+  const [availability, setAvailability] = useState<{code:string; taken:number[]; jelly?:boolean} | null>(null);
   const [refresh, setRefresh] = useState(0);
   const taken = target && availability?.code === target ? availability.taken : null;
   const blocked = (index: number) => join && (!taken || taken.includes(index));
+  const jelly=join ? availability?.code===target && availability?.jelly : stage!=='classic';
   const conflict = color !== '' && blocked(Number(color));
   useEffect(() => {
     if (!target) return;
@@ -24,7 +29,7 @@ export function RoomForm({ invite, joinByCode, onEnter }: { invite: string; join
     async function poll(roomCode: string) {
       try {
         const used = await takenColors(roomCode, controller.signal);
-        if (!controller.signal.aborted) setAvailability({code:roomCode, taken:used});
+        if (!controller.signal.aborted) setAvailability({code:roomCode, ...used});
       } catch {
         // Automatic admission still works when the preview request fails. The server checks every claim.
       }
@@ -39,10 +44,11 @@ export function RoomForm({ invite, joinByCode, onEnter }: { invite: string; join
     setBusy(true); setError('');
     try {
       requestId.current ||= crypto.randomUUID().replaceAll('-', '');
-      onEnter(await enter(name.trim(), color ? Number(color) : undefined, join ? code.toUpperCase() : null, capacity, requestId.current, wins));
+      onEnter(await enter(name.trim(), color ? Number(color) : undefined, join ? code.toUpperCase() : null, capacity, requestId.current, wins,
+        jelly && !join ? Number(stage) : undefined, jelly ? outfit : undefined));
     } catch (err) {
       if (target && err instanceof RoomRequestError && err.code === 'color_taken') {
-        setAvailability({code:target, taken:[...(taken ?? []), Number(color)]});
+        setAvailability({code:target, jelly, taken:[...(taken ?? []), Number(color)]});
         setRefresh(n => n + 1);
       } else {
         setError(errorText(err));
@@ -60,6 +66,14 @@ export function RoomForm({ invite, joinByCode, onEnter }: { invite: string; join
       <label>Player name<input autoComplete="nickname" value={name} onChange={e => setName(e.target.value)} maxLength={24} required /></label>
       {join && <label>Room code<input autoCapitalize="characters" spellCheck={false} value={code} maxLength={6} minLength={6}
         onChange={e => {setCode(e.target.value.toUpperCase()); setColor(''); setError('');}} pattern="[A-HJ-NP-Z2-9]{6}" required /></label>}
+      {!join && <label>Arena selection<select value={stage} onChange={e=>setStage(e.target.value)}>
+        <option value="0">Jelly · Shuffle all 10 stages</option>
+        {venues.map((id,i)=><option key={id} value={i+1}>{stageInfo(id).name}</option>)}
+        <option value="classic">Classic · 22 arenas</option>
+      </select></label>}
+      {jelly && <label>Outfit<select value={outfit} onChange={e=>setOutfit(Number(e.target.value))}>
+        {looks.map(([key,label],i)=><option key={key} value={i}>{label}</option>)}
+      </select></label>}
       <div className="room-fields"><label>Fighter color<select value={color} onChange={e => {setColor(e.target.value); setError('');}}>
         <option value="">Automatic</option>{colors.map((c,i) => <option key={c} value={i} disabled={blocked(i)}>{c}{taken?.includes(i) ? ' (taken)' : ''}</option>)}
       </select></label>

@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 
 const images = import.meta.glob<string>('./previews/*.webp', {eager:true, import:'default'});
-const arenas = Object.entries(images).map(([path, src]) => {
+const classic = Object.entries(images).map(([path, src]) => {
   const id = path.slice('./previews/'.length, -'.webp'.length);
   return {src, name:id.split('-').map(word => word[0]!.toUpperCase() + word.slice(1)).join(' ')};
 });
+import {stageInfo,venues,thumbnail} from '../rendering/relay/TourStage';
+const arenas = new URLSearchParams(location.search).get('game')==='jelly'
+  ? venues.map(id=>({name:stageInfo(id).name,src:thumbnail(id)!})) : classic;
 type Arena = typeof arenas[number];
 
 function shuffle(last?: Arena) {

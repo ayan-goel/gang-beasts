@@ -3,7 +3,7 @@ import { decodeSnapshot, type Snapshot } from '../net/snapshot';
 
 import { SnapshotTimeline } from './SnapshotTimeline';
 
-export interface Fighter { slot: number; color: number; name: string }
+export interface Fighter { outfit?: number; slot: number; color: number; name: string }
 
 export class MatchFeed {
   latest: Snapshot | null = null;
@@ -12,13 +12,15 @@ export class MatchFeed {
   onRoundChange?: () => void;
   onSnapshot?: () => void;
   readonly fighters: readonly Fighter[];
+  readonly jelly:boolean;
   readonly own: number | null;
 
   constructor(packet: Uint8Array, readonly transmit: (packet: Uint8Array) => void, readonly assignmentRound?: bigint) {
+    this.jelly = packet[1] === 2;
     const duel = packet[0] === 23;
     const count = duel ? 2 : packet[3];
     const own = packet[2];
-    if ((!duel && packet[0] !== 26) || packet[1] !== 1 || count === undefined ||
+    if ((!duel && packet[0] !== 26) || (!this.jelly && packet[1] !== 1) || count === undefined ||
         count < (duel ? 2 : 3) || count > 8 || own === undefined || (own !== 255 && own >= count)) {
       throw new Error('Invalid match assignment');
     }
@@ -26,10 +28,12 @@ export class MatchFeed {
     let offset = duel ? 3 : 4;
     const read = (): Fighter => {
       const slot = packet[offset++], color = packet[offset++], size = packet[offset++];
-      if (slot === undefined || slot > 7 || color === undefined || color > 7 || !size || size > 96 || offset + size > packet.length) throw new Error('Invalid fighter identity');
+      if (slot === undefined || slot > 7 || color === undefined || color > (this.jelly ? 191 : 7) || !size || size > 96 || offset + size > packet.length) throw new Error('Invalid fighter identity');
       const name = new TextDecoder('utf-8', {fatal: true}).decode(packet.subarray(offset, offset + size));
       offset += size;
-      return {slot, color, name};
+      // Only version two packs costume and tint together. The legacy
+      // assignment remains byte-for-byte compatible with existing rooms.
+      return this.jelly ? {slot, color:color & 7, outfit:color >> 3, name} : {slot, color, name};
     };
     this.fighters = Array.from({length:count}, read);
     if (offset !== packet.length || this.fighters.some((p,i) => i > 0 && this.fighters[i-1]!.slot >= p.slot)) {

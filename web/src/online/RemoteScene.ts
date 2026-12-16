@@ -1,3 +1,4 @@
+import type {RelayScene} from '../rendering/relay/RelayScene';
 import type { MatchAudioState } from '../audio/MatchCues';
 import { fighterPhases, type FighterPhase } from '../game/fighterCondition';
 import { writeLinearVelocity, writePose } from './samplePose';
@@ -29,18 +30,18 @@ export function matchView(frame: Snapshot, content: SkylineContent): RemoteMatch
     hazard: t >= s.gust_tick ? 'gust' : t >= s.east_tick ? 'gust_warning' : t >= s.west_tick ? 'east_warning' : t >= s.warn_tick ? 'west_warning' : 'quiet'};
 }
 
-export function startRemoteScene(container: HTMLElement, content: SkylineContent, feed: MatchFeed, update: (match: RemoteMatch) => void, setWaiting: (value: boolean) => void, choice: {readonly current: CameraChoice | null}, prepared?: FixtureScene) {
+export function startRemoteScene(container: HTMLElement, content: SkylineContent, feed: MatchFeed, update: (match: RemoteMatch) => void, setWaiting: (value: boolean) => void, choice: {readonly current: CameraChoice | null}, prepared?: FixtureScene, jelly?:RelayScene, onError?:(message:string)=>void) {
   const kit = feed.fighters[0]!.color;
-  const scene = prepared ?? new FixtureScene(container, content.fighter, {online:true, map:content.map, model:content.model, kit, color:colors[kit]});
+  const scene = jelly ?? prepared ?? new FixtureScene(container, content.fighter, {online:true, map:content.map, model:content.model, kit, color:colors[kit]});
   const bodies = feed.fighters.map(() => new Float32Array(15*14));
-  let arena = content.map;
+  let arena = jelly ? matchView(feed.latest!,content).arena : content.map;
   let objects = new Float32Array(8*arena.objects.length);
   let animation = 0, priorTime = performance.now(), prior: Snapshot | null = null, match: RemoteMatch | null = null;
   let previousWaiting = false;
   let unbind: (() => void) | undefined;
   try {
     prepared?.mountSkyline(container, colors[kit]!, kit);
-    for (const fighter of feed.fighters.slice(1)) scene.addOpponent(content.fighter, colors[fighter.color], fighter.color);
+    if (scene instanceof FixtureScene) for (const fighter of feed.fighters.slice(1)) scene.addOpponent(content.fighter, colors[fighter.color], fighter.color);
     unbind = bindRemoteControls(container.querySelector('canvas')!, feed, scene.groupCamera!, container.closest('section') ?? container);
     function render(now: number) {
       const sample = feed.timeline.sample(now);
@@ -53,7 +54,9 @@ export function startRemoteScene(container: HTMLElement, content: SkylineContent
           match = matchView(sample.state, content);
           if (arena.id !== match.arena.id) {
             arena = match.arena;
-            scene.setArena(arena);
+            if (jelly) {
+              void jelly.setArena(arena).catch(()=>onError?.('Could not load the next arena.'));
+            } else scene.setArena(arena);
             objects = new Float32Array(8*arena.objects.length);
           }
         }
@@ -68,6 +71,13 @@ export function startRemoteScene(container: HTMLElement, content: SkylineContent
       if (sample && match && sample.state !== prior) {
         match.breakaway = arena.tour ? undefined : scene.breakawaySource(arena, sample.state.arenaTick);
         match.impacts = scene.impactSources(sample.state.fighters, sample.state.arenaTick);
+        if (jelly && !jelly.loading) {
+          sample.state.fighters.forEach((fighter,i)=>{
+            const previous=prior?.fighters[i];
+            jelly.particleCues(i,sample.state.arenaTick,fighter.landing?.tick,fighter.stamina,
+              previous && previous.health>fighter.health ? sample.state.tick : undefined);
+          });
+        }
         update(match);
         prior = sample.state;
       }

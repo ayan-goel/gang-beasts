@@ -13,3 +13,8 @@
 .match-menu-leave { margin:.5rem; }
 .spectator-camera { display:flex;flex-wrap:wrap;gap:.4rem;margin:1rem 0; }
 .spectator-camera output { width:100%;font-weight:700; }
+.tour-score { position:absolute; top:1.2rem; inset-inline:2%; display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:.4rem; pointer-events:none; font:750 clamp(.78rem,1.3vw,1rem) var(--display-face); color:#fffae8; }
+.tour-score span,.tour-score em { padding:.42em .78em;background:#291f41e8;border-radius:.58em; box-shadow:0 3px 0 #16133166; }
+.tour-score span {border-left:.45em solid; max-width:30vw;overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.tour-score b {color:#ffdf74;margin-left:.5em}
+.tour-score em {font-style:normal}
