@@ -222,9 +222,9 @@ async function boot() {
     match = next;
   }
   function poses() { return [game.body_states(0),game.body_states(1)]; }
-  function draw(dt) {
+  function draw(dt,frameSeconds=0) {
     if (!started) {
-      scene.portrait(rig,game.arena_poses(),match,dt);
+      scene.portrait(rig,game.arena_poses(),match,dt,frameSeconds);
       return;
     }
     if(scene.loading){label.textContent='Loading…';return;}
@@ -303,12 +303,15 @@ async function boot() {
       for (let i = 0; i < ticks && !scene.loading; i++) step();
     }
   }
+  let lastFrame=performance.now();
   function animate() {
     const now = performance.now();
+    const frameSeconds=(now-lastFrame)/1000;
+    lastFrame=now;
     simulate(now);
-    const idle = !started && !scene.softwareRendering && !document.hidden && now-lastDraw>65;
+    const idle = !started && !selection.open() && scene.animatePreview && !document.hidden && now-lastDraw>65;
     if (!paused || scene.needsRedraw || idle) {
-      draw((now - lastDraw) / 1000);
+      draw((now - lastDraw) / 1000,frameSeconds);
       lastDraw = now;
     }
     requestAnimationFrame(animate);

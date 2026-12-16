@@ -11,7 +11,7 @@ import {Effects} from './Effects';
 import {FrameBudget} from './FrameBudget';
 import {Film} from './Film';
 import {Wardrobe,costumes} from './Wardrobe';
-import {TourStage,palette} from './TourStage';
+import {TourStage,palette,stageInfo} from './TourStage';
 import {District} from './District';
 
 export class RelayScene {
@@ -45,7 +45,6 @@ export class RelayScene {
   private readonly budget=new FrameBudget();
   private readonly manual=import.meta.env.DEV && new URLSearchParams(location.search).has('step');
   private fence:WebGLSync|null=null;
-  private renderScale=1;
   private resize=()=>{};
   needsRedraw=true;
   onGraphicsChange?: (lost:boolean)=>void;
@@ -88,11 +87,10 @@ export class RelayScene {
     fill.position.set(3,4,6);
     this.world.add(fill);
     container.append(r.domElement);
-    r.domElement.setAttribute('aria-label','Two fighters at the KITE FM transmitter');
     const resize=this.resize=()=>{
       const w=container.clientWidth,h=container.clientHeight;
       if (!w || !h) return;
-      r.setPixelRatio(this.renderScale * (this.softwareRendering?Math.min(1,Math.sqrt(1100000/(w*h))):Math.min(1.65,devicePixelRatio)));
+      r.setPixelRatio(this.budget.pixelRatio(this.quality,devicePixelRatio,w*h,this.softwareRendering));
       r.setSize(w,h,false);
       this.camera.aspect=w/h;
       this.camera.updateProjectionMatrix();
@@ -117,6 +115,7 @@ export class RelayScene {
       if(this.disposed || this.requested!==id){next?.dispose();return;}
       this.venue?.dispose();
       this.venue=next;
+      this.renderer.domElement.setAttribute('aria-label',stageInfo(id).name+' melee');
       this.roof.visible=!next;
       if(next)this.world.add(next.root);
       const spec=next?.spec;
@@ -156,8 +155,7 @@ export class RelayScene {
   }
   setQuality(choice:string) {
     this.quality=choice;
-    this.renderScale=choice==='low'?.52:choice==='medium'?.8:1;
-    this.renderer.shadowMap.enabled=choice!=='low';
+    this.renderer.shadowMap.enabled=this.budget.settings(choice).film;
     this.resize();
     this.needsRedraw=true;
   }
@@ -166,11 +164,7 @@ export class RelayScene {
 
   renderSkyline(players:Float32Array[],props:Float32Array,match:MatchView,dt:number,owner?:Float32Array,follow?:number|null) {
     if(this.busy || (match.mapId && this.requested!==match.mapId)) return false;
-    if (!this.manual && this.quality==="auto" && this.budget.observe(dt)) {
-      this.renderScale=[1,.74,.43][this.budget.step]!;
-      this.renderer.shadowMap.enabled=this.budget.step<2;
-      this.resize();
-    }
+    this.adapt(dt);
     this.poses=players;
     this.time+=dt;
     this.fighters.forEach((f,i)=>{
@@ -192,19 +186,31 @@ export class RelayScene {
     const distance=this.camera.position.distanceTo(center);
     this.mist.near=distance+1;
     this.mist.far=distance+54;
+    this.present(distance);
+    return turned;
+  }
+
+  get animatePreview() {
+    return !this.softwareRendering && this.budget.settings(this.quality).film;
+  }
+
+  private adapt(seconds:number) {
+    if (!this.manual && this.quality==='auto' && this.budget.observe(seconds)) this.setQuality('auto');
+  }
+
+  private present(distance:number) {
     // Leave simulation and input running while a slower compositor finishes
     // its previous draw. A manual frame must be immediately readable.
     const gl=this.renderer.getContext() as WebGL2RenderingContext;
     if (this.fence) {
-      if (gl.clientWaitSync(this.fence,0,0)===gl.TIMEOUT_EXPIRED) return turned;
+      if (gl.clientWaitSync(this.fence,0,0)===gl.TIMEOUT_EXPIRED) return;
       gl.deleteSync(this.fence);
       this.fence=null;
     }
-    if (this.quality==='low'||(this.quality==='auto' && this.budget.step===2)) this.renderer.render(this.world,this.camera);
+    if (!this.budget.settings(this.quality).film) this.renderer.render(this.world,this.camera);
     else this.film.draw(this.renderer,this.world,this.camera,distance);
     if (!this.manual) this.fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
     this.needsRedraw=false;
-    return turned;
   }
 
   choose(slot:number,index:number) {
@@ -212,9 +218,14 @@ export class RelayScene {
     this.needsRedraw=true;
   }
 
-  portrait(rig:RigDefinition,props:Float32Array,match:MatchView,dt=0) {
+  portrait(rig:RigDefinition,props:Float32Array,match:MatchView,dt=0,frameSeconds=0) {
+    // The picker deliberately draws at 15 Hz. Measure consecutive animation
+    // callbacks so the idle interval never triggers a quality downgrade.
+    this.adapt(frameSeconds);
     this.time+=dt;
-    this.turns.forEach((goal,i)=>this.angles[i]=Math.min(goal,this.angles[i]!+dt*6.7));
+    // A spin requested after an idle preview must start at the visible angle.
+    const turnStep=Math.min(.12,dt)*6.7;
+    this.turns.forEach((goal,i)=>this.angles[i]=Math.min(goal,this.angles[i]!+turnStep));
     const width = Math.min(1.6,Math.max(.62,this.camera.aspect*.79));
     const players = this.fighters.map((f,i)=>{
       const pose = new Float32Array(15*14);
@@ -240,10 +251,10 @@ export class RelayScene {
     });
     this.camera.position.set(0,1.57,Math.max(4.93,3.55/this.camera.aspect));
     this.camera.lookAt(0,.875,0);
-    this.district.update(props,match,this.time,this.camera);
+    this.district.update(props,match,this.time,this.camera,!this.budget.settings(this.quality).film);
     this.fx.update(players,0,[true,true]);
-    this.film.draw(this.renderer,this.world,this.camera,this.camera.position.z);
-    this.needsRedraw=this.turns.some((target,i)=>target>this.angles[i]!);
+    this.present(this.camera.position.z);
+    this.needsRedraw ||= this.turns.some((target,i)=>target>this.angles[i]!);
   }
 
   particleCues(id:number,tick:number,landing:number|undefined,stamina:number,hit?:number) {

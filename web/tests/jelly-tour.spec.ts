@@ -56,6 +56,7 @@ test('changing venue and win target starts the selected local match',async({page
   await expect(page.locator('header')).toBeVisible({timeout:15000});
   const m=await page.evaluate(()=> (window as unknown as {advanceTicks:(n:number)=>{match:{mapId:string;wins:number;phase:string}}}).advanceTicks(210).match);
   expect(m.mapId).toBe('orbital-dock');
+  await expect(page.locator('main canvas')).toHaveAccessibleName('Orbital Dock melee');
   expect(m.wins).toBe(7);
   expect(m.phase).toBe('playing');
   await expect(page.locator('header')).toContainText('Gold');
