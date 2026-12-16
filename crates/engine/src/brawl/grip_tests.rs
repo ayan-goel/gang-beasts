@@ -164,3 +164,56 @@ fn an_occupied_landing_keeps_the_climber_on_the_rim() {
             .any(|h| game.arena_grip(A, h).is_some())
     );
 }
+
+#[test]
+fn a_grabbed_opponent_can_be_headbutted_at_close_range() {
+    let mut game = held_pair();
+    game.set_headbutt(A, true);
+    game.set_headbutt(A, false);
+    let mut landed = Vec::new();
+    for _ in 0..45 {
+        game.step();
+        landed.extend_from_slice(game.hits());
+    }
+    assert_eq!(landed.len(), 1, "{landed:?}");
+    assert_eq!(landed[0].source, StrikeSource::Headbutt);
+    assert_eq!(landed[0].defender, B);
+    assert!(game.fighters[0].beast.is_upright());
+}
+
+#[test]
+fn a_two_hand_lift_raises_a_standing_opponent_after_a_diagonal_approach() {
+    let mut g = Duel::skyline_match(PhysicsConfig::default()).unwrap();
+    run(&mut g, 210);
+    // Project the keyboard axes through the opening camera, then round
+    // once at the simulation boundary, as the WASM client does.
+    let camera = |[x, z]: [f64; 2]| {
+        let len = x.hypot(z).max(1.) * 1f64.hypot(0.18);
+        [((x + 0.18 * z) / len) as f32, ((z - 0.18 * x) / len) as f32]
+    };
+    for (a, b, ticks, stop) in [
+        ([1., -1.], [-1., 1.], 47, 21),
+        ([1., 0.], [-1., 0.], 14, 22),
+        ([1., -1.], [0., 0.], 16, 15),
+    ] {
+        g.set_input(A, camera(a), false).unwrap();
+        g.set_input(B, camera(b), false).unwrap();
+        run(&mut g, ticks);
+        g.set_input(A, [0., 0.], false).unwrap();
+        g.set_input(B, [0., 0.], false).unwrap();
+        run(&mut g, stop);
+    }
+    for hand in [Hand::Left, Hand::Right] {
+        g.set_hand(A, hand, true);
+    }
+    run(&mut g, 50);
+    let hip = |g: &Duel| g.fighters[1].beast.position(&g.world, BodyPart::Pelvis).y;
+    let start = hip(&g);
+    for hand in [Hand::Left, Hand::Right] {
+        assert!(g.grip(A, hand).is_some());
+    }
+    g.set_lift(A, true);
+    run(&mut g, 45);
+    assert!(g.fighters[0].beast.is_upright());
+    assert!(hip(&g) > start + 0.1, "{start} -> {}", hip(&g));
+}

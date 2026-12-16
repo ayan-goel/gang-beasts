@@ -101,8 +101,16 @@ impl Duel {
                 let torso = &self.world.bodies[f.beast.part(BodyPart::Chest)];
                 let held = self
                     .grip(FighterId::ALL[slot], hand)
-                    .map(|g| &self.fighters[g.target as usize])
-                    .filter(|target| target.beast.stance == Stance::Limp);
+                    .filter(|g| {
+                        // Two hands on the same fighter can lift through their
+                        // extended arms. One wrist alone only carries a limp load.
+                        self.fighters[g.target as usize].beast.stance == Stance::Limp
+                            || [Hand::Left, Hand::Right].iter().all(|&h| {
+                                self.grip(FighterId::ALL[slot], h)
+                                    .is_some_and(|grip| grip.target == g.target)
+                            })
+                    })
+                    .map(|g| &self.fighters[g.target as usize]);
                 // A limp shoulder can rotate above the rest of the body. Measure
                 // the carried mass instead of letting one high wrist end the lift.
                 let (height, velocity) =
@@ -112,7 +120,14 @@ impl Duel {
                             target.beast.velocity(&self.world).y,
                         )
                     });
-                let dy = torso.center_of_mass().y + tuning.lift_chest_clearance_m - height;
+                // A conscious opponent can brace. Carry them lower so their
+                // weight stays ahead of the planted shoulder instead of vaulting over it.
+                let clearance = if held.is_some_and(|t| t.beast.stance != Stance::Limp) {
+                    0.16
+                } else {
+                    tuning.lift_chest_clearance_m
+                };
+                let dy = torso.center_of_mass().y + clearance - height;
                 let speed = velocity - torso.velocity_at_point(&point).y;
                 let scale =
                     ((dy - speed * if held.is_some() { 0.18 } else { 0.10 }) / 0.22).clamp(0., 1.);
