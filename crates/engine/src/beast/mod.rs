@@ -77,6 +77,7 @@ pub struct Beast {
     /// Multiplier on balance strength: 1 normally, lowered briefly by hits.
     pub tone: f32,
     pub stoop: bool,
+    pub pitch: f32,
     compression: f32,
 }
 
@@ -106,6 +107,7 @@ impl Beast {
             arms: [ArmCommand::default(); 2],
             tone: 1.0,
             stoop: false,
+            pitch: 0.,
             compression: 0.,
         }
     }
@@ -555,7 +557,7 @@ impl Beast {
             h(BodyPart::RightHand),
         ];
         let spine_target = ((pelvis_iso.rotation * up).lerp(&up, 0.5)
-            + self.forward() * (self.compression * 1.65))
+            + self.forward() * (self.compression * 1.65 + self.pitch))
             .normalize();
         align_chain(
             &mut world.bodies,
@@ -577,7 +579,7 @@ impl Beast {
             Some(chest),
             neck,
             head_rot * up,
-            up,
+            (up + self.forward() * self.pitch * 1.5).normalize(),
             p.neck_rate_per_s,
             p.neck_max_torque_nm * effort,
             dt,

@@ -254,3 +254,32 @@ fn a_hold_started_in_recovery_reaches_without_a_spurious_punch() {
     }
     assert_eq!(g.hand_state(A, Hand::Left).phase, HandPhase::Reach);
 }
+
+#[test]
+fn standing_headbutt_loads_the_spine_then_drives_through_in_front() {
+    let mut g = pair(2., 0.);
+    g.set_headbutt(A, true);
+    g.set_headbutt(A, false);
+    let mut back = 0.0_f32;
+    let mut front = 0.0_f32;
+    let mut torso = 0.0_f32;
+    for tick in 1..=40 {
+        g.step();
+        let body = &g.fighters[0].beast;
+        let lead = |part| {
+            (body.position(&g.world, part) - body.position(&g.world, BodyPart::Pelvis))
+                .dot(&body.forward())
+        };
+        let head = lead(BodyPart::Head);
+        if tick <= 11 {
+            back = back.min(head);
+            torso = torso.min(lead(BodyPart::Chest));
+        } else {
+            front = front.max(head);
+        }
+        assert!(body.is_upright());
+    }
+    // Half a head radius is visible even with the wide group camera.
+    assert!(back < -0.14 && torso < -0.04 && front > 0.2);
+    assert!(g.fighters[0].beast.position(&g.world, BodyPart::Head).y > 1.1);
+}

@@ -456,6 +456,7 @@ impl Duel {
         if !active {
             let f = &mut self.fighters[slot];
             f.beast.stoop = false;
+            f.beast.pitch = 0.;
             f.beast.set_input(BeastInput::default());
             if !f.eliminated {
                 f.beast
@@ -502,6 +503,7 @@ impl Duel {
             1.0
         };
         f.beast.arms = commands;
+        f.beast.pitch = f.active_move.map_or(0., moves::Move::pitch);
         let mut direction = f.direction;
         // A planted reach gets one short approach, never an endless walk
         // toward an unreachable target. A new movement input takes precedence.

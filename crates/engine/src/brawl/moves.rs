@@ -21,7 +21,7 @@ impl Move {
         // The visible lean and return in the controller footage are distinct
         // from the short interval in which a collision counts as a hit.
         let (windup, strike, recovery) = match source {
-            StrikeSource::Headbutt => (7, 10, 19),
+            StrikeSource::Headbutt => (10, 12, 17),
             StrikeSource::Kick => (6, 11, 14),
             StrikeSource::Dropkick => (3, 29, 23),
             _ => unreachable!("hand strikes use their own timing"),
@@ -36,6 +36,18 @@ impl Move {
             dive: false,
             charging: false,
             charge: 0,
+        }
+    }
+    // A grounded swing winds through the spine and neck, then relaxes.
+    // The dive rotates the free body instead and never uses this posture.
+    pub fn pitch(self) -> f32 {
+        if self.source != StrikeSource::Headbutt || self.dive {
+            return 0.;
+        }
+        if self.age < self.windup {
+            -0.57 * (f32::from(self.age + 1) / 6.).min(1.)
+        } else {
+            0.62 * (1. - f32::from((self.age - self.windup).saturating_sub(5)) / 9.).max(0.)
         }
     }
     pub fn striking(self) -> bool {
@@ -157,18 +169,18 @@ impl Fighter {
             if planted && m.age == m.windup {
                 for &part in self.beast.body.parts.iter().chain([&self.beast.body.ball]) {
                     let rb = &mut world.bodies[part];
-                    rb.apply_impulse(forward * rb.mass() * 3.6, true);
+                    rb.apply_impulse(forward * rb.mass() * 3.95, true);
                 }
             }
             let extension = (world.bodies[head].center_of_mass()
                 - world.bodies[pelvis].center_of_mass())
             .dot(&forward);
-            if extension > 0.25 || m.age >= m.windup + 5 {
+            if extension > 0.31 || m.age >= m.windup + 6 {
                 return;
             }
         }
         let (tip, brace, axis, speed, cap) = match m.source {
-            StrikeSource::Headbutt if !m.striking() => (head, chest, -forward, 1.7, 4.0),
+            StrikeSource::Headbutt if !m.striking() => (head, chest, -forward, 2.3, 5.0),
             StrikeSource::Headbutt => (head, pelvis, forward - Vector::y() * 0.08, 5.2, 12.0),
             StrikeSource::Kick if !m.striking() => {
                 (foot, pelvis, Vector::y() - forward * 0.25, 2.5, 2.5)
