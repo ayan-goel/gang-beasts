@@ -12,7 +12,7 @@ async function advance(page: Page, ticks: number) {
 
 test('two players start rooftop melee by keyboard, grab, lift, release and pause', async ({page}) => {
   await page.goto('/');
-  const link = page.getByRole('link',{name:'Rooftop melee'});
+  const link = page.getByRole('link',{name:'Local melee'});
   await expect(link).toHaveAttribute('href','/melee/');
   await page.goto('/melee/?step');
   const start = page.getByRole('button',{name:'Start match'});

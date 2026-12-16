@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#351d37">
-  <title>Rooftop melee</title>
+  <title>Jelly Melee · Local match</title>
   <link rel="stylesheet" href="./match.css">
   <link rel="icon" href="/bean.png">
 </head>
 <body>
-  <main aria-label="Skyline rooftop"></main>
+  <main aria-label="Local match"></main>
   <header hidden>
     <div class="team coral"><strong>Coral <b>0</b></strong><meter min="0" max="100" aria-label="Coral stamina" hidden></meter><small></small></div>
     <div class="round"><output></output><small></small></div>
@@ -17,23 +17,24 @@
   </header>
   <footer hidden>Esc &nbsp; Pause &amp; controls</footer>
   <section aria-labelledby="title">
-    <nav><a href="/">← Main menu</a><div><button id="help" aria-controls="controls" aria-expanded="false">Controls</button><button id="mute" aria-pressed="false">Sound on</button></div></nav>
+    <nav><a href="/">← Main menu</a><div><button id="settings">Settings</button><button id="help" aria-controls="controls" aria-expanded="false">Controls</button><button id="mute" aria-pressed="false">Sound on</button></div></nav>
     <div class="banner">
-      <p class="eyebrow">Sunset Relay &nbsp; / &nbsp; KITE FM 98.6</p>
-      <h1 id="title">Rooftop <em>melee</em></h1>
+      <p class="eyebrow">Jelly tour &nbsp; / &nbsp; One keyboard</p>
+      <h1 id="title">Jelly <em>melee</em></h1>
     </div>
     <div class="outfits">
       <div class="outfit coral">
         <small>01 &nbsp; Coral</small>
         <div><button aria-label="Previous Coral outfit" data-dir="-1" disabled>‹</button><span aria-live="polite">Sky pilot</span><button aria-label="Next Coral outfit" data-dir="1" disabled>›</button></div>
-        <kbd>A</kbd> <kbd>D</kbd>
+        <button class="color" aria-label="Change player one color">Color</button> <kbd>A</kbd> <kbd>D</kbd> <button class="spin" aria-label="Spin player one">Spin</button>
       </div>
       <div class="outfit blue">
         <small>02 &nbsp; Blue</small>
         <div><button aria-label="Previous Blue outfit" data-dir="-1" disabled>‹</button><span aria-live="polite">Jelly</span><button aria-label="Next Blue outfit" data-dir="1" disabled>›</button></div>
-        <kbd>←</kbd> <kbd>→</kbd>
+        <button class="color" aria-label="Change player two color">Color</button> <kbd>←</kbd> <kbd>→</kbd> <button class="spin" aria-label="Spin player two">Spin</button>
       </div>
     </div>
+    <button id="stage" aria-label="Choose stage">Sunset Relay ▾</button>
     <div class="action">
       <button id="start" disabled>Loading the roof…</button>
       <p id="goal">Last one on the roof scores. First to three wins.</p>
@@ -54,6 +55,20 @@
       <p class="hint">Hold a hand to grab. Lift, run and let go to throw.<br>Jump then kick for a dropkick. Z and X turn the view.</p>
     </div>
   </section>
+  <dialog id="venues" aria-labelledby="venue-title"><form method="dialog">
+    <h2 id="venue-title">Pick a stage</h2><div id="cards"></div>
+    <p id="description"></p>
+    <div class="actions"><label>Series <select id="wins"><option value="3">First to 3</option><option value="5">First to 5</option><option value="7">First to 7</option></select></label>
+    <button class="done">Ready</button></div>
+  </form></dialog>
+  <dialog id="options" aria-labelledby="options-title"><form method="dialog">
+    <h2 id="options-title">Settings</h2>
+    <label>Graphics<select id="quality"><option value="auto">Auto</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
+    <label>Volume<input name="master" type="range" min="0" max="100"></label>
+    <label>Music<input name="music" type="range" min="0" max="100"></label>
+    <label>Effects<input name="effects" type="range" min="0" max="100"></label>
+    <button class="done">Done</button>
+  </form></dialog>
   <script type="module" src="./match.js"></script>
 </body>
 </html>

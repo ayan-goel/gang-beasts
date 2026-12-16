@@ -4,11 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#351d37">
-    <meta name="description" content="A 22-arena world tour for floppy little fighters. Host a private room and brawl with friends.">
+    <meta name="description" content="Pick a look, grab a friend and fight across ten transforming arenas. Play locally or host a private room.">
     <link rel="icon" href="/bean.png">
     <link rel="stylesheet" href="/src/menu/menu.css">
     <script type="module" src="/src/menu/howToPlay.ts"></script>
-    <title>gang bbeasts</title>
+    <title>Jelly Melee</title>
   </head>
   <body>
     <main class="menu">
@@ -18,24 +18,24 @@
       </div>
       <section class="choices" aria-labelledby="title">
         <div class="intro">
-          <h1 id="title" aria-label="gang bbeasts"><span>gang</span> <span>bbeasts</span></h1>
+          <h1 id="title" aria-label="Jelly Melee"><span>jelly</span> <span>melee</span></h1>
           <p>Grab a friend. Toss ’em over the edge.<br> Last bean standing scores.</p>
         </div>
-        <nav aria-label="Play gang bbeasts">
+        <nav aria-label="Play Jelly Melee">
           <h2>Private multiplayer <small>2–8 players</small></h2>
           <div class="rooms">
-            <a class="host" href="/rooms/">Host a room <span aria-hidden="true">↗</span></a>
+            <a class="host" href="/rooms/?game=jelly">Host a room <span aria-hidden="true">↗</span></a>
             <a class="join" href="/rooms/?action=join">Join a room <span aria-hidden="true">↗</span></a>
           </div>
           <h2 class="local-title">One keyboard <small>2 players</small></h2>
-          <div class="rooms local"><a href="/melee/">Rooftop melee <span aria-hidden="true">↗</span></a></div>
+          <div class="rooms local"><a href="/melee/">Local melee <span aria-hidden="true">↗</span></a></div>
         </nav>
       </section>
     </main>
     <dialog id="fight-guide" aria-labelledby="guide-title">
       <form method="dialog"><button aria-label="Close guide" autofocus>×</button></form>
       <h2 id="guide-title">How to play</h2>
-      <p>Play <strong>Rooftop melee</strong> on one keyboard. The first to three wins takes the match. In private rooms, each round takes you to a shuffled arena and the host picks 3, 5, or 7 wins.</p>
+      <p>Choose a stage or shuffle all ten. Each round goes to the last fighter standing. Play to 3, 5, or 7 wins on one keyboard or in a private room.</p>
       <dl>
         <div><dt>Move</dt><dd><kbd>WASD</kbd> or arrow keys. Hold <kbd>Shift</kbd> to run.</dd></div>
         <div><dt>Punch &amp; grab</dt><dd>Tap <kbd>J</kbd> or <kbd>K</kbd> to punch. Hold to grab with your left or right hand.</dd></div>

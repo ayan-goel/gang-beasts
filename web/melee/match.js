@@ -16,6 +16,10 @@ import {RoundCues} from '../src/audio/RoundCues';
 import {readVolume, saveVolume} from '../src/audio/volumeSettings';
 import {conditionNotice, lowStamina} from '../src/game/fighterCondition';
 
+import {configure} from './selection';
+import {stageInfo,warning} from '../src/rendering/relay/TourStage';
+import {TourAudio} from '../src/audio/TourAudio';
+
 const start = document.querySelector('#start');
 const mute = document.querySelector('#mute');
 const menu = document.querySelector('section');
@@ -23,6 +27,7 @@ const title = document.querySelector('h1');
 const goal = document.querySelector('#goal');
 const levels = readVolume();
 const sound = new SoundOutput(levels);
+const music=new TourAudio(levels);
 const effects = new MatchCues();
 const rounds = new RoundCues();
 function showVolume() {
@@ -33,6 +38,7 @@ showVolume();
 mute.onclick = () => {
   levels.muted = !levels.muted;
   sound.setLevels(levels);
+  music.setLevels(levels);
   if (!levels.muted) sound.unlock();
   saveVolume(levels);
   showVolume();
@@ -48,12 +54,13 @@ async function boot() {
   const teams = Array.from(document.querySelectorAll('.team'), el => ({
     score:el.querySelector('b'), stamina:el.querySelector('meter'), notice:el.querySelector('small'),
   }));
-  const names = ['Coral', 'Blue'];
+  let names = ['Coral', 'Blue'];
   const clock = new FixedClock();
   let game = LocalDuel.skyline_match(configuration);
   const rig = JSON.parse(game.definition_json());
-  const map = JSON.parse(game.map_json());
+  let map = JSON.parse(game.map_json());
   const scene = await RelayScene.create(container,rig,model,map);
+  const selection=configure(scene,levels,()=>{sound.setLevels(levels);music.setLevels(levels);});
   const manual = import.meta.env.DEV && new URLSearchParams(location.search).has('step');
   let paused = true;
   let started = false;
@@ -74,7 +81,7 @@ async function boot() {
     if (manual) draw(0);
   }
   selectors.forEach((panel,id) => {
-    for (const button of panel.querySelectorAll('button')) {
+    for (const button of panel.querySelectorAll('[data-dir]')) {
       button.disabled=false;
       button.onclick = () => cycle(id,Number(button.dataset.dir));
     }
@@ -111,23 +118,39 @@ async function boot() {
     menu.classList.add('break');
     setHelp(true);
     start.textContent = 'Resume';
-    sound.setRoundAudio(false, false);
+    music.stop();
     sound.silence();
     effects.reset();
     rounds.reset();
     start.focus({preventScroll:true});
   }
-  function play() {
+  async function play() {
     if (!paused || start.disabled) return;
-    if (match.phase === 'match_results') {
+    if (!started || match.phase === 'match_results') {
       game.free();
-      game = LocalDuel.skyline_match(configuration);
-      match = JSON.parse(game.match_json());
-      latestHit = undefined;
+      game=LocalDuel.tour_match(configuration,selection.seed(),selection.wins());
+      map=JSON.parse(game.map_json());
+      match=JSON.parse(game.match_json());
+      names=selection.names();
+      latestHit=undefined;
       effects.reset();
       rounds.reset();
+      start.disabled=true;
+      start.textContent='Loading '+stageInfo(map.id).name+'…';
+      sound.unlock();
+      music.play(map.id,true);
+      try { await scene.setArena(map); }
+      catch (err) {
+        console.error(err);
+        music.stop();
+        start.disabled=false;
+        start.textContent='Retry';
+        goal.textContent='Stage unavailable. Select another or retry.';
+        return;
+      }
+      start.disabled=false;
     }
-    goal.textContent = 'Last one on the roof scores. First to three wins.';
+    music.play(map.id,true);
     setHelp(false);
     started = true;
     paused = false;
@@ -140,6 +163,7 @@ async function boot() {
   }
   start.onclick = play;
   function key(event) {
+    if (selection.open()) return;
     if (event.altKey || event.metaKey || event.ctrlKey) return;
     const down = event.type === 'keydown';
     if (paused) {
@@ -186,14 +210,24 @@ async function boot() {
     if (hits) latestHit = JSON.parse(hits)[0];
     const next = JSON.parse(game.match_json());
     if (next.phase !== match.phase) clear();
+    if(next.epoch!==match.epoch) {
+      map=JSON.parse(game.map_json());
+      latestHit=undefined;
+      music.play(map.id,true);
+      scene.setArena(map).then(()=>{last=performance.now();clock.clearDebt();}).catch(err=>{
+        console.error(err);pause();title.textContent='Stage unavailable';
+        start.textContent='Reload match';start.onclick=()=>location.reload();
+      });
+    }
     match = next;
   }
   function poses() { return [game.body_states(0),game.body_states(1)]; }
   function draw(dt) {
     if (!started) {
-      scene.portrait(rig,game.arena_poses(),match);
+      scene.portrait(rig,game.arena_poses(),match,dt);
       return;
     }
+    if(scene.loading){label.textContent='Loading…';return;}
     const rotated = scene.renderSkyline(poses(), game.arena_poses(), match, dt);
     if (rotated) players.forEach((p,id) => {
       const [x,z,run] = p.command;
@@ -210,7 +244,7 @@ async function boot() {
       const arena = game.arena_grip(id,hand);
       return arena === undefined ? 0 : 65536 + arena;
     }));
-    sound.setRoundAudio(live, match.hazard === 'gust');
+    if (!live && match.phase==='match_results') music.stop();
     const cue = rounds.observe(match, now, 'local');
     if (cue) sound.playRound(cue);
     if (live) {
@@ -230,10 +264,12 @@ async function boot() {
     });
     label.textContent = match.phase === 'countdown' ? Math.ceil(match.remaining/60)
       : live ? 'Round ' + match.round : match.winner == null ? 'Draw' : names[match.winner] + ' wins';
-    label.nextElementSibling.textContent = live ? ({
+    label.nextElementSibling.textContent = map.tour
+      ? (warning(map,match.arenaTick) || stageInfo(map.id).name)
+      : live ? ({
       west_warning:'West walkway cracking', east_warning:'East walkway cracking',
       gust_warning:'High winds coming', gust:'High winds',
-    }[match.hazard] ?? 'First to 3') : '';
+    }[match.hazard] ?? 'First to '+match.wins) : '';
     if (match.phase === 'match_results') {
       clear();
       paused = true;
@@ -241,24 +277,40 @@ async function boot() {
       menu.classList.add('break');
       setHelp(false);
       title.textContent = names[match.winner] + ' wins!';
-      goal.textContent = 'Coral ' + match.scores[0] + '  /  Blue ' + match.scores[1];
+      goal.textContent = names[0]+' '+match.scores[0]+'  /  '+names[1]+' '+match.scores[1];
+      celebrate();
       start.textContent = 'Rematch';
       start.focus({preventScroll:true});
+    }
+  }
+  function celebrate() {
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for(let i=0;i<64;i++) {
+      const piece=document.createElement('i');
+      piece.className='confetti';
+      piece.style.left=(i*37%100)+'%';
+      piece.style.animationDelay=(i%13)*.095+'s';
+      piece.style.background=['#ff865f','#ffdb57','#4bf4d7','#ff89db'][i%4];
+      piece.onanimationend=()=>piece.remove();
+      menu.append(piece);
     }
   }
   function simulate(now) {
     const dt = Math.max(0, (now - last) / 1000);
     last = now;
-    if (!paused && !document.hidden) {
+    if (!paused && !document.hidden && !scene.loading) {
       const ticks = clock.advance(dt, 0, 1);
-      for (let i = 0; i < ticks; i++) step();
+      for (let i = 0; i < ticks && !scene.loading; i++) step();
     }
   }
   function animate() {
     const now = performance.now();
     simulate(now);
-    if (!paused || scene.needsRedraw) draw((now - lastDraw) / 1000);
-    lastDraw = now;
+    const idle = !started && !scene.softwareRendering && !document.hidden && now-lastDraw>65;
+    if (!paused || scene.needsRedraw || idle) {
+      draw((now - lastDraw) / 1000);
+      lastDraw = now;
+    }
     requestAnimationFrame(animate);
   }
   if (import.meta.env.DEV) window.render_game_to_text = () => JSON.stringify({
@@ -273,7 +325,7 @@ async function boot() {
   // Step through a keyboard sequence without depending on the GPU's frame rate.
   if (manual) {
     window.advanceTicks = ticks => {
-      if (!paused) for (let i = 0; i < ticks; i++) step();
+      if (!paused) for (let i = 0; i < ticks && !scene.loading; i++) step();
       draw(ticks / 60);
       return JSON.parse(window.render_game_to_text());
     };
@@ -294,7 +346,7 @@ async function boot() {
     if (lost && !paused) pause();
     start.disabled = lost;
     if (lost) title.textContent = 'Restoring graphics…';
-    else title.textContent = started ? 'Paused' : 'Rooftop melee';
+    else title.textContent = started ? 'Paused' : 'Jelly Melee';
   };
 }
 

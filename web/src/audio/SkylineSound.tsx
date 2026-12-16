@@ -3,6 +3,7 @@ import type { MatchView } from '../rendering/SkylineView';
 import type { FighterPhase } from '../game/fighterCondition';
 import { MatchCues, type MatchAudioState } from './MatchCues';
 import { RoundCues, type RoundClock } from './RoundCues';
+import {TourAudio} from './TourAudio';
 import { SoundOutput } from './SoundOutput';
 import { defaultVolume, readVolume, saveVolume, type VolumeSettings, type VolumeChannel } from './volumeSettings';
 import './sound.css';
@@ -59,11 +60,21 @@ export function VolumeControls() {
   </fieldset>;
 }
 
-export function useMatchSound(match: MatchView | undefined, active: boolean, phases: readonly FighterPhase[], audio?: MatchAudioState, clock: RoundClock = 'network') {
-  const output = useContext(AudioSettings)?.output;
+export function useMatchSound(match: MatchView | undefined, active: boolean, phases: readonly FighterPhase[], audio?: MatchAudioState, clock: RoundClock = 'network',jelly=false) {
+  const settings=useContext(AudioSettings);
+  const output = settings?.output;
+  const [tour] = useState(()=>jelly && settings ? new TourAudio(settings.levels) : undefined);
+  useEffect(()=>{
+    if(!tour || !settings) return;
+    const play=()=>{tour.setLevels(settings.levels);tour.play(match?.mapId??'skyline',active && match?.phase!=='match_results');};
+    play();
+    window.addEventListener('keydown',play);
+    document.addEventListener('visibilitychange',play);
+    return ()=>{tour.stop();window.removeEventListener('keydown',play);document.removeEventListener('visibilitychange',play);};
+  },[tour,settings?.levels,match?.mapId,match?.phase,active]);
   const playing = active && match?.phase === 'playing';
   const gust = match?.hazard === 'gust' && (!match.mapId || match.mapId === 'skyline');
-  useEffect(() => { output?.setRoundAudio(playing, gust); }, [output, playing, gust]);
+  useEffect(() => { output?.setRoundAudio(playing && !jelly, gust); }, [output, playing, gust, jelly]);
   useEffect(() => () => output?.setRoundAudio(false, false), [output]);
   const cursor = useRef(new MatchCues());
   const rounds = useRef(new RoundCues());

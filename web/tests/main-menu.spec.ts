@@ -3,7 +3,7 @@ import { releaseRoom } from './support/releaseRoom';
 
 test('direct game URLs reach their screens with or without a trailing slash', async ({request}) => {
   for (const [path, title] of [
-    ['/melee', 'Rooftop melee'],
+    ['/melee', 'Jelly Melee · Local match'],
     ['/play', 'gang bbeasts · Local multiplayer'],
     ['/rooms', 'Private rooms · gang bbeasts'],
     ['/playground', 'gang bbeasts · Playground'],
@@ -33,7 +33,7 @@ test('the game menu works without JavaScript on desktop and narrow screens', asy
       const fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
       expect(fits).toBe(true);
       await expect(page.getByRole('link', {name:'Join a room'})).toBeInViewport();
-      await expect(page.getByRole('link',{name:'Rooftop melee'})).toHaveAttribute('href','/melee/');
+      await expect(page.getByRole('link',{name:'Local melee'})).toHaveAttribute('href','/melee/');
       await expect(page.getByRole('link')).toHaveCount(3);
       await page.screenshot({path:info.outputPath('main-menu-' + width + '.png'), fullPage:true});
     }
@@ -47,11 +47,11 @@ test('the title guide opens and closes by keyboard without loading a room or sim
     if (pathname.endsWith('.wasm') || pathname.startsWith('/api/')) heavy.push(pathname);
   });
   await page.goto('/');
-  await expect(page.getByRole('heading', {level:1, name:'gang bbeasts'})).toBeVisible({timeout:3000});
+  await expect(page.getByRole('heading', {level:1, name:'Jelly Melee'})).toBeVisible({timeout:3000});
   await expect(page.getByRole('link', {name:'Host a room'})).toBeVisible();
   await expect(page.getByRole('link', {name:'Join a room'})).toBeVisible();
   expect(heavy).toEqual([]);
-  await expect(page.getByRole('link',{name:'Rooftop melee'})).toHaveAttribute('href','/melee/');
+  await expect(page.getByRole('link',{name:'Local melee'})).toHaveAttribute('href','/melee/');
   await expect(page.getByRole('link')).toHaveCount(3);
   await expect(page.getByRole('combobox')).toHaveCount(0);
   const guide = page.getByRole('dialog', {name:'How to play'});

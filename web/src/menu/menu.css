@@ -62,3 +62,17 @@ nav a { text-decoration:none; }
 .local-title { margin-top:1.5rem; }
 .rooms.local { grid-template-columns:1fr; }
 .local a { background:#8de1d6; }
+/* Keep the title usable without scripts or motion. The light flecks move
+   independently of the painting so character silhouettes stay undistorted. */
+.poster .sparks { position:absolute; inset:0; overflow:hidden; pointer-events:none }
+.poster .sparks i { position:absolute; background:#fffac4; box-shadow:0 0 12px #ffdf76; opacity:0; transform:rotate(45deg) }
+@media(prefers-reduced-motion:no-preference) {
+  .poster .sparks i { animation:gleam var(--duration) linear var(--delay) infinite }
+  .intro h1 { animation:bob 5.5s ease-in-out infinite; transform-origin:50% 80% }
+  @keyframes gleam {
+    0% { transform:translate(-3rem,5rem) rotate(0);opacity:0 }
+    32% { opacity:.84 }
+    100% { transform:translate(5rem,-14rem) rotate(280deg);opacity:0 }
+  }
+  @keyframes bob { 0%,100% {transform:rotate(-5deg) translateY(0)} 50% {transform:rotate(-3deg) translateY(-.05em)} }
+}
