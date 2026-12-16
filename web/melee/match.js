@@ -280,7 +280,7 @@ async function boot() {
   } else {
     // A busy software renderer can delay animation frames while keyboard
     // events continue to arrive. Keep the fixed clock responsive between draws.
-    if (scene.softwareRendering) window.setInterval(() => {
+    window.setInterval(() => {
       const now = performance.now();
       if (!paused && now - last >= 50) simulate(now);
     }, 50);

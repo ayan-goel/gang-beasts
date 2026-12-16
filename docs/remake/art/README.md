@@ -4,10 +4,12 @@ The local Rooftop melee stage is a radio station at sunset. KITE FM broadcasts a
 
 | View | Previous build | Sunset Relay |
 | --- | --- | --- |
-| Title | [Original menu](before-title.png) | [Illustrated menu](after-title.png) |
-| Start | [Key guide](before-menu.png) | [Character selection](after-menu.png) |
+| Title | [Original menu](before-title.png) | [Illustrated menu](after-blob-title.png) |
+| Start | [Key guide](before-menu.png) | [Character selection](after-blob-menu.png) |
 | Countdown | [Original skyline](before-wide.png) | [District overview](after-wide.png) |
-| Play | [Original roof](before-play.png) | [Finished roof and fighters](after-play.png) |
+| Play | [Original roof](before-play.png) | [Finished roof and fighters](after-blob-play.png) |
+
+The [first costume pass](before-blob-menu.png) used a narrower waist, gloves, shoes and a detailed face. The [new silhouette](after-blob-menu.png) keeps the crown and belly continuous, with [hats and printed accents](jelly-and-frog.png) over the same soft body. Compare [the earlier poses](before-blob-play.png) to [the new ones](after-blob-play.png).
 
 The [intermediate frame](stage-play.png) shows the first environment pass with the old fighters. The play comparison uses the same two spawns and 84 active physics ticks at 1440 × 810. The camera was lowered to show the landmarks behind the players. The lighting follows the camera distance during countdown so atmospheric haze stays behind the playable roof.
 

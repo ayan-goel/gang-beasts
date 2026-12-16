@@ -1,10 +1,10 @@
 # Sprout on Sunset Relay
 
-![Six outfits are available in the keyboard selection screen](../art/after-menu.png)
+![Coral in pilot gear beside the uncostumed blue Jelly](../art/after-blob-menu.png)
 
-The updated Sprout has a wider crown, expressive eyes and brows, cuffs, boots and a team-colour jersey. The full and light body meshes have 13,356 and 5,386 triangles. Each has fifteen bones in physics order and a ClosedEyes target. The first UV set indexes the palette. The second samples a tangent-space normal map baked from a subdivided clay sculpt in Cycles. Outfit pieces are authored in the local frames of the head and chest.
+The Jelly sculpt has one continuous body, a soft, wider belly, short rounded limbs and two small dot eyes. The full and light meshes have 8,140 and 3,326 triangles. Each has fifteen bones in physics order and a ClosedEyes target. The first UV set indexes the palette. The second samples a tangent-space normal map baked from a subdivided clay sculpt in Cycles. Outfit pieces are authored in the local frames of the head and chest.
 
-Use A and D to pick Coral’s outfit, or the left and right arrows for Blue. Each player can choose Sky pilot, Frog club, Sous chef, Night DJ, Express or Reef shark. Controls opens the key guide. The starting outfits and first match are visible in the [art comparison](../art/README.md).
+Use A and D to pick Coral’s outfit, or the left and right arrows for Blue. Jelly is the uncostumed body. Each player can also choose Sky pilot, Frog club, Sous chef, Night DJ, Express or Reef shark. The visual skin compresses and rebounds briefly after impact while the contact solver keeps the original joint positions. Controls opens the key guide. The starting outfits and first match are visible in the [art comparison](../art/README.md).
 
 ## Build and check
 

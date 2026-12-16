@@ -27,13 +27,13 @@ def headphones(g,outer,inner):
 
 
 def bag(g,color,detail):
-    box(g,(0,-.014,.245),(.31,.32,.146),color,.058)
+    box(g,(0,-.014,.303),(.26,.295,.096),color,.058)
     box(g,(0,-.057,.316),(.251,.133,.06),detail,.025)
     box(g,(0,.067,.317),(.284,.095,.045),detail,.023)
     for s in [-1,1]:
         box(g,(s*.102,.018,.341),(.032,.127,.021),navy,.007)
         box(g,(s*.102,.009,.354),(.038,.035,.014),honey,.004)
-        oval(g,(s*.15,.007,-.194),(.032,.176,.035),detail,s*-14*pi/180,n=12)
+        oval(g,(s*.15,.007,-.261),(.032,.176,.035),detail,s*-14*pi/180,n=12)
 
 
 def hat(g,color):
@@ -44,9 +44,9 @@ def hat(g,color):
 
 
 def neck(g,color):
-    oval(g,(0,.136,0),(.278,.074,.26),color=color,n=24)
-    oval(g,(.155,.1,-.217),(.061,.055,.045),color,.4,n=12)
-    oval(g,(.188,.031,-.172),(.044,.106,.039),color,.38,n=12)
+    oval(g,(0,.136,0),(.344,.061,.33),color=color,n=24)
+    oval(g,(.155,.1,-.283),(.061,.055,.045),color,.4,n=12)
+    oval(g,(.188,.031,-.266),(.044,.106,.039),color,.38,n=12)
 
 
 def courier():
@@ -72,7 +72,7 @@ def pilot():
         rod(g,(s*.244,.18,-.241),(s*.277,.14,.04),.025,honey)
     neck('PilotChest',honey)
     for s in [-1,1]:
-        oval('PilotChest',(s*.12,.053,.236),(.043,.078,.29),berry,s*.25,'Y',14)
+        oval('PilotChest',(s*.12,.053,.365),(.038,.061,.197),berry,s*.25,'Y',14)
 
 
 def cook():
@@ -86,7 +86,7 @@ def cook():
     neck('ChefChest',berry)
     for s in [-1,1]:
         for i in range(3):
-            badge('ChefChest',(s*.106,.029-i*.068,-.209-i*.009),.019,cream)
+            badge('ChefChest',(s*.106,.029-i*.068,-.282-i*.009),.019,cream)
 
 
 def frog():
@@ -111,10 +111,10 @@ def dj():
         oval(g,(.292*cos(a),.161,.292*sin(a)),(.011,.04,.011),'a36ee0',n=6)
     headphones(g,aqua,honey)
     neck('DJChest',aqua)
-    box('DJChest',(0,-.021,.249),(.285,.238,.083),navy,.026)
+    box('DJChest',(0,-.021,.305),(.285,.238,.060),navy,.026)
     for i in range(7):
         h=.062+.084*abs(sin(i*3.7))
-        box('DJChest',((i-3)*.032,-.08+h*.5,.294),(.02,h,.015),aqua if i%2 else honey,.006)
+        box('DJChest',((i-3)*.032,-.08+h*.5,.34),(.02,h,.015),aqua if i%2 else honey,.006)
 
 
 def shark():

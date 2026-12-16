@@ -24,6 +24,7 @@ export class District {
   private readonly actors = new Map<string,T.Group>();
   private readonly birds: T.Group[] = [];
   private readonly background: T.Texture;
+  private readonly trim:T.Object3D[]=[];
   private readonly far: T.Object3D[] = [];
 
   static async load(renderer:T.WebGLRenderer, scene:T.Scene, map:SkylineMap, detailed:boolean) {
@@ -84,6 +85,7 @@ export class District {
         continue;
       }
       if (['Garden','Wires','Steam'].includes(name)) this.far.push(piece);
+      if (['Distant','WindowLight','Guard','Steam','Mast'].includes(name)) this.trim.push(piece);
       scene.add(piece);
     }
     this.obstacles.fixed(map.foundation.center,map.foundation.half);
@@ -119,7 +121,7 @@ export class District {
     }
   }
 
-  update(poses:Float32Array,match:MatchView,time:number,camera:T.PerspectiveCamera) {
+  update(poses:Float32Array,match:MatchView,time:number,camera:T.PerspectiveCamera,low=false) {
     for (const [i,obj] of this.bodies.entries()) {
       obj.position.fromArray(poses,i*8);
       obj.quaternion.fromArray(poses,i*8+3);
@@ -138,7 +140,8 @@ export class District {
       bird.rotation.y=-angle;
       bird.scale.y=.65+.46*Math.sin(time*6+i);
     }
-    for (const part of this.far) part.visible=camera.position.y<26;
+    for (const part of this.far) part.visible=camera.position.y<26 && (!low || part.name==='Wires');
+    for (const part of this.trim) part.visible=!low;
     const width = Math.min(1,camera.aspect/1.5);
     this.background.repeat.set(width,.78);
     this.background.offset.set((1-width)/2,.03);

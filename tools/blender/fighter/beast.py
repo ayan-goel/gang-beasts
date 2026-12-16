@@ -2,7 +2,7 @@
 
 Everything here is plain numpy in rig space (metres, Y up, facing -Z, +X is the
 beast's right); build.py turns it into Blender objects. The design is our own: a
-soft gumdrop with oval eyes that have pupils and catchlights, and a pair of leaves.
+continuous tapered bean with small inset eyes and rounded limbs.
 """
 import numpy as np
 
@@ -25,41 +25,35 @@ class Beast:
     # ---------- implicit shape (bind pose unless posed=True) ----------
     def body(self, p):
         q = p * np.array([1, 1, 1 / DEPTH])
-        # Broader crown, a small waist and a low rounded belly keep the
-        # silhouette readable as the hips swing independently of the head.
-        tummy = sdf.round_cone(q,(0,.635,0),(0,1.055,0),.267,.218)
-        crown = sdf.ellipsoid(q,(0,1.225,-.006),(.282,.271,.283))
-        return sdf.smin(tummy, crown,.105)*DEPTH
+        # A single tapered capsule runs from crown to seat. No neck seam
+        # or waist break should appear as the three trunk bones turn.
+        return sdf.round_cone(q,(0,.595,0),(0,1.214,-.012),.335,.286)*DEPTH
 
     def leg(self, p, side):
-        # Stumps splay outward slightly toward the bottom and end at the rig's foot spheres (r .08 at y .12).
-        return sdf.round_cone(p, (.117 * side, .5, 0), (.128 * side, .122, -.012), .107, .102)
+        return sdf.round_cone(p, (.137*side,.39,0),(.145*side,.132,-.003),.143,.125)
 
     def arm(self, p, side, posed):
         if posed:
             p = sdf.rotate_z(p, self.anchor['right_upper_arm'] * [side, 1, 1], -ARM_SPREAD * side)
-        tube = sdf.round_cone(p, (.268 * side, 1.01, 0), (.325 * side, .638, 0), .094, .080)
-        # Mitten sits a little outboard of the hand collider so fists hang clear of the hips.
-        mitt = sdf.ellipsoid(p, (.34 * side, .558, -.015), (.105, .115, .111))
-        return sdf.smin(tube, mitt, .035)
+        return sdf.round_cone(p,(.306*side,.987,0),(.408*side,.615,-.023),.115,.107)
 
     def arm_root(self, p, side):
-        return sdf.round_cone(p, (.12 * side, 1.044, 0), (.266 * side, 1.01, 0), .094, .084)
+        return sdf.round_cone(p,(.155*side,1.018,0),(.307*side,.991,0),.123,.11)
 
     def field(self, p, posed=True):
         d = self.body(p)
         for side in (-1, 1):
-            d = sdf.smin(d, self.leg(p, side), .045)
+            d = sdf.smin(d, self.leg(p, side), .062)
             # Two-stage join: a wide blend only at the shoulder root, a narrow one along the arm,
             # so the armpit is soft but the hanging arm never melts into the flank.
-            d = sdf.smin(d, self.arm_root(p, side), .05)
+            d = sdf.smin(d, self.arm_root(p, side), .064)
             d = sdf.smin(d, self.arm(p, side, posed), .03)
         return d
 
     # ---------- skin weights ----------
     def weights(self, p):
         """Skin weights for modelling-pose points; returns (N, 15) rows summing to 1."""
-        tau = .018
+        tau = .026
         chains = {'trunk': self.body(p)}
         for side, name in ((-1, 'left'), (1, 'right')):
             chains[f'{name}_leg'] = self.leg(p, side)
@@ -74,8 +68,8 @@ class Beast:
         y = p[:, 1]
         a = self.anchor
         # Wide trunk blends let the gumdrop bend softly instead of creasing at the waist and crown.
-        head = smooth(y, a['head'][1] - .07, a['head'][1] + .07)
-        waist = smooth(y, a['chest'][1] - .09, a['chest'][1] + .09)
+        head = smooth(y, a['head'][1] - .165, a['head'][1] + .115)
+        waist = smooth(y, a['chest'][1] - .15, a['chest'][1] + .15)
         trunk = w[:, names.index('trunk')]
         out[:, PARTS.index('head')] += trunk * head
         out[:, PARTS.index('chest')] += trunk * (1 - head) * waist
@@ -108,13 +102,13 @@ class Beast:
 
     # ---------- eyes ----------
     def eyes(self, rings, segments):
-        """Oval whites, pupils and catchlights, plus their ClosedEyes positions.
+        """Simple oval eyes and catchlights, plus their ClosedEyes positions.
 
         Returns verts, closed verts, faces and per-vertex palette slots. Pupils and a
         catchlight keep the gaze readable at party-camera distance.
         """
         verts, closed, faces, slots = [], [], [], []
-        U, V, H, sink = .063, .074, .016, .007
+        U, V, H, sink = .036, .048, .011, .005
         def lid(u):
             # Closed eyes settle into a gentle downward arc just below the eye centre.
             return -.007 - .009 * (1 - np.clip(u / U, -1, 1) ** 2)
@@ -143,17 +137,15 @@ class Beast:
                     for j in range(ns):
                         a0, a1 = base + 1 + i * ns + j, base + 1 + i * ns + (j + 1) % ns
                         faces.append((a0, a0 + ns, a1 + ns, a1))
-            disc(0, 0, U, V, rings, segments, 0, EYE_WHITE, lambda u, v: (u, lid(u) + v * .04))
-            pu, pv, pr = -.009 * side, -.003, .037
-            disc(pu, pv, pr, pr, max(2, rings // 2), segments, .0022, PUPIL,
-                 lambda u, v: ((u - pu) / pr * U * .93, lid((u - pu) / pr * U * .93) + (v - pv) / pr * .0062))
-            # Catchlight shares the white's slot and shrinks to nothing behind the closed lid line.
-            disc(pu - .010, pv + .013, .0098, .0098, 1, 8, .0036, EYE_WHITE,
-                 lambda u, v: (np.zeros_like(u), np.full_like(v, lid(0.)) ))
+            disc(0, 0, U, V, rings, segments, 0, PUPIL, lambda u, v: (u, lid(u) + v * .12))
+            # A small milk-white catchlight gives a dot eye direction and
+            # disappears as the dark oval folds into its closed arc.
+            disc(-.010,.016,.0075,.008,1,8,.0025,EYE_WHITE,
+                 lambda u,v:(np.zeros_like(u),np.full_like(v,lid(0.))))
         return np.concatenate(verts), np.concatenate(closed), faces, np.array(slots)
 
     def eye_frame(self, side):
-        x, y = .100 * side, 1.249
+        x, y = .107 * side, 1.239
         # March from the inside outward along -Z to find the face surface at this eye position.
         z = np.linspace(0, -.3, 3001)
         pts = np.stack([np.full_like(z, x), np.full_like(z, y), z], 1)

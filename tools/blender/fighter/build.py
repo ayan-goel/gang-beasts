@@ -2,7 +2,6 @@
 
 from pathlib import Path
 import sys
-import math
 
 import bpy
 import bmesh
@@ -38,7 +37,7 @@ def make_rig(centres):
 
 
 def make_body(shape, spacing, budget):
-    vertices, faces = sdf.surface_nets(shape.field, (-.7, -.1, -.32), (.7, 1.55, .32), spacing)
+    vertices, faces = sdf.surface_nets(shape.field, (-.84, -.1, -.42), (.84, 1.6, .42), spacing)
     mesh = bpy.data.meshes.new("SproutSurface")
     mesh.from_pydata(vertices.tolist(), [], faces.tolist())
     bm = bmesh.new()
@@ -85,35 +84,6 @@ def build(out, light):
     eyes, lids, polys, colors = shape.eyes(2 if light else 4, 10 if light else 16)
     # Face points are authored looking down -Z, reversing the disk winding.
     detail(eyes, [poly[::-1] for poly in polys], colors, "head", lids)
-
-    def oval(pos, size, angle, slot, bone="head"):
-        bm = bmesh.new()
-        bmesh.ops.create_uvsphere(bm, u_segments=10 if light else 16,
-                                  v_segments=6 if light else 9, radius=1.)
-        bm.verts.index_update()
-        points = np.array([v.co[:] for v in bm.verts]) * size
-        points = sdf.rotate_z(points, np.zeros(3), math.radians(angle)) + pos
-        detail(points, [tuple(v.index for v in f.verts) for f in bm.faces],
-               [slot] * len(points), bone)
-        bm.free()
-
-    # Separate tilted brow beans, cheek markings, a nose and a tiny mouth
-    # read as a determined face even when the camera pulls back for a throw.
-    for side in [-1,1]:
-        oval((side*.100,1.328,-.232),(.058,.014,.015),side*14,1)
-        oval((side*.158,1.175,-.215),(.046,.023,.014),-side*10,7)
-        oval((side*.189,1.423,.006),(.092,.097,.081),side*17,0)
-        oval((side*.196,1.433,-.056),(.05,.053,.023),side*17,2)
-    oval((0,1.174,-.264),(.034,.022,.022),0,1)
-    oval((.012,1.126,-.252),(.033,.010,.011),-9,1)
-    for side,name in [(-1,'left'),(1,'right')]:
-        oval((side*.128,.129,-.027),(.114,.112,.128),0,1,name+'_foot')
-        oval((side*.128,.071,-.031),(.114,.046,.129),0,6,name+'_foot')
-        oval((side*.315,.656,-.001),(.103,.039,.102),side*9,6,name+'_forearm')
-    oval((0,1.012,0),(.265,.063,.257),0,1,'chest')
-    oval((0,.977,0),(.267,.032,.254),0,2,'chest')
-    oval((0,.88,-.225),(.091,.09,.033),0,6,'chest')
-    oval((0,.88,-.253),(.047,.047,.016),0,8,'chest')
 
     rig = make_rig(centres)
     mesh = bpy.data.meshes.new("Sprout")

@@ -40,8 +40,8 @@ it.each(['sprout', 'sprout-light'])('binds %s to the engine in metres with a wor
     open.push(point);
   }
   expect(maxError).toBeLessThan(.001);
-  expect(bounds.min.y).toBeCloseTo(.04, 1);
-  expect(bounds.max.y).toBeCloseTo(1.55, 1);
+  expect(bounds.min.y).toBeCloseTo(.01, 2);
+  expect(bounds.max.y).toBeCloseTo(1.50, 2);
   expect(fighter.radii.every(r => r > .01 && r < .6)).toBe(true);
   fighter.setCondition('knocked_out');
   const moved = open.filter((p, i) => p.distanceTo(fighter.mesh.getVertexPosition(i, new Vector3())) > .002);

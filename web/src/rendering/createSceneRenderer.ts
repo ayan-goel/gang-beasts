@@ -6,7 +6,7 @@ export class GraphicsUnavailable extends Error {
   }
 }
 
-export function createSceneRenderer() {
-  try { return new WebGLRenderer({antialias:true}); }
+export function createSceneRenderer(antialias=true) {
+  try { return new WebGLRenderer({antialias}); }
   catch (cause) { throw new GraphicsUnavailable(cause); }
 }

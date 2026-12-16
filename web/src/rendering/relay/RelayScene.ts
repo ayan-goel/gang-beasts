@@ -8,12 +8,15 @@ import type {MatchView,SkylineMap} from '../SkylineView';
 import type {LandingEvent} from '../../audio/landingSound';
 import {recentBreakawayMount} from '../../audio/breakawaySound';
 import {Effects} from './Effects';
+import {FrameBudget} from './FrameBudget';
 import {Film} from './Film';
 import {Wardrobe,costumes} from './Wardrobe';
 import {District} from './District';
 
 export class RelayScene {
-  private readonly renderer=createSceneRenderer();
+  // Film supplies its own multisample target. A second MSAA buffer at
+  // the canvas increases the cost of both the final pass and the fallback.
+  private readonly renderer=createSceneRenderer(false);
   private readonly world=new T.Scene();
   private readonly mist=new T.Fog(0xffb59e,10,68);
   private readonly camera=new T.PerspectiveCamera(40,1,.06,175);
@@ -27,7 +30,9 @@ export class RelayScene {
   private district!:District;
   private poses:Float32Array[]=[];
   private time=0;
-  private slowFrames=0;
+  private readonly budget=new FrameBudget();
+  private readonly manual=import.meta.env.DEV && new URLSearchParams(location.search).has('step');
+  private fence:WebGLSync|null=null;
   private renderScale=1;
   private resize=()=>{};
   needsRedraw=true;
@@ -80,19 +85,15 @@ export class RelayScene {
     };
     new ResizeObserver(resize).observe(container);
     resize();
-    r.domElement.addEventListener('webglcontextlost',()=>this.onGraphicsChange?.(true));
+    r.domElement.addEventListener('webglcontextlost',()=>{this.fence=null;this.onGraphicsChange?.(true);});
     r.domElement.addEventListener('webglcontextrestored',()=>{this.needsRedraw=true;this.onGraphicsChange?.(false);});
   }
 
   renderSkyline(players:Float32Array[],props:Float32Array,match:MatchView,dt:number) {
-    // Sustained slow frames on a CPU renderer can starve keyboard input.
-    // Keep full resolution for paused stills and fixed-step art comparisons.
-    if (dt>0 && !import.meta.env.DEV && this.softwareRendering && this.renderScale>0.5) {
-      this.slowFrames = dt>.07 ? this.slowFrames+1 : Math.max(0,this.slowFrames-1);
-      if (this.slowFrames>=6) {
-        this.renderScale=.48;
-        this.resize();
-      }
+    if (!this.manual && this.budget.observe(dt)) {
+      this.renderScale=[1,.74,.43][this.budget.step]!;
+      this.renderer.shadowMap.enabled=this.budget.step<2;
+      this.resize();
     }
     this.poses=players;
     this.time+=dt;
@@ -100,9 +101,9 @@ export class RelayScene {
       f.root.visible=!!match.visible[i];
       f.setCondition(match.conditions?.[i]);
       const blink = match.conditions?.[i]==='active' ? Math.max(0,1-Math.abs(((this.time+i*1.3)%3.7)-2)*14) : 0;
-      this.looks[i]!.pose(players[i]!,blink);
+      this.looks[i]!.pose(players[i]!,blink,dt);
     });
-    this.district.update(props,match,this.time,this.camera);
+    this.district.update(props,match,this.time,this.camera,this.budget.step===2);
     const turned=this.groupCamera.update(this.camera,players.filter((_,i)=>match.visible[i]),
       match.phase==='countdown'||match.phase==='match_results',dt);
     this.fx.update(players,Math.min(.1,dt),match.visible);
@@ -114,7 +115,17 @@ export class RelayScene {
     const distance=this.camera.position.distanceTo(center);
     this.mist.near=distance+1;
     this.mist.far=distance+54;
-    this.film.draw(this.renderer,this.world,this.camera,distance);
+    // Leave simulation and input running while a slower compositor finishes
+    // its previous draw. A manual frame must be immediately readable.
+    const gl=this.renderer.getContext() as WebGL2RenderingContext;
+    if (this.fence) {
+      if (gl.clientWaitSync(this.fence,0,0)===gl.TIMEOUT_EXPIRED) return turned;
+      gl.deleteSync(this.fence);
+      this.fence=null;
+    }
+    if (this.budget.step===2) this.renderer.render(this.world,this.camera);
+    else this.film.draw(this.renderer,this.world,this.camera,distance);
+    if (!this.manual) this.fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
     this.needsRedraw=false;
     return turned;
   }
@@ -136,7 +147,7 @@ export class RelayScene {
         if (body.part.endsWith('arm') || body.part.endsWith('hand')) {
           const sign=body.part.startsWith('left')?-1:1;
           const pivot=new T.Vector3(sign*.24,1.06,0);
-          const lean=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),sign*.29);
+          const lean=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),sign*.15);
           p.sub(pivot).applyQuaternion(lean).add(pivot);
           q.multiply(lean);
         }
@@ -158,6 +169,7 @@ export class RelayScene {
 
   particleCues(id:number,tick:number,landing:number|undefined,stamina:number,hit?:number) {
     this.fx.cues(id,this.poses[id]!,tick,landing,stamina,hit);
+    this.looks[id]!.react(tick,landing,hit);
   }
 
   private sound(position:T.Vector3) {
