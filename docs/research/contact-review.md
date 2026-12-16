@@ -25,3 +25,9 @@ The new 60 Hz tests measure displacement one second after contact input, with st
 ## Variants and inputs
 
 The [headbutt and climbing references, sections 4 and 7](gang-beasts-mechanics.md) distinguish a tap, a follow-up hold and a jump into a forward dive. The physical dive uses the same free rotation principle as the existing dropkick, with the direction reversed. The second press extends the wind-up of a single hit. Holding a hand during recovery preserves the grab request without queuing an extra punch. The high-wall test climbs 2.4 m using alternating contacts and waits for the landing to settle. Keeping a single contact cannot walk up the wall.
+
+## Browser replay
+
+After the same diagonal keyboard approach, the revised WASM build produced one head contact on simulation tick 176. The opponent's hips moved about 1.9 m horizontally after the hit and fall, while the attacker stayed standing. With a left punch the chest contact was at tick 172 and the opponent moved about 0.84 m. A miss at spawn left the head at 1.24 m and health at 100. These values describe one replay, not every fight.
+
+A wrist-to-wrist grip exposed a second lifting problem. The wrists reached 1.6 m while the opponent's hips stayed at 0.58 m. Two hands now share the carried mass. The same replay raises the hips from 0.61 to 1.40 m in 45 ticks. The floor tests also run with lift held before the hands connect, for 16 cases in total.

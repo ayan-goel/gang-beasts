@@ -127,12 +127,17 @@ impl Duel {
                 // A conscious opponent can brace. Carry them lower so their
                 // weight stays ahead of the planted shoulder instead of vaulting over it.
                 let clearance = if held.is_some_and(|t| t.beast.stance != Stance::Limp) {
-                    0.16
+                    0.32
                 } else {
                     tuning.lift_chest_clearance_m
                 };
                 let dy = torso.center_of_mass().y + clearance - height;
-                let speed = velocity - torso.velocity_at_point(&point).y;
+                let speed = velocity
+                    - if held.is_some_and(|t| t.beast.is_upright()) {
+                        f.beast.velocity(&self.world).y
+                    } else {
+                        torso.velocity_at_point(&point).y
+                    };
                 let scale =
                     ((dy - speed * if held.is_some() { 0.18 } else { 0.10 }) / 0.22).clamp(0., 1.);
                 let lift = Vector::y() * tuning.lift_force_per_hand_n * scale * crate::TICK_SECONDS;

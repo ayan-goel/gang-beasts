@@ -3,9 +3,9 @@ import {expect, test, type Page} from '@playwright/test';
 async function advance(page: Page, ticks: number) {
   return page.evaluate(n => (window as unknown as {
     advanceTicks: (ticks: number) => {
-      paused: boolean; choices: number[];
+      paused: boolean; choices: number[]; latestHit?: {action:string;defender:number};
       match: {phase: string; arenaTick: number; scores: number[]};
-      players: {hips: number[]; grips: {region?: number; arena?: number}[]; stamina: number}[];
+      players: {hips: number[]; head:number[]; health:number; grips: {region?: number; arena?: number}[]; stamina: number}[];
     };
   }).advanceTicks(n), ticks);
 }
@@ -21,17 +21,7 @@ test('two players start rooftop melee by keyboard, grab, lift, release and pause
   await expect(start).toBeHidden();
   const opening = await advance(page,210);
   expect(opening.match.phase).toBe('playing');
-  const hold = async (keys:string[], ticks:number) => {
-    for (const key of keys) await page.keyboard.down(key);
-    await advance(page,ticks);
-    for (const key of keys) await page.keyboard.up(key);
-  };
-  await hold(['KeyW','KeyD','ArrowDown','ArrowLeft'],47);
-  await advance(page,21);
-  await hold(['KeyD','ArrowLeft'],14);
-  await advance(page,22);
-  await hold(['KeyW','KeyD'],16);
-  await advance(page,15);
+  await approach(page);
   await page.keyboard.down('KeyJ');
   await page.keyboard.down('KeyK');
   const held = await advance(page,50);
@@ -72,4 +62,52 @@ test('players cycle independent costumes and keep their selections after pausing
   const result = await advance(page,1);
   expect(result.paused).toBe(false);
   expect(result.choices).toEqual([23,2]);
+});
+
+
+// Replay the same camera-relative approach for strikes and grips. A target
+// spawned facing the striker would hide the lateral error of keyboard motion.
+async function approach(page:Page) {
+  const hold = async (keys:string[], ticks:number) => {
+    for (const key of keys) await page.keyboard.down(key);
+    await advance(page,ticks);
+    for (const key of keys) await page.keyboard.up(key);
+  };
+  await hold(['KeyW','KeyD','ArrowDown','ArrowLeft'],47);
+  await advance(page,21);
+  await hold(['KeyD','ArrowLeft'],14);
+  await advance(page,22);
+  await hold(['KeyW','KeyD'],16);
+  await advance(page,15);
+}
+
+for (const [key,action] of [['KeyQ','headbutt'],['KeyJ','punch']] as const) {
+  test('keyboard '+action+' displaces the other fighter and keeps the attacker upright',async({page})=>{
+    await page.goto('/melee/?step');
+    await expect(page.getByRole('button',{name:'Start match'})).toBeEnabled({timeout:15000});
+    await page.keyboard.press('Space');
+    await advance(page,210);
+    await approach(page);
+    const before=await advance(page,0);
+    await page.keyboard.down(key);
+    await advance(page,3);
+    await page.keyboard.up(key);
+    const after=await advance(page,39);
+    expect(after.latestHit).toMatchObject({action,defender:1});
+    expect(after.players[1]!.health).toBeLessThan(before.players[1]!.health);
+    expect(after.players[1]!.hips[0]!-before.players[1]!.hips[0]!).toBeGreaterThan(.1);
+    expect(after.players[0]!.head[1]!).toBeGreaterThan(1.);
+  });
+}
+
+test('a standing headbutt that misses costs no health and recovers on foot',async({page})=>{
+  await page.goto('/melee/?step');
+  await expect(page.getByRole('button',{name:'Start match'})).toBeEnabled({timeout:15000});
+  await page.keyboard.press('Space');
+  await advance(page,210);
+  await page.keyboard.press('KeyQ');
+  const after=await advance(page,29);
+  expect(after.players[0]!.head[1]!).toBeGreaterThan(1.);
+  expect(after.players[0]!.health).toBe(100);
+  expect(after.latestHit).toBeUndefined();
 });
