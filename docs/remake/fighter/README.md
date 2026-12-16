@@ -1,0 +1,25 @@
+# Sprout on Skyline
+
+![Two Sprout fighters on Skyline during a punch](contact.webp)
+
+Sprout is a two-leaf rooftop mascot with an asymmetrical crown, knotted scarf, seed badge and tintable body. The models have 7,928 and 3,186 triangles. Both have the same fifteen independent bones as the physics rig. The eyes close with the `ClosedEyes` shape key. The material samples the existing 16-slot palette. The meshes use meshopt compression and retain metre-space positions and inverse bind matrices.
+
+## Build and check
+
+Use Blender 4.2 LTS and Node 24. From the repository root, after the [normal development setup](../../../README.md), run the following.
+
+```sh
+npm --prefix tools/blender ci
+npm --prefix tools/blender run fighter
+npm --prefix web test -- --run src/rendering/fighter
+node tools/build-wasm.mjs --rolling-preview
+npm --prefix web run dev
+```
+
+Open `/rolling/` on the Vite server. The separate WASM output under `web/src/generated/rolling` prevents this preview from changing the room client. The preview uses the existing two-player keyboard layout. Coral moves with WASD, jumps with Space and punches with J and K. Blue uses the arrows, Enter, comma and period. Use the corresponding Shift key to run. P pauses and R resets the series. Holding a hand reaches. Latching, throws, kicks, headbutts, water and private rooms are outside this preview.
+
+For reproducible pose checks, open `/rolling/?step`. Send keyboard events as usual and call `advanceTicks(210)` to complete the countdown and settle the fighters for half a second. Each call returns the current round, hip and head positions, vitals and latest contact. The manual clock lets the same input sequence reach the same physics tick on software rendering.
+
+## Checks on the first playable build
+
+A close right punch contacted the head on tick 204 in a keyboard exchange. The next two hits rocked Blue and knocked it down. Blue recovered before Coral ran off the west side. The score changed only on elimination. A second playthrough covered a simultaneous draw, first to three wins, restart and pause. Quick jump taps between ticks and a press held during a previous punch both have regression tests. On this software renderer, frame rate does not predict performance on a hardware GPU.

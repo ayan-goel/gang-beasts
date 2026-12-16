@@ -14,3 +14,6 @@ serde_json.workspace = true
 
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = false
+
+[features]
+rolling-preview = ["brawler-engine/rolling-preview"]

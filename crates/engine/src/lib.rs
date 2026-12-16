@@ -6,7 +6,11 @@ mod arena;
 pub(crate) mod beast;
 #[allow(dead_code)]
 pub(crate) mod brawl;
+// Explicit opt-in keeps preview physics out of production matches until the
+// server and browser both support the full move set.
 pub use arena::{ArenaBodyState, ArenaKind, FallState, MapDefinition, SkylineEvent};
+#[cfg(feature = "rolling-preview")]
+pub use brawl::Duel as RollingDuel;
 mod character;
 mod combat;
 mod config;

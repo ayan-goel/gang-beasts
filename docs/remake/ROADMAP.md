@@ -10,7 +10,9 @@ Two to eight players share a stage. A hit can rock a fighter or leave them limp.
 
 ## What is running
 
-The server and the browser still use `character::Duel`. The experimental body can stand on a test floor. Its lab floor and the real stage currently use different collision masks. The draft melee code has failing contact tests and placeholder grips, stamina and breath. Its kick, lift and headbutt inputs store buttons without driving the body. Keep the working game in place until these paths have working replacements and the same behavior tests pass on both builds.
+The server and standard browser build use `character::Duel`. A [separate local preview](fighter/README.md) runs the rolling fighter on Skyline with the original Sprout skin, punches, recovery, ring-outs and scoring. Lab and arena use the same stage collision mask. Elimination sensors cannot support a jump or recovery. Both hands now hit in the practice fixture. Held buttons reach without punching.
+
+Grips, stamina and breath are placeholders on the new rig. Kick, lift and headbutt inputs still store buttons without driving the body. Keep the working game in place until these paths have working replacements and the same behavior tests pass on both builds.
 
 ## Order of work
 

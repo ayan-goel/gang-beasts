@@ -1,4 +1,8 @@
-use brawler_engine::{Duel, FighterId, Hand, PhysicsConfig};
+#[cfg(not(feature = "rolling-preview"))]
+use brawler_engine::Duel;
+#[cfg(feature = "rolling-preview")]
+use brawler_engine::RollingDuel as Duel;
+use brawler_engine::{FighterId, Hand, PhysicsConfig};
 use serde_json::json;
 use wasm_bindgen::prelude::*;
 

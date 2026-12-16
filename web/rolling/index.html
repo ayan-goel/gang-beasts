@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sprout • Rooftop melee</title>
+<style>
+  body{margin:0;background:#192441;color:#fff;font:600 14px system-ui;overflow:hidden}
+  main,canvas{height:100dvh;width:100vw;display:block}
+  header,footer{position:fixed;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:20px 3vw;pointer-events:none;gap:1em}
+  header{top:0;background:linear-gradient(#10203988,transparent);font-size:clamp(16px,2vw,24px);font-weight:900;text-shadow:0 2px 3px #1c1c30}
+  footer{bottom:0;background:linear-gradient(transparent,#0e1639cc);font-size:clamp(11px,1.25vw,16px);text-shadow:0 1px 2px #101624}
+  strong{border-radius:8px;padding:6px 15px;background:#d83533;box-shadow:0 3px 0 #762133;transform:rotate(-2deg)}
+  strong:last-child{background:#087ac3;box-shadow:0 3px 0 #134467;transform:rotate(2deg)}
+  output{text-align:center}
+</style>
+<main></main>
+<header><strong id="coral">Coral</strong><output>Loading the roof…</output><strong id="blue">Blue</strong></header>
+<footer><span>WASD · J / K · Space</span><span>Shift to run · P to pause · R to restart</span><span>Arrows · , / . · Enter</span></footer>
+<script type="module" src="./preview.js"></script>
+</html>
