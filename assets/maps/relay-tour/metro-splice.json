@@ -1,0 +1,102 @@
+{
+  "name": "Orchid Central",
+  "hint": "Keep clear of the centre rails. A second express comes from behind.",
+  "sky": "#8470ac",
+  "haze": "#9780bc",
+  "sun": "#ffe6cf",
+  "fill": "#a2d6ff",
+  "floor": "#78aab2",
+  "sunPosition": [
+    -7,
+    10,
+    6
+  ],
+  "actors": [
+    {
+      "mesh": "Minute",
+      "at": [
+        4.73,
+        2.36,
+        -12.3
+      ],
+      "spin": [
+        0,
+        0,
+        -0.31
+      ]
+    },
+    {
+      "mesh": "Hour",
+      "at": [
+        4.73,
+        2.36,
+        -12.24
+      ],
+      "spin": [
+        0,
+        0,
+        -0.034
+      ]
+    },
+    {
+      "mesh": "Local",
+      "at": [
+        -30,
+        3.92,
+        -23.64
+      ],
+      "drift": [
+        60,
+        0,
+        0
+      ],
+      "period": 14,
+      "loop": true
+    },
+    {
+      "mesh": "Taxi0",
+      "at": [
+        -2.24,
+        -11.46,
+        -31
+      ],
+      "period": 7.0,
+      "drift": [
+        0,
+        0,
+        62
+      ],
+      "loop": true
+    },
+    {
+      "mesh": "Taxi1",
+      "at": [
+        0.0,
+        -11.46,
+        -31
+      ],
+      "period": 7.7,
+      "drift": [
+        0,
+        0,
+        62
+      ],
+      "loop": true
+    },
+    {
+      "mesh": "Taxi2",
+      "at": [
+        2.24,
+        -11.46,
+        -31
+      ],
+      "period": 8.4,
+      "drift": [
+        0,
+        0,
+        62
+      ],
+      "loop": true
+    }
+  ]
+}

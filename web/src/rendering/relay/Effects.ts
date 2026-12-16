@@ -18,7 +18,7 @@ function contactShadow() {
 }
 
 export class Effects {
-  private readonly shadows = Array.from({length:6},contactShadow);
+  private readonly shadows = Array.from({length:24},contactShadow);
   private readonly dust = new T.InstancedMesh(new T.IcosahedronGeometry(1,0),
     new T.MeshBasicMaterial({toneMapped:false}),size);
   private readonly motes = Array.from({length:size},()=>({
@@ -26,10 +26,10 @@ export class Effects {
   }));
   private cursor=0;
   private readonly matrix=new T.Matrix4();
-  private readonly lastLanding=[-1,-1];
-  private readonly lastHit=[-1,-1];
-  private readonly tired=[false,false];
-  private readonly wet=[false,false];
+  private readonly lastLanding=Array<number>(8).fill(-1);
+  private readonly lastHit=Array<number>(8).fill(-1);
+  private readonly tired=Array<boolean>(8).fill(false);
+  private readonly wet=Array<boolean>(8).fill(false);
 
   constructor(scene:T.Scene) {
     this.dust.frustumCulled=false;
@@ -49,14 +49,15 @@ export class Effects {
     }
   }
 
-  update(poses:Pose[],seconds:number,visible:readonly boolean[]) {
+  update(poses:Pose[],seconds:number,visible:readonly boolean[], moving=false) {
+    for(const shadow of this.shadows)shadow.visible=false;
     poses.forEach((pose,id)=>{
       // The visible stumps swing above an invisible rolling support. Anchor
       // ambient contact at the deck and let the dynamic shadow show the pose.
       [root,13*14,14*14].forEach((index,i)=>{
         const s=this.shadows[id*3+i]!;
         const x=pose[index]!, y=pose[index+1]!, z=pose[index+2]!;
-        s.visible=!!visible[id] && Math.abs(x)<9.92 && Math.abs(z)<9.92 && y>-.02;
+        s.visible=!moving && !!visible[id] && Math.abs(x)<9.92 && Math.abs(z)<9.92 && y>-.02;
         s.position.set(x,.029+i*.001,z);
         s.scale.setScalar(i===0 ? 1.35 : .54);
         s.material.uniforms.opacity!.value=i===0 ? .39*Math.min(1,.6/Math.max(y,.01)) : .52*Math.max(0,1-y*2.4);

@@ -1,0 +1,243 @@
+{
+  "name": "Ember Works",
+  "hint": "Look for the striped hinges. Doors tip in turn, then the brick cart crosses.",
+  "sky": "#602743",
+  "haze": "#d4533c",
+  "sun": "#ffdeb6",
+  "fill": "#9acbe4",
+  "floor": "#ba6745",
+  "sunPosition": [
+    -5,
+    10,
+    3
+  ],
+  "actors": [
+    {
+      "mesh": "Gear",
+      "at": [
+        -5.32,
+        2.15,
+        -9.576
+      ],
+      "spin": [
+        0,
+        0,
+        -0.34
+      ]
+    },
+    {
+      "mesh": "Gear",
+      "at": [
+        5.32,
+        2.15,
+        -9.576
+      ],
+      "spin": [
+        0,
+        0,
+        0.34
+      ]
+    },
+    {
+      "mesh": "Flare0",
+      "at": [
+        -1.728,
+        0.264,
+        -9.057
+      ],
+      "drift": [
+        0,
+        0.503,
+        0
+      ],
+      "period": 1.3,
+      "glow": true
+    },
+    {
+      "mesh": "Flare1",
+      "at": [
+        -0.864,
+        0.264,
+        -9.057
+      ],
+      "drift": [
+        0,
+        0.503,
+        0
+      ],
+      "period": 1.55,
+      "glow": true
+    },
+    {
+      "mesh": "Flare2",
+      "at": [
+        0.0,
+        0.264,
+        -9.057
+      ],
+      "drift": [
+        0,
+        0.503,
+        0
+      ],
+      "period": 1.8,
+      "glow": true
+    },
+    {
+      "mesh": "Flare3",
+      "at": [
+        0.864,
+        0.264,
+        -9.057
+      ],
+      "drift": [
+        0,
+        0.503,
+        0
+      ],
+      "period": 2.05,
+      "glow": true
+    },
+    {
+      "mesh": "Flare4",
+      "at": [
+        1.728,
+        0.264,
+        -9.057
+      ],
+      "drift": [
+        0,
+        0.503,
+        0
+      ],
+      "period": 2.3,
+      "glow": true
+    },
+    {
+      "mesh": "Bucket",
+      "at": [
+        -1,
+        3.48,
+        -15.24
+      ],
+      "drift": [
+        11,
+        0,
+        0
+      ],
+      "period": 21
+    },
+    {
+      "mesh": "Cinders",
+      "at": [
+        -0.8140160614444101,
+        -5.7,
+        -8.76
+      ],
+      "drift": [
+        -1.7,
+        13,
+        0
+      ],
+      "period": 3.47,
+      "loop": true,
+      "glow": true
+    },
+    {
+      "mesh": "Cinders",
+      "at": [
+        3.8683169297952356,
+        -5.7,
+        -9.37
+      ],
+      "drift": [
+        -1.7,
+        13,
+        0
+      ],
+      "period": 4.2,
+      "loop": true,
+      "glow": true
+    },
+    {
+      "mesh": "Cinders",
+      "at": [
+        -0.8989771709930547,
+        -5.7,
+        -9.98
+      ],
+      "drift": [
+        -1.7,
+        13,
+        0
+      ],
+      "period": 4.93,
+      "loop": true,
+      "glow": true
+    },
+    {
+      "mesh": "Cinders",
+      "at": [
+        -2.0603925794937163,
+        -5.7,
+        -10.59
+      ],
+      "drift": [
+        -1.7,
+        13,
+        0
+      ],
+      "period": 5.66,
+      "loop": true,
+      "glow": true
+    },
+    {
+      "mesh": "Cinders",
+      "at": [
+        1.0589330973564284,
+        -5.7,
+        -11.2
+      ],
+      "drift": [
+        -1.7,
+        13,
+        0
+      ],
+      "period": 6.390000000000001,
+      "loop": true,
+      "glow": true
+    },
+    {
+      "mesh": "Cinders",
+      "at": [
+        3.57851545085364,
+        -5.7,
+        -11.809999999999999
+      ],
+      "drift": [
+        -1.7,
+        13,
+        0
+      ],
+      "period": 7.12,
+      "loop": true,
+      "glow": true
+    },
+    {
+      "mesh": "Cinders",
+      "at": [
+        -2.1020147393157194,
+        -5.7,
+        -12.42
+      ],
+      "drift": [
+        -1.7,
+        13,
+        0
+      ],
+      "period": 7.85,
+      "loop": true,
+      "glow": true
+    }
+  ]
+}

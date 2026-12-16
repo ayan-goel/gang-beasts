@@ -1,0 +1,179 @@
+{
+  "name": "Tamarack Run",
+  "hint": "The end coaches uncouple. Jump over the striped signal beam.",
+  "sky": "#f0af95",
+  "haze": "#fdd4ba",
+  "sun": "#ffe1b9",
+  "fill": "#98bdff",
+  "floor": "#368c91",
+  "sunPosition": [
+    8,
+    9,
+    -2
+  ],
+  "actors": [
+    {
+      "mesh": "Pines",
+      "at": [
+        -9.68,
+        -4.2,
+        0
+      ],
+      "drift": [
+        0,
+        0,
+        8.2
+      ],
+      "period": 0.985,
+      "loop": true
+    },
+    {
+      "mesh": "Pines",
+      "at": [
+        9.68,
+        -4.2,
+        0
+      ],
+      "drift": [
+        0,
+        0,
+        8.2
+      ],
+      "period": 0.985,
+      "loop": true
+    },
+    {
+      "mesh": "Poles",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "drift": [
+        0,
+        0,
+        13.55
+      ],
+      "period": 1.27,
+      "loop": true
+    },
+    {
+      "mesh": "Cabin",
+      "at": [
+        -23.0,
+        4.219,
+        -18
+      ],
+      "drift": [
+        46,
+        0,
+        0
+      ],
+      "period": 21,
+      "loop": true
+    },
+    {
+      "mesh": "Flurry",
+      "at": [
+        0,
+        3.0,
+        -14
+      ],
+      "period": 5.4,
+      "drift": [
+        2.6,
+        -5,
+        6
+      ],
+      "loop": true
+    },
+    {
+      "mesh": "Flurry",
+      "at": [
+        0,
+        3.0,
+        -9
+      ],
+      "period": 5.75,
+      "drift": [
+        2.6,
+        -5,
+        6
+      ],
+      "loop": true
+    },
+    {
+      "mesh": "Flurry",
+      "at": [
+        0,
+        3.0,
+        -4
+      ],
+      "period": 6.1000000000000005,
+      "drift": [
+        2.6,
+        -5,
+        6
+      ],
+      "loop": true
+    },
+    {
+      "mesh": "Flurry",
+      "at": [
+        0,
+        3.0,
+        1
+      ],
+      "period": 6.45,
+      "drift": [
+        2.6,
+        -5,
+        6
+      ],
+      "loop": true
+    },
+    {
+      "mesh": "Flurry",
+      "at": [
+        0,
+        3.0,
+        6
+      ],
+      "period": 6.800000000000001,
+      "drift": [
+        2.6,
+        -5,
+        6
+      ],
+      "loop": true
+    },
+    {
+      "mesh": "Balloon0",
+      "at": [
+        -8,
+        4.0,
+        -23
+      ],
+      "period": 26,
+      "drift": [
+        3,
+        0.88,
+        1.4
+      ]
+    },
+    {
+      "mesh": "Balloon1",
+      "at": [
+        14,
+        4.34,
+        -20
+      ],
+      "period": 29,
+      "drift": [
+        4,
+        0.88,
+        1.4
+      ]
+    }
+  ]
+}

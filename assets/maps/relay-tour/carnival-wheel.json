@@ -1,0 +1,99 @@
+{
+  "name": "Carnival Wheel",
+  "hint": "Ride the gondolas when the midway starts to sink.",
+  "sunPosition": [
+    7,
+    12,
+    7
+  ],
+  "actors": [
+    {
+      "mesh": "Wheel",
+      "at": [
+        -10.75,
+        4.04,
+        -16
+      ],
+      "spin": [
+        0,
+        0,
+        0.152
+      ]
+    },
+    {
+      "mesh": "Bulbs",
+      "at": [
+        -10.75,
+        4.04,
+        -16
+      ],
+      "spin": [
+        0,
+        0,
+        0.152
+      ],
+      "glow": true
+    },
+    {
+      "mesh": "Balloons",
+      "at": [
+        8,
+        1,
+        -11
+      ],
+      "drift": [
+        0.4,
+        0.56,
+        0.21
+      ],
+      "period": 4
+    },
+    {
+      "mesh": "Balloons",
+      "at": [
+        -17,
+        2,
+        3
+      ],
+      "drift": [
+        0.4,
+        0.56,
+        0.21
+      ],
+      "period": 5
+    },
+    {
+      "mesh": "Balloons",
+      "at": [
+        12,
+        0.4,
+        5
+      ],
+      "drift": [
+        0.4,
+        0.56,
+        0.21
+      ],
+      "period": 6
+    },
+    {
+      "mesh": "Balloons",
+      "at": [
+        -3,
+        -0.2,
+        -11
+      ],
+      "drift": [
+        0.4,
+        0.56,
+        0.21
+      ],
+      "period": 7
+    }
+  ],
+  "sky": "#7763b3",
+  "haze": "#dc7493",
+  "sun": "#ffc69a",
+  "fill": "#aea8ff",
+  "floor": "#734477"
+}

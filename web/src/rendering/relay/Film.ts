@@ -63,6 +63,10 @@ export class Film {
     });
     this.quad.add(new T.Mesh(new T.PlaneGeometry(2,2),material));
   }
+  dispose(){
+    this.buffer.dispose();
+    this.quad.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();o.material.dispose();}});
+  }
   draw(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,distance:number) {
     renderer.getDrawingBufferSize(this.pixel);
     this.buffer.setSize(this.pixel.x,this.pixel.y);

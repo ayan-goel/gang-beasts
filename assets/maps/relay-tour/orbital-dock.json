@@ -1,0 +1,140 @@
+{
+  "name": "Orbital Dock",
+  "hint": "Follow the arrows. The ring spins as the shuttle bays separate.",
+  "sunPosition": [
+    -9,
+    11,
+    11
+  ],
+  "actors": [
+    {
+      "mesh": "Satellite",
+      "at": [
+        2,
+        2.65,
+        -17
+      ],
+      "spin": [
+        0.082,
+        0.13,
+        0.044
+      ],
+      "drift": [
+        3,
+        0.78,
+        -0.36
+      ],
+      "period": 10
+    },
+    {
+      "mesh": "Satellite",
+      "at": [
+        -25,
+        4,
+        -10
+      ],
+      "spin": [
+        0.082,
+        0.13,
+        0.044
+      ],
+      "drift": [
+        3,
+        0.78,
+        -0.36
+      ],
+      "period": 11.47
+    },
+    {
+      "mesh": "Satellite",
+      "at": [
+        17,
+        7,
+        9
+      ],
+      "spin": [
+        0.082,
+        0.13,
+        0.044
+      ],
+      "drift": [
+        3,
+        0.78,
+        -0.36
+      ],
+      "period": 12.94
+    },
+    {
+      "mesh": "Satellite",
+      "at": [
+        -13,
+        -6,
+        21
+      ],
+      "spin": [
+        0.082,
+        0.13,
+        0.044
+      ],
+      "drift": [
+        3,
+        0.78,
+        -0.36
+      ],
+      "period": 14.41
+    },
+    {
+      "mesh": "FreightTrail",
+      "at": [
+        -45,
+        1,
+        -26
+      ],
+      "drift": [
+        100,
+        5,
+        0
+      ],
+      "period": 6.2,
+      "loop": true,
+      "glow": true
+    },
+    {
+      "mesh": "FreightTrail",
+      "at": [
+        -45,
+        4.34,
+        -35
+      ],
+      "drift": [
+        100,
+        5,
+        0
+      ],
+      "period": 8.36,
+      "loop": true,
+      "glow": true
+    },
+    {
+      "mesh": "FreightTrail",
+      "at": [
+        -45,
+        7.68,
+        -44
+      ],
+      "drift": [
+        100,
+        5,
+        0
+      ],
+      "period": 10.52,
+      "loop": true,
+      "glow": true
+    }
+  ],
+  "sky": "#170f3a",
+  "haze": "#514181",
+  "sun": "#ffe2c7",
+  "fill": "#949aff",
+  "floor": "#563979"
+}
