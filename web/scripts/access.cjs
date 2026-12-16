@@ -82,7 +82,8 @@ module.exports = async function access(req,res) {
   res.setHeader('Cache-Control','private, no-store');
   res.setHeader('Vercel-CDN-Cache-Control','no-store');
   res.setHeader('X-Content-Type-Options','nosniff');
-  res.setHeader('Referrer-Policy','no-referrer');
+  // A native POST needs the same-origin Origin header. Suppress referrers to other sites.
+  res.setHeader('Referrer-Policy','same-origin');
   res.setHeader('X-Robots-Tag','noindex, nofollow');
   const now=Math.floor(Date.now()/1000);
   let auth;
