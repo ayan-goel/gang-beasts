@@ -1,0 +1,15 @@
+# What the footage shows
+
+I reviewed the **Crane Trailer** (Steam video 257075225) and **Announce Trailer** (256703371) on the [official store page](https://store.steampowered.com/app/285900/). Both are edited. The [store metadata](https://store.steampowered.com/api/appdetails?appids=285900) links the H.264 playlists. I counted decoded frames in the 1280 × 720 streams. Both decode at 60 frames/s even though the master playlists advertise 30. Times start at the first video frame. I scanned whole shots, sampled at 100 ms and checked the short transitions every two decoded frames. Each row describes **one observation**. An event hidden by a cut, camera motion or another fighter has no exact endpoint.
+
+| Shot and clock | Visible motion | Confidence and use |
+| --- | --- | --- |
+| Crane, 00:00.70–00:01.17 | The striped fighter leaves its shadow around 0.70–0.73, tilts sideways in flight, then meets the near rim around 1.10–1.17. About 0.37–0.47 s clear of the surface. | Medium for airborne motion, low for cause. Other fighters are close and the surface ends. Check that a fighter can rotate in the air and catch an edge. This is a poor sample for free jump height or launch speed. |
+| Crane, 00:01.20–00:02.10 | The same fighter tips below the edge, reverses around 1.5 and is upright above the deck by about 2.1. | Low. Contact points are obscured. Check for continuous movement through an edge recovery. No button sequence can be inferred. |
+| Crane, 00:24.00–00:25.90 | Green hangs below a second fighter for at least 1.9 s. Its hips swing out and back while its hands remain near the rail. | High for the lower bound, low for the anchor. Test a loaded grip over several swings. The shot reveals no stamina limit. |
+| Announce, 00:24.40–00:24.70 | Blue lies on the grating, starts lifting the upper body around 24.50–24.53 and brings the torso over the hips by about 24.67–24.70. Roughly 0.14–0.20 s for that part of the rise. It rocks back again immediately. | Medium for the torso motion. A vertical torso does not establish control, full recovery or an earlier knockout. Track torso and pelvis separately in recovery tests. |
+| Announce, 00:29.00–00:30.60 | The striped player lifts red from low down, holds it overhead around 29.7–30.2, then tips. Clear separation appears around 30.32–30.35 and red is down around 30.50–30.55. | Low. This is the football montage and another player is pulling. Use only to check the order of lift, release and fall. It gives no reliable melee throw distance. |
+
+## Still unknown
+
+The clips do not show inputs, a calibrated floor, or a full uncontested knockout. No reliable walking or sprint speed, tap threshold, strike windup, grip failure time, clean jump arc, knockout duration or return of control can be extracted from these shots. For those, use uninterrupted gameplay with a visible surface and record the frame rate, time, number of clean repetitions and any occlusion. Compare measured ranges to local results with the same start and end events. Keep the game's tuning separate from observations. Keep all footage and contact sheets outside the repository.

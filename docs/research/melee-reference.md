@@ -95,10 +95,7 @@ Keys below are PC defaults. "Hold" thresholds are not published anywhere. The on
 | Taunt / celebrate | Shift with empty hands (arms up) | No emote menu. 1.0.5 tuned "contextual and random character emotes", which play on their own | [M17] [COMMUNITY], [M10] [DEV] |
 | Wake from KO | Mash Space (jump) | A loading-screen hint says to mash jump. The wiki says attack + jump. Mashing only helps a little | [M12][M38] [COMMUNITY] |
 
-**Footage timings.** YouTube blocked downloads twice (bot check), so I followed the brief and stopped trying YouTube. I stepped the two official Steam trailers (720p60) instead. They are cut every 1–3 s and mostly use cinematic cameras, so **no clean punch, headbutt, dropkick, KO or get-up could be timed**. The only measurable events [FOOTAGE, low confidence]:
-- **Grab-and-topple off a ledge.** Lean and reach about 0.3 s to contact; both bodies then tip over the edge about 0.5 s later. Announce trailer, about 37.1–38.0 s.
-- **Overhead carry then slam.** The victim is held above the head for about 0.5 s; after release it is flat on the ground within about 0.1–0.2 s. Announce trailer, about 29.7–30.4 s.
-- **Downed Beast stays flat for at least 0.6 s** before the shot cuts.
+**Footage timings.** See the [frame review](footage-timings.md) for timing ranges and confidence. The overhead carry occurs during a football montage and the ledge scene around 37 seconds is in Waves. Neither establishes a Melee input threshold or knockout duration.
 
 ---
 
