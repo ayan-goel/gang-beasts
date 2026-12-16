@@ -76,6 +76,8 @@ pub struct Beast {
     pub arms: [ArmCommand; 2],
     /// Multiplier on balance strength: 1 normally, lowered briefly by hits.
     pub tone: f32,
+    pub stoop: bool,
+    compression: f32,
 }
 
 impl Beast {
@@ -103,6 +105,8 @@ impl Beast {
             ground_normal: Vector::y(),
             arms: [ArmCommand::default(); 2],
             tone: 1.0,
+            stoop: false,
+            compression: 0.,
         }
     }
 
@@ -262,6 +266,19 @@ impl Beast {
     pub fn control(&mut self, world: &mut PhysicsWorld, tuning: &BeastTuning, dt: Real) {
         self.stance_ticks = self.stance_ticks.saturating_add(1);
         self.jump_cooldown = self.jump_cooldown.saturating_sub(1);
+        // Compress the existing leg spring when reaching for a prone fighter.
+        // Slew the setpoint to avoid turning release into a second jump.
+        if self.stoop || self.compression > 0. {
+            let goal = if self.stoop { 0.27 } else { 0. };
+            let delta = (goal - self.compression).clamp(-0.014, 0.019);
+            self.compression += delta;
+            let suspension = &mut world
+                .impulse_joints
+                .get_mut(self.body.suspension, true)
+                .unwrap()
+                .data;
+            suspension.motors[JointAxis::LinY as usize].target_pos += delta;
+        }
         let jump_pressed = self.input.jump && !self.jump_was_held;
         self.jump_was_held = self.input.jump;
         let intent = Vector::new(self.input.direction[0], 0.0, self.input.direction[1]);
@@ -537,7 +554,9 @@ impl Beast {
             h(BodyPart::LeftHand),
             h(BodyPart::RightHand),
         ];
-        let spine_target = (pelvis_iso.rotation * up).lerp(&up, 0.5).normalize();
+        let spine_target = ((pelvis_iso.rotation * up).lerp(&up, 0.5)
+            + self.forward() * (self.compression * 1.65))
+            .normalize();
         align_chain(
             &mut world.bodies,
             &upper,
@@ -611,7 +630,7 @@ impl Beast {
             );
             // Elbow: bend the forearm off the upper arm's line toward forward.
             let upper_iso = *world.bodies[h(upper_arm)].position();
-            let elbow = upper_iso * point![0.0, -0.11, 0.0];
+            let elbow = upper_iso * point![0.0, -0.14, 0.0];
             let upper_dir = upper_iso.rotation * -up;
             let bend_axis = upper_dir
                 .cross(&forward)

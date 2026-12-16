@@ -15,3 +15,9 @@ For the December 16 pass I compared the supplied still with eight gameplay recor
 I also checked [four-player play](https://www.youtube.com/watch?v=I_T0mdIoMyE&t=226s), [the station](https://www.youtube.com/watch?v=bp1aoh6OmY8&t=154s) and [a moving deck](https://www.youtube.com/watch?v=Xd2Qji6Qft0&t=32s). The camera tracks multiple people and occludes the wrists, so those sequences are useful for judging readability but poor samples for contact timing.
 
 In the supplied image the central red fighter's round head spans about 28% of standing height. Its shoulder to mitten spans about 40% with the elbow bent. The head and belly have distinct contours. Use the wrist and shoulder centres of the physical rig when skinning so extended hands visually meet their grips.
+
+## Shared engine checks
+
+On the previous build the isolated keyboard miss left the head at 0.58 m after 29 steps, with health down to 93.94. All eight pickups starting from the ground failed. The old carry test started with a standing player already attached.
+
+The new 60 Hz tests measure displacement one second after contact input, with starting gaps from 0.49 to 0.84 m and offsets up to 0.14 m. Require at least 0.22 m for a standing headbutt and 0.08 m for a punch, with one collision per attack and none across a 1.48 m gap. These are local playability thresholds above ordinary sway, not converted video pixels. Check both a running miss and a planted miss. For pickups, rotate a free, unconscious rig onto its front and back, then approach from four directions. Require both hands to attach and the held centre of mass to clear 0.78 m, with the lifter still upright after 80 steps.

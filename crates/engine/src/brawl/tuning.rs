@@ -9,7 +9,7 @@ use serde::Deserialize;
 pub struct HandTuning {
     pub windup_ticks: u16,
     pub hold_ticks: u16,
-    pub plant_impulse_n_s: f32,
+    pub plant_speed_m_s: f32,
     pub fist_impulse_n_s: f32,
     pub strike_ticks: u16,
     pub recovery_ticks: u16,
@@ -56,7 +56,7 @@ impl BrawlTuning {
         let d = &tuning.damage;
         let positive = [
             h.strike_strength,
-            h.plant_impulse_n_s,
+            h.plant_speed_m_s,
             h.fist_impulse_n_s,
             h.reach_strength,
             h.target_range_m,

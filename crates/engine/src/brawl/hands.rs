@@ -99,6 +99,10 @@ impl HandAction {
         }
     }
 
+    pub fn approaching(&self) -> bool {
+        self.phase == HandPhase::Reach && self.ticks < 48
+    }
+
     pub fn starts_strike(&self) -> bool {
         self.striking() && self.ticks == 0
     }

@@ -12,7 +12,7 @@ impl GripActor for Fighter {
         self.vitals.phase == Consciousness::Active
     }
     fn stooping(&self) -> bool {
-        false
+        self.beast.stoop
     }
     fn punch_grab(&self, _hand: Hand) -> bool {
         false
@@ -114,14 +114,23 @@ impl Duel {
                     });
                 let dy = torso.center_of_mass().y + tuning.lift_chest_clearance_m - height;
                 let speed = velocity - torso.velocity_at_point(&point).y;
-                let scale = ((dy - speed * 0.10) / 0.22).clamp(0., 1.);
+                let scale =
+                    ((dy - speed * if held.is_some() { 0.18 } else { 0.10 }) / 0.22).clamp(0., 1.);
                 let lift = Vector::y() * tuning.lift_force_per_hand_n * scale * crate::TICK_SECONDS;
                 // Divide a fixed budget between the hand and the dangling load.
-                // The grip spring still controls all lateral movement and release.
+                // Release always removes both the grip spring and this assistance.
                 if let Some(target) = held {
                     let pelvis = target.beast.part(BodyPart::Pelvis);
-                    self.world.bodies[pelvis].apply_impulse(lift * 0.55, true);
-                    self.world.bodies[fist].apply_impulse(lift * 0.45, true);
+                    // Reel a dangling end in toward the shoulders. Otherwise the
+                    // long load applies a tipping moment at full arm extension.
+                    let offset = torso.center_of_mass() + f.beast.forward() * 0.44
+                        - target.beast.center_of_mass(&self.world);
+                    let relative = target.beast.velocity(&self.world) - torso.linvel();
+                    let reel = (offset * 155. - relative * 36.).cap_magnitude(115.);
+                    let guide = vector![reel.x, 0., reel.z] * crate::TICK_SECONDS;
+                    self.world.bodies[pelvis].apply_impulse(lift * 0.7 + guide, true);
+                    self.world.bodies[fist].apply_impulse(lift * 0.3, true);
+                    self.world.bodies[ball].apply_impulse(-guide, true);
                 } else {
                     self.world.bodies[fist].apply_impulse(lift, true);
                 }

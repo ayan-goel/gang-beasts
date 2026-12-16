@@ -1,13 +1,16 @@
-//! Local rooftop melee. The room server and tour still use character::Duel.
+//! Shared Jelly Melee controller for keyboard and hosted matches.
 
 mod damage;
 mod grips;
 mod hands;
 mod matchplay;
 mod moves;
+mod pickup;
 mod tuning;
 mod water;
 
+#[cfg(test)]
+mod contact_tests;
 #[cfg(test)]
 mod grip_tests;
 #[cfg(test)]
@@ -446,6 +449,7 @@ impl Duel {
             && !self.fighters[slot].eliminated;
         if !active {
             let f = &mut self.fighters[slot];
+            f.beast.stoop = false;
             f.beast.set_input(BeastInput::default());
             if !f.eliminated {
                 f.beast
@@ -469,12 +473,35 @@ impl Duel {
                 }
             }
         }
-        let commands = [Hand::Left, Hand::Right].map(|h| self.arm_command(slot, h));
+        if self.fighters[slot]
+            .active_move
+            .is_some_and(|m| m.age == 0 && m.source == StrikeSource::Headbutt)
+        {
+            if let Some(target) = self.punch_target(slot) {
+                let f = &mut self.fighters[slot].beast;
+                f.face_towards(target - f.position(&self.world, BodyPart::Chest));
+            }
+        }
+        let low = self.floor_targets(slot);
+        self.fighters[slot].beast.stoop = low.iter().any(Option::is_some);
+        let commands =
+            [Hand::Left, Hand::Right].map(|h| self.arm_command(slot, h, low[h as usize]));
+        let holding = [Hand::Left, Hand::Right]
+            .iter()
+            .any(|&hand| self.grip(FighterId::ALL[slot], hand).is_some());
         let f = &mut self.fighters[slot];
+        f.beast.tone = if holding && f.lift { 1.12 } else { 1.0 };
         f.beast.arms = commands;
+        let mut direction = f.direction;
+        // A planted reach gets one short approach, never an endless walk
+        // toward an unreachable target. A new movement input takes precedence.
+        if f.beast.stoop && direction == [0., 0.] && f.hands.iter().any(|a| a.approaching()) {
+            let forward = f.beast.forward();
+            direction = [forward.x * 0.55, forward.z * 0.55];
+        }
         let input = if playing {
             BeastInput {
-                direction: f.direction,
+                direction,
                 run: f.run,
                 jump: std::mem::take(&mut f.jump_pressed) || f.jump,
             }
@@ -496,8 +523,13 @@ impl Duel {
             // A planted punch transfers weight once. The arm drive alone cannot
             // move the whole fighter, and there is no floor to push off in midair.
             if action.starts_strike() && f.beast.grounded {
-                self.world.bodies[chest]
-                    .apply_impulse(f.beast.forward() * h.plant_impulse_n_s * action.power, true);
+                for &part in f.beast.body.parts.iter().chain([&f.beast.body.ball]) {
+                    let rb = &mut self.world.bodies[part];
+                    rb.apply_impulse(
+                        f.beast.forward() * h.plant_speed_m_s * action.power * rb.mass(),
+                        true,
+                    );
+                }
             }
             let from = *self.world.bodies[fist].center_of_mass();
             let dir = action
@@ -533,7 +565,7 @@ impl Duel {
             .map(|(_, head)| head)
     }
 
-    fn arm_command(&self, slot: usize, hand: Hand) -> ArmCommand {
+    fn arm_command(&self, slot: usize, hand: Hand, low: Option<Point<Real>>) -> ArmCommand {
         let f = &self.fighters[slot];
         let action = &f.hands[hand as usize];
         let chest = self.world.bodies[f.beast.part(BodyPart::Chest)].position();
@@ -554,9 +586,15 @@ impl Duel {
         }
         match action.phase {
             // Cock the fist back and up beside the head, the wind-up "tell".
-            HandPhase::WindUp => ArmCommand {
+            HandPhase::WindUp if action.target.is_none() => ArmCommand {
                 reach: Some((-forward * 0.7 - up * 0.3 + right * 0.4).normalize()),
                 bend: 2.0,
+                strength: 2.0,
+                snap: 1.0,
+            },
+            HandPhase::WindUp => ArmCommand {
+                reach: Some((-forward * 0.28 - up * 0.72 + right * 0.2).normalize()),
+                bend: 1.3,
                 strength: 2.0,
                 snap: 1.0,
             },
@@ -567,14 +605,24 @@ impl Duel {
                     reach: Some(dir),
                     bend: 0.0,
                     strength: self.brawl.hands.strike_strength * action.power,
-                    snap: 3.0,
+                    snap: 1.55,
                 }
             }
             HandPhase::Idle | HandPhase::Reach | HandPhase::Gripping if f.lift => ArmCommand {
                 reach: Some((up + forward * 0.55 + right * 0.08).normalize()),
                 bend: 0.18,
-                strength: self.brawl.hands.reach_strength,
+                strength: if action.phase == HandPhase::Gripping {
+                    0.62
+                } else {
+                    self.brawl.hands.reach_strength
+                },
                 snap: 1.,
+            },
+            HandPhase::Reach | HandPhase::Gripping if low.is_some() => ArmCommand {
+                reach: (low.unwrap() - shoulder).try_normalize(1e-4),
+                bend: 0.1,
+                strength: self.brawl.hands.reach_strength,
+                snap: 1.4,
             },
             // Held: reach out in front at chest height to grab.
             HandPhase::Reach | HandPhase::Gripping => ArmCommand {

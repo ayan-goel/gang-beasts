@@ -100,7 +100,11 @@ impl Duel {
                 let hand = punching_hand(limb).filter(|&h| f.hands[h as usize].striking());
                 let (source, attack_id, power) = if let Some(hand) = hand {
                     let action = &f.hands[hand as usize];
-                    (StrikeSource::Punch(hand), action.attack_id, action.power)
+                    (
+                        StrikeSource::Punch(hand),
+                        action.attack_id,
+                        action.power * 1.45,
+                    )
                 } else if let Some(m) = f.active_move.filter(|m| m.accepts(limb)) {
                     (m.source, m.id, m.power())
                 } else {
@@ -175,6 +179,21 @@ impl Duel {
             let hand = hit.source.hand().map_or(2, |h| h as usize);
             self.fighters[hit.attacker as usize].last_hit[hand][target] = hit.attack_id;
             damage[target] += hit.damage;
+            // The rolling stabilizer otherwise drives the hips back under a
+            // stationary pivot. Carry a contact-dependent share into the whole
+            // body, including that pivot. Only a solved closing hit gets a shove.
+            let scale = match hit.source {
+                StrikeSource::Headbutt => 3.75,
+                StrikeSource::Punch(_) => 2.6,
+                _ => continue,
+            };
+            let speed = scale * hit.force_scale.min(1.) * (hit.closing_speed / 3.5).clamp(0.90, 1.);
+            let body = &self.fighters[target].beast.body;
+            let direction = self.fighters[hit.attacker as usize].beast.forward();
+            for &part in body.parts.iter().chain([&body.ball]) {
+                let rb = &mut self.world.bodies[part];
+                rb.apply_impulse(direction * rb.mass() * speed, true);
+            }
         }
         damage
     }

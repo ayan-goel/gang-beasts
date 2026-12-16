@@ -119,9 +119,25 @@ impl Fighter {
         let pelvis = self.beast.part(BodyPart::Pelvis);
         let foot = self.beast.part(BodyPart::RightFoot);
         let planted = self.beast.grounded;
+        if m.source == StrikeSource::Headbutt && m.striking() {
+            // The head leads a short step. Continuing to push against the pelvis
+            // after the neck reaches its limit turns a standing miss into a dive.
+            if planted && m.age == m.windup {
+                for &part in self.beast.body.parts.iter().chain([&self.beast.body.ball]) {
+                    let rb = &mut world.bodies[part];
+                    rb.apply_impulse(forward * rb.mass() * 3.6, true);
+                }
+            }
+            let extension = (world.bodies[head].center_of_mass()
+                - world.bodies[pelvis].center_of_mass())
+            .dot(&forward);
+            if extension > 0.25 || m.age >= m.windup + 5 {
+                return;
+            }
+        }
         let (tip, brace, axis, speed, cap) = match m.source {
             StrikeSource::Headbutt if !m.striking() => (head, chest, -forward, 1.7, 4.0),
-            StrikeSource::Headbutt => (head, pelvis, forward - Vector::y() * 0.16, 6.0, 15.0),
+            StrikeSource::Headbutt => (head, pelvis, forward - Vector::y() * 0.08, 5.2, 12.0),
             StrikeSource::Kick if !m.striking() => {
                 (foot, pelvis, Vector::y() - forward * 0.25, 2.5, 2.5)
             }
@@ -130,13 +146,11 @@ impl Fighter {
         };
         // Only a grounded push can move the whole fighter. The limb and brace
         // receive opposite impulses so flailing in midair cannot add momentum.
-        if planted && m.age == m.windup {
-            let (support, impulse) = if m.source == StrikeSource::Headbutt {
-                (chest, 45.)
-            } else {
-                (brace, 32.)
-            };
-            world.bodies[support].apply_impulse(forward * impulse, true);
+        if planted && m.source == StrikeSource::Kick && m.age == m.windup {
+            for &part in self.beast.body.parts.iter().chain([&self.beast.body.ball]) {
+                let rb = &mut world.bodies[part];
+                rb.apply_impulse(forward * rb.mass() * 2.85, true);
+            }
         }
         let dir = axis.normalize();
         let relative = world.bodies[tip].linvel() - world.bodies[brace].linvel();

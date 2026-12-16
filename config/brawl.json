@@ -3,8 +3,8 @@
   "hands": {
     "windup_ticks": 4,
     "hold_ticks": 12,
-    "plant_impulse_n_s": 28.0,
-    "fist_impulse_n_s": 6.5,
+    "plant_speed_m_s": 2.15,
+    "fist_impulse_n_s": 4.225,
     "strike_ticks": 8,
     "recovery_ticks": 8,
     "strike_strength": 5.0,
