@@ -9,7 +9,7 @@ if (!backend || backend.protocol !== 'https:' || backend.href !== backend.origin
 // Vercel imports the project before running its build. Resolve the external destination here.
 const routes = [
   { src: '^/api/(.*)$', dest: backend.origin + '/api/$1' },
-  { src: '^/(play|rooms|playground)/?$', dest: '/$1/index.html' },
+  { src: '^/(play|rooms|melee)/?$', dest: '/$1/index.html' },
   { src: '^/$', dest: '/index.html' },
   { handle: 'filesystem' },
 ];

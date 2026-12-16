@@ -22,10 +22,11 @@ test('the web project imports before a backend URL exists and builds a concrete 
       return route && path.replace(new RegExp(route.src), route.dest);
     };
     assert.equal(resolve('/api/rooms/ABCDEF/join'), backend + '/api/rooms/ABCDEF/join');
-    for (const page of ['rooms', 'play', 'playground']) {
+    for (const page of ['rooms', 'play', 'melee']) {
       assert.equal(resolve('/' + page + '/'), '/' + page + '/index.html');
       assert.equal(resolve('/' + page), '/' + page + '/index.html');
     }
+    assert.equal(resolve('/playground/'), undefined);
     assert.equal(resolve('/'), '/index.html');
     assert.equal(resolve('/assets/game.wasm'), undefined);
     assert.throws(() => execFileSync(process.execPath, [script], {

@@ -208,7 +208,9 @@ export class FixtureScene {
   private refreshModel() {
     this.modelRequest?.abort();
     const detailed = graphicsPreference() === 'high';
-    if (!this.model || this.model.userData.detailed === detailed) return;
+    // The local rooftop fighter uses a different bind pose. A settings change
+    // from another tab must never replace it with tour geometry.
+    if (!this.model || this.model.userData.detailed === detailed || this.model.getObjectByName('Sprout')) return;
     const request = this.modelRequest = new AbortController();
     void loadFighterModel(request.signal, detailed).then(model => {
       if (request.signal.aborted) return;

@@ -1,4 +1,4 @@
-//! Experimental melee simulation. The room server and WASM still use character::Duel.
+//! Local rooftop melee. The room server and tour still use character::Duel.
 
 mod damage;
 mod grips;

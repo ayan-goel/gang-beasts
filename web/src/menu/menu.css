@@ -58,3 +58,7 @@ nav a { text-decoration:none; }
   .rooms a { font-size:1.05rem;min-height:2.9rem;padding:.5rem;gap:.25rem; }
 }
 @media(max-width:25rem) { .rooms { grid-template-columns:1fr; } }
+
+.local-title { margin-top:1.5rem; }
+.rooms.local { grid-template-columns:1fr; }
+.local a { background:#8de1d6; }

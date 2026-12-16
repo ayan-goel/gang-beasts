@@ -6,11 +6,15 @@ The [technical specification](TECHNICAL_SPEC.md) is canonical. See the [document
 
 Deploy the game from GitHub using [Vercel and Railway](docs/deployment.md).
 
+## Rooftop melee
+
+Choose **Rooftop melee** on the title screen for a local, first-to-three match on Skyline. The [Sprout fighters](docs/remake/fighter/README.md) use the rolling rig in a separate WASM build. Both players share one keyboard. Press Escape for the controls or to pause. The legacy tour and private rooms keep their existing simulation and roster.
+
 ## Play the arena tour
 
 Open the title screen and choose **Host a room** or **Join a room**. **How to play** in the upper left explains movement, grabs, throws, swimming and climbing. The host chooses first to 3, 5 or 7 wins. Each round opens on a shuffled arena. The last surviving fighter earns one win. Standings appear between rounds and everyone returns to the title screen after the champion announcement.
 
-During an online fight the arena fills the window. Press Escape to return to or leave the match. The round continues while the menu is open. Developer modes remain available at `/play/` for a same-keyboard match and `/playground/` for physics practice.
+During an online fight the arena fills the window. Press Escape to return to or leave the match. The round continues while the menu is open. The local tour is at `/play/`. Physics practice at `/playground/` is available on the development server.
 
 Hold a hand control near a crate, vent or exposed roof edge to grab it. The HUD shows which hand has the grip. Use the lift control to raise movable crates.
 

@@ -12,15 +12,15 @@ Use Blender 4.2 LTS and Node 24. From the repository root, after the [normal dev
 npm --prefix tools/blender ci
 npm --prefix tools/blender run fighter
 npm --prefix web test -- --run src/rendering/fighter
-node tools/build-wasm.mjs --rolling-preview
+npm --prefix web run wasm
 npm --prefix web run dev
 ```
 
-Open `/rolling/` on the Vite server. The separate WASM output under `web/src/generated/rolling` prevents this preview from changing the room client. The preview uses the existing two-player keyboard layout. Coral moves with WASD, jumps with Space and punches with J and K. Blue uses the arrows, Enter, comma and period. Use the corresponding Shift key to run. P pauses and R resets the series. Hold a hand to grab a nearby fighter or surface. Coral lifts with E and Blue lifts with slash. Build momentum, then release the hand keys to throw. Coral kicks with F and headbutts with Q. Blue uses N and M. Water and private rooms are outside this preview.
+Open `/melee/` on the Vite server. The separate WASM output under `web/src/generated/rolling` prevents this match from changing the room client. The match uses the existing two-player keyboard layout. Coral moves with WASD, jumps with Space and punches with J and K. Blue uses the arrows, Enter, comma and period. Use the corresponding Shift key to run. Press Escape to pause or resume. At the end of the series choose Rematch. Z and X rotate the view. Hold a hand to grab a nearby fighter or surface. Coral lifts with E and Blue lifts with slash. Build momentum, then release the hand keys to throw. Coral kicks with F and headbutts with Q. Blue uses N and M. Water and private rooms are outside this match.
 
 ![Coral lifting Blue with two grips on Skyline](lift.webp)
 
-For reproducible pose checks, open `/rolling/?step`. Send keyboard events as usual and call `advanceTicks(210)` to complete the countdown and settle the fighters for half a second. Each call returns the current round, hip and head positions, vitals and latest contact. The manual clock lets the same input sequence reach the same physics tick on software rendering.
+For reproducible pose checks, open `/melee/?step` on the development server and press Space to start. Send keyboard events as usual and call `advanceTicks(210)` to complete the countdown and settle the fighters for half a second. Each call returns the current round, hip and head positions, vitals and latest contact. The manual clock lets the same input sequence reach the same physics tick on software rendering.
 
 ## Checks on the first playable build
 
@@ -30,7 +30,7 @@ A close right punch contacted the head on tick 204 in a keyboard exchange. The n
 
 ![A one-handed catch near the south rim](ledge.webp)
 
-Hold either hand near an exposed edge and steer back toward it while falling. Hold jump once a hand catches to pull up. An obstructed landing blocks the pull. Release both hands to drop. In the manual build, advance 210 ticks from a fresh game, hold S for 270, switch to W with J and K for 24, then release W for 90. Coral catches the south edge with the right hand. Hold Space for another 165 ticks to return to the deck.
+Hold either hand near an exposed edge and steer back toward it while falling. Hold jump once a hand catches to pull up. An obstructed landing blocks the pull. Release both hands to drop. In the manual build, advance 210 ticks after starting a fresh game, hold S for 270, switch to W with J and K for 24, then release W for 90. Coral catches the south edge with the right hand. Hold Space for another 165 ticks to return to the deck.
 
 ## Dropkick
 

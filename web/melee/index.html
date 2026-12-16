@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#351d37">
+  <title>Rooftop melee</title>
+  <link rel="stylesheet" href="./match.css">
+  <link rel="icon" href="/bean.png">
+</head>
+<body>
+  <main aria-label="Skyline rooftop"></main>
+  <header hidden>
+    <div class="team coral"><strong>Coral <b>0</b></strong><meter min="0" max="100" aria-label="Coral stamina" hidden></meter><small></small></div>
+    <div class="round"><output></output><small></small></div>
+    <div class="team blue"><strong>Blue <b>0</b></strong><meter min="0" max="100" aria-label="Blue stamina" hidden></meter><small></small></div>
+  </header>
+  <footer hidden>Esc &nbsp; Pause &amp; controls</footer>
+  <section aria-labelledby="title">
+    <div class="card">
+      <p class="eyebrow">Skyline &nbsp; / &nbsp; 2 players &nbsp; / &nbsp; 1 keyboard</p>
+      <h1 id="title">Rooftop melee</h1>
+      <p id="goal">Last one on the roof scores. First to three wins.</p>
+      <table>
+        <thead><tr><th class="coral">Coral</th><th>Controls</th><th class="blue">Blue</th></tr></thead>
+        <tbody>
+          <tr><td>W A S D</td><th>Move</th><td>Arrow keys</td></tr>
+          <tr><td>Left Shift</td><th>Run</th><td>Right Shift</td></tr>
+          <tr><td>Space</td><th>Jump / climb</th><td>Enter</td></tr>
+          <tr><td>J &nbsp; K</td><th>Punch / grab</th><td>, &nbsp; .</td></tr>
+          <tr><td>E</td><th>Lift</th><td>/</td></tr>
+          <tr><td>F</td><th>Kick</th><td>N</td></tr>
+          <tr><td>Q</td><th>Headbutt</th><td>M</td></tr>
+        </tbody>
+      </table>
+      <p class="hint">Hold a hand to grab. Lift, run and let go to throw.<br>Jump then kick for a dropkick. Z and X turn the view.</p>
+      <button id="start" disabled>Loading the roof…</button>
+      <nav><a href="/">Main menu</a><button id="mute" aria-pressed="false">Sound on</button></nav>
+    </div>
+  </section>
+  <script type="module" src="./match.js"></script>
+</body>
+</html>

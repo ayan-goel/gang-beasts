@@ -7,7 +7,7 @@
     "node": "24.x"
   },
   "scripts": {
-    "wasm": "node ../tools/build-wasm.mjs",
+    "wasm": "node ../tools/build-wasm.mjs && node ../tools/build-wasm.mjs --rolling-preview",
     "dev": "vite --host 127.0.0.1",
     "preview": "vite preview --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
