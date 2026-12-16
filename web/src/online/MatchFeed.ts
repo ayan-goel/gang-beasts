@@ -28,7 +28,7 @@ export class MatchFeed {
     let offset = duel ? 3 : 4;
     const read = (): Fighter => {
       const slot = packet[offset++], color = packet[offset++], size = packet[offset++];
-      if (slot === undefined || slot > 7 || color === undefined || color > (this.jelly ? 191 : 7) || !size || size > 96 || offset + size > packet.length) throw new Error('Invalid fighter identity');
+      if (slot === undefined || slot > 7 || color === undefined || color > (this.jelly ? 29*8-1 : 7) || !size || size > 96 || offset + size > packet.length) throw new Error('Invalid fighter identity');
       const name = new TextDecoder('utf-8', {fatal: true}).decode(packet.subarray(offset, offset + size));
       offset += size;
       // Only version two packs costume and tint together. The legacy

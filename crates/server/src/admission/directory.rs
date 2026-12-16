@@ -83,7 +83,7 @@ impl Directory {
         if req
             .stage
             .is_some_and(|s| s as usize > brawler_engine::JELLY_STAGES.len())
-            || req.outfit.is_some_and(|n| n >= 24)
+            || req.outfit.is_some_and(|n| n >= JELLY_OUTFITS)
             || !(2..=8).contains(&req.capacity)
             || !matches!(req.wins, 3 | 5 | 7)
             || req.request_id.len() != 32
@@ -149,7 +149,7 @@ impl Directory {
         {
             return Err(Fault::CONFLICT);
         }
-        if req.outfit.is_some_and(|v| v >= 24) {
+        if req.outfit.is_some_and(|v| v >= JELLY_OUTFITS) {
             return Err(Fault::INVALID);
         }
         let room = self.rooms.get_mut(code).ok_or(Fault::MISSING)?;
@@ -215,3 +215,6 @@ impl Directory {
         Ok(self.rooms.get(code).ok_or(Fault::MISSING)?.metadata())
     }
 }
+
+// Keep the upper five bits in sync with the published wardrobe.
+const JELLY_OUTFITS: u8 = 29;

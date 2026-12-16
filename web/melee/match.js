@@ -64,7 +64,7 @@ async function boot() {
   const manual = import.meta.env.DEV && new URLSearchParams(location.search).has('step');
   let paused = true;
   let started = false;
-  const choices = [0,1];
+  const choices = [24,25];
   const selectors = Array.from(document.querySelectorAll('.outfit'));
   const controls = document.querySelector('#controls');
   const help = document.querySelector('#help');
@@ -81,6 +81,8 @@ async function boot() {
     if (manual) draw(0);
   }
   selectors.forEach((panel,id) => {
+    panel.querySelector('span').textContent=looks[choices[id]][1];
+    scene.choose(id,choices[id]);
     for (const button of panel.querySelectorAll('[data-dir]')) {
       button.disabled=false;
       button.onclick = () => cycle(id,Number(button.dataset.dir));

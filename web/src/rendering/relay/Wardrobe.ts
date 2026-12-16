@@ -1,3 +1,4 @@
+import {fabricVertex,fabricFragment} from './knit';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
@@ -31,6 +32,11 @@ export const looks = [
   ['Royal', 'Royal', '#ffd251'],
   ['Bloom', 'Bloom', '#ffde58'],
   ['Clockwork', 'Wind-up', '#51e3ed'],
+  ['Valentine', 'Heartbreaker', '#e33c65'],
+  ['Knit', 'Heart knit', '#9cc3f4'],
+  ['Notes', 'Love notes', '#ffde38'],
+  ['Cherub', 'Cherub', '#ffdc33'],
+  ['Violet', 'Violet', '#b126ee'],
 ] as const;
 
 export async function costumes() {
@@ -56,6 +62,7 @@ export class Wardrobe {
   private readonly deformed=new Float32Array(210);
   private readonly lining = {value: new T.Color()};
   private selected = -1;
+  private readonly costume={value:0};
 
   constructor(private readonly fighter:FighterSkin,private readonly closet:T.Group,normal:T.Texture,slot:number) {
     normal.channel=1;
@@ -63,19 +70,21 @@ export class Wardrobe {
     const clay=fighter.mesh.material as T.MeshStandardMaterial;
     clay.normalMap=normal;
     clay.normalScale.set(.30,.30);
-    clay.roughness=.58;
+    clay.roughness=.66;
     // Warm the thin edges facing the key light. Restrict the glow to
-    // coloured skin so pupils and the dark trim retain their contrast.
+    // coloured skin so the eyes and fabric trim retain their contrast.
     clay.onBeforeCompile = shader => {
       shader.uniforms.lining=this.lining;
-      shader.vertexShader='varying vec3 seam;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      shader.uniforms.costume=this.costume;
+      shader.vertexShader='varying vec3 seam; varying float armWeight; uniform float costume;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
-        seam=position;
+        ${fabricVertex}
       `);
-      shader.fragmentShader='varying vec3 seam; uniform vec3 lining;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      shader.fragmentShader='varying vec3 seam; varying float armWeight; uniform vec3 lining; uniform float costume;\n'+fabricFragment+shader.fragmentShader.replace('#include <map_fragment>',`
         #include <map_fragment>
         // A subtle printed motif stays on the skin as the torso bends.
-        if(vMapUv.x<.0625 && seam.z<-.174 && abs(seam.x)<.18 && lining.g>0.){
+        if(vMapUv.x<.0625 && costume>0.){diffuseColor.rgb=paintCloth(diffuseColor.rgb,seam);}
+        else if(vMapUv.x<.0625 && seam.z<-.174 && abs(seam.x)<.18 && lining.g>0.){
           vec2 mark = (seam.xy-vec2(0.,.77))*vec2(1.,1.2);
           float printMask = 1.-smoothstep(.008,.013,abs(length(mark)-.077));
           diffuseColor.rgb=mix(diffuseColor.rgb,lining,.78*printMask);
@@ -98,6 +107,7 @@ export class Wardrobe {
     if (choice === this.selected) return;
     const [name,,color] = looks[choice]!;
     this.lining.value.set(color);
+    this.costume.value=Math.max(0,choice-23);
     this.attachments.forEach((anchor,i) => {
       anchor.clear();
       if (name === 'Bare') return;

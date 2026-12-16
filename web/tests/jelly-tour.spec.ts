@@ -8,7 +8,7 @@ test('a host can pick a Jelly venue, set the series and reconnect to a shared co
     await host.goto('/rooms/?game=jelly');
     await host.getByLabel('Player name').fill('Melon');
     await host.getByLabel('Arena selection').selectOption('4');
-    await host.getByRole('combobox',{name:'Outfit',exact:true}).selectOption('23');
+    await host.getByRole('combobox',{name:'Outfit',exact:true}).selectOption('28');
     await host.getByLabel('Series target').selectOption('5');
     await host.getByRole('button',{name:'Create room',exact:true}).click();
     invite=await host.getByLabel('Invite link').inputValue();
@@ -25,7 +25,7 @@ test('a host can pick a Jelly venue, set the series and reconnect to a shared co
     await host.getByRole('button',{name:'Start match'}).click();
     async function verify(p:typeof host) {
       await expect(p.getByLabel('Arena',{exact:true})).toHaveText('Orchid Central',{timeout:18000});
-      await expect(p.locator('.tour-score [data-outfit="Wind-up"]')).toContainText('Melon',{timeout:18000});
+      await expect(p.locator('.tour-score [data-outfit="Violet"]')).toContainText('Melon',{timeout:18000});
       await expect(p.locator('.tour-score [data-outfit="Sous chef"]')).toContainText('Blue');
       await expect(p.locator('.online-scene canvas[tabindex="0"]')).toBeVisible({timeout:15000});
       await expect(p.getByLabel('Round phase')).toHaveText('Playing');

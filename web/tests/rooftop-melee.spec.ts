@@ -47,10 +47,12 @@ test('players cycle independent costumes and keep their selections after pausing
   await page.goto('/melee/?step');
   const start = page.getByRole('button',{name:'Start match'});
   await expect(start).toBeEnabled({timeout:15000});
+  await expect(page.getByText('Heartbreaker',{exact:true})).toBeVisible();
+  await expect(page.getByText('Heart knit',{exact:true})).toBeVisible();
   await page.keyboard.press('KeyA');
   await expect(page.getByText('Wind-up',{exact:true})).toBeVisible();
   await page.keyboard.press('ArrowRight');
-  await expect(page.getByText('Frog club',{exact:true})).toBeVisible();
+  await expect(page.getByText('Love notes',{exact:true})).toBeVisible();
   await page.keyboard.press('Space');
   await advance(page,210);
   await page.keyboard.press('Escape');
@@ -61,9 +63,8 @@ test('players cycle independent costumes and keep their selections after pausing
   await page.keyboard.press('Escape');
   const result = await advance(page,1);
   expect(result.paused).toBe(false);
-  expect(result.choices).toEqual([23,2]);
+  expect(result.choices).toEqual([23,26]);
 });
-
 
 // Replay the same camera-relative approach for strikes and grips. A target
 // spawned facing the striker would hide the lateral error of keyboard motion.

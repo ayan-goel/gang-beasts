@@ -182,7 +182,7 @@ mod jelly_tests {
             wins: 3,
             color: Some(3),
             stage: Some(stage),
-            outfit: Some(23),
+            outfit: Some(28),
         };
         assert!(dir.create([0; 32], create(11)).is_err());
         let (_, seat) = dir.create([0; 32], create(6)).ok().unwrap();
@@ -192,7 +192,7 @@ mod jelly_tests {
             color: Some(2),
             outfit: Some(look),
         };
-        assert!(dir.join([1; 32], &code, guest(24)).is_err());
+        assert!(dir.join([1; 32], &code, guest(29)).is_err());
         dir.join([1; 32], &code, guest(7)).ok().unwrap();
         let host = dir.connect(&code, [0; 32]).unwrap();
         let other = dir.connect(&code, [1; 32]).unwrap();
@@ -203,7 +203,7 @@ mod jelly_tests {
         assert_eq!(players[0].jelly, Some(6));
         let packet = welcome(&players, Some(FighterId::First));
         assert_eq!(packet[1], 2);
-        assert_eq!(packet[4], 23 * 8 + 3);
+        assert_eq!(packet[4], 28 * 8 + 3);
         assert_eq!(packet[12], 7 * 8 + 2);
     }
 }

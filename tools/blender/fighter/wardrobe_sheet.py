@@ -1,4 +1,4 @@
-"""Render the tour's 24 looks from the pre-compression Blender exports.
+"""Render the original 24 accessories from the pre-compression Blender exports.
 
 Run after fighter/bake.sh with Blender's -- argument followed by the source
 folder containing sprout.glb and wardrobe.glb, the output PNG and optional width.
@@ -19,6 +19,9 @@ width = int(args[2]) if len(args) > 2 else 2160
 # Pull names from the selector, keeping the contact sheet in game order.
 catalog = (ROOT / "web/src/rendering/relay/Wardrobe.ts").read_text()
 looks = re.findall(r"\['(\w+)', '([^']+)', '#([0-9a-f]+)'\]", catalog)
+# The five knitted looks rely on skinned browser shaders. Capture them
+# in the in-game selector to see their final fabric and colour combinations.
+looks=looks[:24]
 if len(looks) != 24:
     raise ValueError("The 6 × 4 contact sheet expects exactly 24 named outfits")
 
@@ -170,20 +173,6 @@ for index,(stem,name,accent) in enumerate(looks):
             piece.materials.append(clay('Outfit'))
             obj=mesh_obj(name+suffix,piece)
             obj.matrix_world=root @ Matrix.Translation((0,0,height))
-        # Follow the slight taper of the belly under the printed chest ring.
-        points,faces=[],[]
-        for j in range(40):
-            a=j*2*pi/40
-            for r in [.068,.086]:
-                px=r*cos(a)
-                pz=.77+r*sin(a)/1.2
-                py=.94*((.335-(pz-.595)*.049/.619)**2-px*px)**.5+.011
-                points.append((px,py,pz))
-            faces.append((j*2,(j*2+1),(j*2+3)%80,(j*2+2)%80))
-        mesh=bpy.data.meshes.new('Print')
-        mesh.from_pydata(points,[],faces)
-        mesh.materials.append(clay(accent))
-        mesh_obj('Chest mark',mesh).matrix_world=root
     ground(x,y+.016)
     rect(x,y-.236,1.62,.295,dark,-1.69,.034)
     rect(x-.594,y-.236,.355,.295,gold,-1.52,.034)

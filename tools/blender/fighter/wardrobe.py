@@ -3,6 +3,8 @@ from pathlib import Path
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'relay'))
 from geometry import *
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from valentines import pieces
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 navy='251f42'
@@ -477,11 +479,14 @@ def robot():
 for design in [courier,pilot,cook,frog,dj,shark,miner,cat,cactus,astronaut,artist,
                visitor,tennis,witch,snow,donut,captain,reindeer,soda,octopus,monarch,garden,robot]:
     design()
+pieces()
 finish()
 for obj in bpy.context.scene.objects:
     # Fit the existing gear around the new skull and collar. Scaling in
     # bone space leaves the physics origins intact through rotations.
-    if obj.name.endswith('Head'):
+    if obj.name.startswith(('Valentine','Knit','Notes','Cherub','Violet')):
+        pass
+    elif obj.name.endswith('Head'):
         obj.data.transform(Matrix.Translation((0,.015,.021)) @ Matrix.Diagonal((.79,.8,.79,1.)))
     else:
         obj.data.transform(Matrix.Diagonal((.84,.92,.78,1.)))

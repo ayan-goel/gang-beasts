@@ -8,7 +8,7 @@ export function RoomForm({ invite, joinByCode, onEnter }: { invite: string; join
   const [code, setCode] = useState(invite);
   const [name, setName] = useState('');
   const [stage,setStage]=useState(new URLSearchParams(location.search).get('game')==='jelly' ? '0' : 'classic');
-  const [outfit,setOutfit]=useState(1);
+  const [outfit,setOutfit]=useState(join?25:24);
   const [color, setColor] = useState('');
   const [capacity, setCapacity] = useState(8);
   const [wins, setWins] = useState(3);

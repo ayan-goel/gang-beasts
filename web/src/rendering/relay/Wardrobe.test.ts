@@ -20,7 +20,7 @@ beforeAll(async()=>{
 });
 
 it('keeps the seven original slots stable and exports one mesh per outfit anchor',()=>{
-  expect(looks).toHaveLength(24);
+  expect(looks).toHaveLength(29);
   expect(looks.slice(0,7).map(([id])=>id)).toEqual(['Pilot','Bare','Pond','Chef','DJ','Courier','Shark']);
   expect(new Set(looks.map(([,label])=>label)).size).toBe(looks.length);
   expect(closet.children).toHaveLength((looks.length-1)*2);
@@ -35,8 +35,8 @@ it('keeps the seven original slots stable and exports one mesh per outfit anchor
       // puts the hat a full body length above its wearer after the first step.
       const bounds=new Box3().setFromObject(item);
       expect(bounds.getCenter(new Vector3()).length(),item.name).toBeLessThan(.48);
-      expect(bounds.getSize(new Vector3()).length(),item.name).toBeLessThan(1.35);
-      expect(bounds.min.y,item.name).toBeGreaterThan(suffix==='Chest'?-.28:-.23);
+      expect(bounds.getSize(new Vector3()).length(),item.name).toBeLessThan(id==='Cherub' ? 1.55 : 1.35);
+      expect(bounds.min.y,item.name).toBeGreaterThan(suffix==='Chest'?-.28:id==='Violet'?-.43:-.23);
       expect(bounds.max.y,item.name).toBeLessThan(suffix==='Chest'?.27:.64);
     }
   }

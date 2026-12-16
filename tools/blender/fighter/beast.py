@@ -1,8 +1,9 @@
 """Shape, skin weights and eyes of the Sprout fighter.
 
 Everything here is plain numpy in rig space (metres, Y up, facing -Z, +X is the
-beast's right); build.py turns it into Blender objects. The clay sculpt follows the supplied pose sheet, with a separate
-cranial contour, broad shoulders and a thumb on each mitten.
+beast's right); build.py turns it into Blender objects. The clay sculpt follows
+the supplied pose sheet, with a separate cranial contour, broad shoulders and a
+thumb on each mitten.
 """
 import numpy as np
 
