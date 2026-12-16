@@ -58,7 +58,7 @@ test('players cycle independent costumes and keep their selections after pausing
   const start = page.getByRole('button',{name:'Start match'});
   await expect(start).toBeEnabled({timeout:15000});
   await page.keyboard.press('KeyA');
-  await expect(page.getByText('Reef shark',{exact:true})).toBeVisible();
+  await expect(page.getByText('Wind-up',{exact:true})).toBeVisible();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByText('Frog club',{exact:true})).toBeVisible();
   await page.keyboard.press('Space');
@@ -71,5 +71,5 @@ test('players cycle independent costumes and keep their selections after pausing
   await page.keyboard.press('Escape');
   const result = await advance(page,1);
   expect(result.paused).toBe(false);
-  expect(result.choices).toEqual([6,2]);
+  expect(result.choices).toEqual([23,2]);
 });

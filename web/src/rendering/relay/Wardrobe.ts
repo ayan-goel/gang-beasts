@@ -4,9 +4,33 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import type {FighterSkin} from '../fighter/FighterSkin';
 import wardrobeUrl from '../../../../assets/fighters/wardrobe.glb?url';
 
+// The first seven indices are already in use. Keep the colour with its
+// label and mesh so a new look cannot shift another player's motif.
 export const looks = [
-  ['Pilot','Sky pilot'],['Bare','Jelly'],['Pond','Frog club'],['Chef','Sous chef'],
-  ['DJ','Night DJ'],['Courier','Express'],['Shark','Reef shark'],
+  ['Pilot', 'Sky pilot', '#ffb322'],
+  ['Bare', 'Jelly', '#000000'],
+  ['Pond', 'Frog club', '#87cf4b'],
+  ['Chef', 'Sous chef', '#ffeed9'],
+  ['DJ', 'Night DJ', '#a269e4'],
+  ['Courier', 'Express', '#ffbf38'],
+  ['Shark', 'Reef shark', '#315a87'],
+  ['Beacon', 'High vis', '#ffce3c'],
+  ['Purr', 'Alley cat', '#f6bc39'],
+  ['Cactus', 'Prickles', '#9ce962'],
+  ['Orbit', 'Moonwalk', '#fef3dd'],
+  ['Beret', 'Gallery', '#ff6f89'],
+  ['Saucer', 'Visitors', '#4decac'],
+  ['Rally', 'Match ace', '#ecff62'],
+  ['Spell', 'Moon hex', '#ffcc53'],
+  ['Ski', 'Powder', '#eeedd2'],
+  ['Donut', 'Glazed', '#ff8ee1'],
+  ['Captain', 'Skipper', '#fdf0cc'],
+  ['Antler', 'Snow deer', '#ffd97e'],
+  ['Fizz', 'Soda pop', '#5ef6dc'],
+  ['Octo', 'Inky', '#f38ccc'],
+  ['Royal', 'Royal', '#ffd251'],
+  ['Bloom', 'Bloom', '#ffde58'],
+  ['Clockwork', 'Wind-up', '#51e3ed'],
 ] as const;
 
 export async function costumes() {
@@ -31,9 +55,9 @@ export class Wardrobe {
   private lastLanding=-1;
   private readonly deformed=new Float32Array(210);
   private readonly lining = {value: new T.Color()};
-  private readonly pieces: T.Object3D[][];
+  private selected = -1;
 
-  constructor(private readonly fighter:FighterSkin,closet:T.Group,normal:T.Texture,slot:number) {
+  constructor(private readonly fighter:FighterSkin,private readonly closet:T.Group,normal:T.Texture,slot:number) {
     normal.channel=1;
     normal.colorSpace=T.NoColorSpace;
     const clay=fighter.mesh.material as T.MeshStandardMaterial;
@@ -63,19 +87,26 @@ export class Wardrobe {
         #include <opaque_fragment>
       `);
     };
-    this.pieces=looks.map(([name])=>name==='Bare'?[]:['Head','Chest'].map((part,i)=>{
-      const obj = closet.getObjectByName(name+part)!.clone();
-      obj.renderOrder=3;
-      this.attachments[i]!.add(obj);
-      return obj;
-    }));
     fighter.root.add(...this.attachments);
     this.select(slot);
   }
 
   select(index:number) {
-    this.lining.value.set(['#ffb322','#000000','#87cf4b','#ffeed9','#a269e4','#ffbf38','#315a87'][index]!);
-    this.pieces.forEach((outfit,i)=>outfit.forEach(part=>part.visible=i===index));
+    // Keep only the two active meshes in each fighter's scene graph.
+    // Clones share geometry and materials, but never another player's pose.
+    const choice = looks[index] ? index : 1;
+    if (choice === this.selected) return;
+    const [name,,color] = looks[choice]!;
+    this.lining.value.set(color);
+    this.attachments.forEach((anchor,i) => {
+      anchor.clear();
+      if (name === 'Bare') return;
+      const part = name + (i === 0 ? 'Head' : 'Chest');
+      const source = this.closet.getObjectByName(part);
+      if (!source) throw new Error('Missing wardrobe mesh ' + part);
+      anchor.add(source.clone());
+    });
+    this.selected = choice;
   }
 
   react(tick:number,landing:number|undefined,hit?:number) {
