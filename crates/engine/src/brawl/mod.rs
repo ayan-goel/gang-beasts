@@ -365,6 +365,12 @@ impl Duel {
             if action.attack_id == id {
                 self.next_attack += 1;
             }
+        } else if held && active && !action.held {
+            // Hosted inputs deliver edges only. Remember a hold begun during
+            // recovery, but never queue a delayed punch if the player lets go.
+            action.held = true;
+            action.attack_id = id;
+            self.next_attack += 1;
         } else if !held {
             action.release();
             self.grips.release(&mut self.world, who, hand);

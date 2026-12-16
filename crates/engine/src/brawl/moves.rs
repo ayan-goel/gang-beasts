@@ -11,6 +11,9 @@ pub(super) struct Move {
     pub windup: u16,
     end: u16,
     recovery: u16,
+    dive: bool,
+    charging: bool,
+    charge: u16,
 }
 
 impl Move {
@@ -30,6 +33,9 @@ impl Move {
             windup,
             end: windup + strike,
             recovery,
+            dive: false,
+            charging: false,
+            charge: 0,
         }
     }
     pub fn striking(self) -> bool {
@@ -53,6 +59,8 @@ impl Move {
     }
     pub fn power(self) -> f32 {
         match self.source {
+            StrikeSource::Headbutt if self.dive => 1.55,
+            StrikeSource::Headbutt if self.charge == 9 => 1.3 * 1.35,
             StrikeSource::Headbutt => 1.3,
             StrikeSource::Kick => 0.85,
             StrikeSource::Dropkick => 1.65,
@@ -93,6 +101,12 @@ impl Fighter {
 
     pub(super) fn advance_move(&mut self) {
         if let Some(m) = &mut self.active_move {
+            // A second press before contact can hold the backswing briefly.
+            // Releasing early continues the original attack, never a second hit.
+            if m.charging && self.headbutt && m.age + 1 == m.windup && m.charge < 9 {
+                m.charge += 1;
+                return;
+            }
             m.age += 1;
             if m.age >= m.end + m.recovery {
                 self.active_move = None;
@@ -105,6 +119,24 @@ impl Fighter {
             return;
         };
         if m.age >= m.end {
+            return;
+        }
+        if m.dive {
+            if m.age == m.windup {
+                // Only an intentional jump can turn a nod into a forward dive.
+                // The angular drive rotates about the free centre of mass.
+                self.beast.knock_down(world);
+                let center = self.beast.center_of_mass(world);
+                let axis = Vector::y().cross(&self.beast.forward());
+                crate::beast::drive::spin_group(
+                    &mut world.bodies,
+                    &self.beast.body.parts,
+                    center,
+                    axis * 4.3,
+                    1600.,
+                    crate::TICK_SECONDS,
+                );
+            }
             return;
         }
         if m.source == StrikeSource::Dropkick {
@@ -167,15 +199,29 @@ impl Duel {
             return;
         }
         let f = &mut self.fighters[who as usize];
-        if f.active_move.is_some()
-            || !f.beast.is_upright()
+        if let Some(m) = &mut f.active_move {
+            if source == StrikeSource::Headbutt && m.source == source && m.age < m.windup && !m.dive
+            {
+                m.charging = true;
+            }
+            return;
+        }
+        if !f.beast.is_upright()
             || f.hands
                 .iter()
                 .any(|a| matches!(a.phase, HandPhase::Strike | HandPhase::WindUp))
         {
             return;
         }
-        f.active_move = Some(Move::new(source, self.next_attack));
+        let mut attack = Move::new(source, self.next_attack);
+        if source == StrikeSource::Headbutt
+            && (f.jump_pressed || (f.jump && f.beast.stance == Stance::Airborne))
+        {
+            attack.dive = true;
+            attack.windup = 3;
+            attack.end = attack.windup + 32;
+        }
+        f.active_move = Some(attack);
         self.next_attack += 1;
     }
 }

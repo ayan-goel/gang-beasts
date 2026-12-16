@@ -197,3 +197,55 @@ fn jump_and_alternating_real_wall_contacts_allow_a_high_climb() {
         hips(&g)
     );
 }
+
+#[test]
+fn a_second_press_during_windup_charges_one_grounded_strike() {
+    let mut g = pair(0.7, 0.);
+    g.set_headbutt(A, true);
+    g.set_headbutt(A, false);
+    run(&mut g, 3);
+    g.set_headbutt(A, true);
+    let mut hits = Vec::new();
+    for _ in 0..62 {
+        g.step();
+        hits.extend_from_slice(g.hits());
+    }
+    assert_eq!(hits.len(), 1);
+    assert!(hits[0].force_scale > 1.3);
+    assert!(g.fighters[0].beast.is_upright());
+}
+
+#[test]
+fn a_jump_then_headbutt_commits_to_a_head_first_dive() {
+    let mut g = pair(3.5, 0.);
+    g.set_jump(A, true);
+    run(&mut g, 6);
+    g.set_headbutt(A, true);
+    g.set_headbutt(A, false);
+    let mut reach = 0.0f32;
+    for _ in 0..32 {
+        g.step();
+        let b = &g.fighters[0].beast;
+        reach = reach.max(
+            (b.position(&g.world, BodyPart::Head) - b.position(&g.world, BodyPart::Pelvis))
+                .dot(&b.forward()),
+        );
+    }
+    assert!(reach > 0.48, "dive reached {reach}");
+    assert!(!g.fighters[0].beast.is_upright());
+    assert!(g.hits().is_empty());
+}
+
+#[test]
+fn a_hold_started_in_recovery_reaches_without_a_spurious_punch() {
+    let mut g = pair(3., 0.);
+    g.set_headbutt(A, true);
+    g.set_headbutt(A, false);
+    run(&mut g, 24);
+    g.set_hand(A, Hand::Left, true);
+    for _ in 0..32 {
+        g.step();
+        assert_ne!(g.hand_state(A, Hand::Left).phase, HandPhase::Strike);
+    }
+    assert_eq!(g.hand_state(A, Hand::Left).phase, HandPhase::Reach);
+}

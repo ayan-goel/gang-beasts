@@ -21,3 +21,7 @@ In the supplied image the central red fighter's round head spans about 28% of st
 On the previous build the isolated keyboard miss left the head at 0.58 m after 29 steps, with health down to 93.94. All eight pickups starting from the ground failed. The old carry test started with a standing player already attached.
 
 The new 60 Hz tests measure displacement one second after contact input, with starting gaps from 0.49 to 0.84 m and offsets up to 0.14 m. Require at least 0.22 m for a standing headbutt and 0.08 m for a punch, with one collision per attack and none across a 1.48 m gap. These are local playability thresholds above ordinary sway, not converted video pixels. Check both a running miss and a planted miss. For pickups, rotate a free, unconscious rig onto its front and back, then approach from four directions. Require both hands to attach and the held centre of mass to clear 0.78 m, with the lifter still upright after 80 steps.
+
+## Variants and inputs
+
+The [headbutt and climbing references, sections 4 and 7](gang-beasts-mechanics.md) distinguish a tap, a follow-up hold and a jump into a forward dive. The physical dive uses the same free rotation principle as the existing dropkick, with the direction reversed. The second press extends the wind-up of a single hit. Holding a hand during recovery preserves the grab request without queuing an extra punch. The high-wall test climbs 2.4 m using alternating contacts and waits for the landing to settle. Keeping a single contact cannot walk up the wall.
