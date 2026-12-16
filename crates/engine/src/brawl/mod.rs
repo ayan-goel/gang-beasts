@@ -1,10 +1,13 @@
 //! Experimental melee simulation. The room server and WASM still use character::Duel.
 
 mod damage;
+mod grips;
 mod hands;
 mod matchplay;
 mod tuning;
 
+#[cfg(test)]
+mod grip_tests;
 #[cfg(test)]
 mod tests;
 
@@ -50,9 +53,11 @@ pub struct Duel {
     physics: PhysicsConfig,
     tuning: BeastTuning,
     brawl: BrawlTuning,
+    lift_tuning: crate::combat::HandTuning,
     health_rules: HealthRules,
     definition: crate::CharacterDefinition,
     fighters: Vec<Fighter>,
+    grips: crate::character::Grips,
     /// Collider → (fighter slot, part), for attributing contact impulses.
     owners: HashMap<ColliderHandle, (usize, BodyPart)>,
     tick: u64,
@@ -139,9 +144,11 @@ impl Duel {
             physics,
             tuning,
             brawl,
+            lift_tuning: crate::combat::HandTuning::bundled()?,
             health_rules,
             definition: rig::definition(),
             fighters,
+            grips: crate::character::Grips::new(count)?,
             owners,
             tick: 0,
             next_attack: 1,
@@ -172,16 +179,20 @@ impl Duel {
         self.fighters[id as usize].beast.stance
     }
     pub fn hand_state(&self, who: FighterId, hand: Hand) -> HandState {
-        self.fighters[who as usize].hands[hand as usize].state()
+        let mut state = self.fighters[who as usize].hands[hand as usize].state();
+        if self.grips.attached(who, hand) {
+            state.phase = HandPhase::Gripping;
+        }
+        state
     }
-    pub fn stamina(&self, _who: FighterId) -> f32 {
-        100.0
+    pub fn stamina(&self, who: FighterId) -> f32 {
+        self.grips.stamina(who)
     }
-    pub fn grip(&self, _who: FighterId, _hand: Hand) -> Option<GripState> {
-        None
+    pub fn grip(&self, who: FighterId, hand: Hand) -> Option<GripState> {
+        self.grips.state(who, hand)
     }
-    pub fn arena_grip(&self, _who: FighterId, _hand: Hand) -> Option<u16> {
-        None
+    pub fn arena_grip(&self, who: FighterId, hand: Hand) -> Option<u16> {
+        self.grips.arena_target(who, hand)
     }
     pub fn breath_remaining(&self, _id: FighterId) -> u16 {
         360
@@ -312,9 +323,11 @@ impl Duel {
             }
         } else if !held {
             action.release();
+            self.grips.release(&mut self.world, who, hand);
         }
     }
     pub fn clear_hands(&mut self, who: FighterId) {
+        self.drop_grips(who);
         for action in &mut self.fighters[who as usize].hands {
             action.clear();
         }
@@ -360,10 +373,17 @@ impl Duel {
             .iter()
             .map(|f| self.world.bodies[f.beast.part(BodyPart::Pelvis)].linvel().y)
             .collect();
+        self.grips.release_disabled(&mut self.world);
+        self.grips
+            .assist_reach(&mut self.world, &self.fighters, |id| {
+                self.fighters[id as usize].vitals.phase == Consciousness::Active
+            });
+        self.assist_lifts();
         let motion = self.capture_motion();
         self.world.step();
         self.tick += 1;
         self.hits.clear();
+        self.settle_grips();
         let damage = self.resolve_damage(&motion);
         // Hit detection must see the same phase that drove the hand this tick.
         for fighter in &mut self.fighters {
@@ -495,6 +515,12 @@ impl Duel {
                     snap: 3.0,
                 }
             }
+            HandPhase::Idle | HandPhase::Reach | HandPhase::Gripping if f.lift => ArmCommand {
+                reach: Some((up + forward * 0.55 + right * 0.08).normalize()),
+                bend: 0.18,
+                strength: self.brawl.hands.reach_strength,
+                snap: 1.,
+            },
             // Held: reach out in front at chest height to grab.
             HandPhase::Reach | HandPhase::Gripping => ArmCommand {
                 reach: Some((forward - up * 0.15 + right * 0.1).normalize()),
@@ -518,6 +544,10 @@ impl Duel {
                 // K.O. mechanic: limp, no actions).
                 Consciousness::KnockedOut => {
                     f.beast.go_limp(&mut self.world);
+                    for hand in [Hand::Left, Hand::Right] {
+                        self.grips
+                            .release(&mut self.world, FighterId::ALL[slot], hand);
+                    }
                     for action in &mut f.hands {
                         action.clear();
                     }
@@ -578,6 +608,8 @@ impl Duel {
             self.world.bodies[*h].set_enabled(false);
         }
         let id = FighterId::ALL[slot];
+        self.drop_grips(id);
+        self.grips.release_disabled(&mut self.world);
         self.changes.retain(|(actor, _)| *actor != id);
         self.changes.push((id, Consciousness::Eliminated));
     }

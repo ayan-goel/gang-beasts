@@ -15,6 +15,7 @@ mod mantle_drive;
 pub use duel::{Duel, FighterId};
 pub use duel_contacts::{StrikeHit, StrikeSource};
 pub use duel_grips::GripState;
+pub(crate) use duel_grips::{GripActor, Grips};
 mod fighter_control;
 mod foot_target;
 mod gait;

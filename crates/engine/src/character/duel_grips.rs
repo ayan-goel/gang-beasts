@@ -10,6 +10,51 @@ use crate::{
 };
 use rapier3d::prelude::*;
 
+/// Share contact selection, joint ownership and fatigue while each controller
+/// chooses where a reach reacts against its own support.
+pub(crate) trait GripActor {
+    fn parts_for_grip(&self) -> &[RigidBodyHandle; 15];
+    fn hand_for_grip(&self, hand: Hand) -> crate::HandState;
+    fn can_reach(&self) -> bool;
+    fn stooping(&self) -> bool;
+    fn punch_grab(&self, hand: Hand) -> bool;
+    fn brace_reach(&self, world: &mut PhysicsWorld, impulse: Vector<Real>);
+}
+
+impl GripActor for Fighter {
+    fn parts_for_grip(&self) -> &[RigidBodyHandle; 15] {
+        &self.bodies
+    }
+    fn hand_for_grip(&self, hand: Hand) -> crate::HandState {
+        self.hands.state(hand)
+    }
+    fn can_reach(&self) -> bool {
+        self.walking.grab_delay_ticks == 0
+    }
+    fn stooping(&self) -> bool {
+        self.hands.stoop
+    }
+    fn punch_grab(&self, hand: Hand) -> bool {
+        self.hands.punch_grab(hand)
+    }
+    fn brace_reach(&self, world: &mut PhysicsWorld, impulse: Vector<Real>) {
+        let planted = self.walking.state.feet;
+        let count = planted.iter().filter(|&&down| down).count();
+        if count == 0 {
+            world.bodies[self.bodies[BodyPart::Chest.index()]].apply_impulse(impulse, true);
+            return;
+        }
+        for (part, down) in [BodyPart::LeftFoot, BodyPart::RightFoot]
+            .into_iter()
+            .zip(planted)
+        {
+            if down {
+                world.bodies[self.bodies[part.index()]].apply_impulse(impulse / count as f32, true);
+            }
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct GripState {
     pub target: FighterId,
@@ -56,7 +101,7 @@ impl HangTime {
     }
 }
 
-pub(super) struct Grips {
+pub(crate) struct Grips {
     slots: Vec<[Option<Attachment>; 2]>,
     budgets: Vec<GripBudget>,
     hang_time: Vec<HangTime>,
@@ -222,7 +267,7 @@ impl Grips {
     pub fn assist_reach(
         &self,
         world: &mut PhysicsWorld,
-        fighters: &[Fighter],
+        fighters: &[impl GripActor],
         active: impl Fn(FighterId) -> bool,
     ) {
         let assist = self.tuning.reach_assist;
@@ -234,19 +279,20 @@ impl Grips {
                 continue;
             }
             let fighter = &fighters[owner as usize];
-            if fighter.walking.grab_delay_ticks > 0 {
+            if !fighter.can_reach() {
                 continue;
             }
             for hand in [Hand::Left, Hand::Right] {
                 if self.slots[owner as usize][hand as usize].is_some()
-                    || fighter.hands.state(hand).phase != HandPhase::Reach
+                    || fighter.hand_for_grip(hand).phase != HandPhase::Reach
                 {
                     continue;
                 }
-                let collider = fighter.hand_collider(world, hand);
+                let collider =
+                    world.bodies[fighter.parts_for_grip()[hand.body().index()]].colliders()[0];
                 // Opponents only: ledges and props already have their own reach aim.
                 // A stooping hand has further to go to a body on the floor.
-                let range = if fighter.hands.stoop {
+                let range = if fighter.stooping() {
                     assist.range_m.max(assist.stoop_range_m)
                 } else {
                     assist.range_m
@@ -254,7 +300,7 @@ impl Grips {
                 let Some(c) = nearest(world, collider, owner, fighters, None, range, false) else {
                     continue;
                 };
-                let fist = fighter.bodies[hand.body().index()];
+                let fist = fighter.parts_for_grip()[hand.body().index()];
                 let body = &world.bodies[fist];
                 let Some(dir) = (c.point - body.center_of_mass()).try_normalize(1e-4) else {
                     continue;
@@ -270,21 +316,7 @@ impl Grips {
                 // React through planted feet so the trunk can lean into the grab,
                 // as a person steps into a reach; a chest reaction held the body
                 // back and left a fully extended arm a few centimeters short.
-                let planted: Vec<_> = [BodyPart::LeftFoot, BodyPart::RightFoot]
-                    .into_iter()
-                    .zip(fighter.walking.state.feet)
-                    .filter(|(_, down)| *down)
-                    .map(|(part, _)| fighter.bodies[part.index()])
-                    .collect();
-                if planted.is_empty() {
-                    let chest = fighter.bodies[BodyPart::Chest.index()];
-                    world.bodies[chest].apply_impulse(-dir * impulse, true);
-                } else {
-                    let share = impulse / planted.len() as f32;
-                    for foot in planted {
-                        world.bodies[foot].apply_impulse(-dir * share, true);
-                    }
-                }
+                fighter.brace_reach(world, -dir * impulse);
             }
         }
     }
@@ -292,18 +324,18 @@ impl Grips {
     pub fn acquire(
         &mut self,
         world: &mut PhysicsWorld,
-        fighters: &[Fighter],
+        fighters: &[impl GripActor],
         arena: Option<&crate::arena::Skyline>,
         tick: u64,
         climbing: impl Fn(FighterId) -> bool,
     ) {
         for &owner in &FighterId::ALL[..self.slots.len()] {
             let fighter = &fighters[owner as usize];
-            if fighter.walking.grab_delay_ticks > 0 {
+            if !fighter.can_reach() {
                 continue;
             }
             for hand in [Hand::Left, Hand::Right] {
-                let state = fighter.hands.state(hand);
+                let state = fighter.hand_for_grip(hand);
                 if self.slots[owner as usize][hand as usize].is_some()
                     || state.phase != HandPhase::Reach
                     || self.failed_attacks[owner as usize][hand as usize] == Some(state.attack_id)
@@ -319,7 +351,8 @@ impl Grips {
                 // Once the other palm holds the lip, a lower wall anchor would
                 // pin the climber below the landing during the final pull.
                 let climbing_wall = climbing(owner) && self.lip_anchor(owner, opposite).is_none();
-                let collider = fighter.hand_collider(world, hand);
+                let collider =
+                    world.bodies[fighter.parts_for_grip()[hand.body().index()]].colliders()[0];
                 let Some(c) = nearest(
                     world,
                     collider,
@@ -331,7 +364,7 @@ impl Grips {
                 ) else {
                     continue;
                 };
-                let fist = fighter.bodies[hand.body().index()];
+                let fist = fighter.parts_for_grip()[hand.body().index()];
                 let a = world.bodies[fist]
                     .position()
                     .inverse_transform_point(&c.point);
@@ -347,7 +380,7 @@ impl Grips {
                         let top = arena.expect("wall grip requires arena").definition.objects
                             [usize::from(object - 1)]
                         .half[1];
-                        let extra = if fighter.hands.punch_grab(hand) {
+                        let extra = if fighter.punch_grab(hand) {
                             self.tuning.mantle.punch_grab_height_m
                         } else {
                             0.

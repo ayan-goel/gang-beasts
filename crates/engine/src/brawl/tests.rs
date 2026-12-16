@@ -2,15 +2,15 @@
 
 use super::*;
 
-fn duel() -> Duel {
+pub(super) fn duel() -> Duel {
     Duel::new(PhysicsConfig::from_json(include_str!("../../../../config/physics.json")).unwrap())
         .unwrap()
 }
 
-const A: FighterId = FighterId::First;
-const B: FighterId = FighterId::Second;
+pub(super) const A: FighterId = FighterId::First;
+pub(super) const B: FighterId = FighterId::Second;
 
-fn run(game: &mut Duel, ticks: u32) {
+pub(super) fn run(game: &mut Duel, ticks: u32) {
     for _ in 0..ticks {
         game.step();
     }
@@ -200,7 +200,7 @@ fn a_sustained_grab_input_never_throws_a_punch() {
         assert_ne!(game.hand_state(A, Hand::Right).phase, HandPhase::Strike);
         assert!(game.hits().is_empty());
     }
-    assert_eq!(game.hand_state(A, Hand::Right).phase, HandPhase::Reach);
+    assert_eq!(game.hand_state(A, Hand::Right).phase, HandPhase::Gripping);
 }
 
 #[test]

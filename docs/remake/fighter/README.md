@@ -16,7 +16,9 @@ node tools/build-wasm.mjs --rolling-preview
 npm --prefix web run dev
 ```
 
-Open `/rolling/` on the Vite server. The separate WASM output under `web/src/generated/rolling` prevents this preview from changing the room client. The preview uses the existing two-player keyboard layout. Coral moves with WASD, jumps with Space and punches with J and K. Blue uses the arrows, Enter, comma and period. Use the corresponding Shift key to run. P pauses and R resets the series. Holding a hand reaches. Latching, throws, kicks, headbutts, water and private rooms are outside this preview.
+Open `/rolling/` on the Vite server. The separate WASM output under `web/src/generated/rolling` prevents this preview from changing the room client. The preview uses the existing two-player keyboard layout. Coral moves with WASD, jumps with Space and punches with J and K. Blue uses the arrows, Enter, comma and period. Use the corresponding Shift key to run. P pauses and R resets the series. Hold a hand to grab a nearby fighter or surface. Coral lifts with E and Blue lifts with slash. Build momentum, then release the hand keys to throw. Kicks, headbutts, water and private rooms are outside this preview.
+
+![Coral lifting Blue with two grips on Skyline](lift.webp)
 
 For reproducible pose checks, open `/rolling/?step`. Send keyboard events as usual and call `advanceTicks(210)` to complete the countdown and settle the fighters for half a second. Each call returns the current round, hip and head positions, vitals and latest contact. The manual clock lets the same input sequence reach the same physics tick on software rendering.
 

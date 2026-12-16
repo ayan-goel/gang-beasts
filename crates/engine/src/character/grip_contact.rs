@@ -1,4 +1,4 @@
-use super::{BodyPart, FighterId, duel_fighter::Fighter};
+use super::{BodyPart, FighterId, GripActor};
 use crate::physics::PhysicsWorld;
 use rapier3d::{parry::query::contact, prelude::*};
 
@@ -20,7 +20,7 @@ pub(super) fn nearest(
     world: &PhysicsWorld,
     hand: ColliderHandle,
     owner: FighterId,
-    fighters: &[Fighter],
+    fighters: &[impl GripActor],
     arena: Option<&crate::arena::Skyline>,
     reach: f32,
     climbing: bool,
@@ -84,7 +84,7 @@ pub(super) fn nearest(
             continue;
         }
         for region in BodyPart::ALL {
-            let body = fighter.bodies[region.index()];
+            let body = fighter.parts_for_grip()[region.index()];
             if world.bodies[body].is_enabled() {
                 for &handle in world.bodies[body].colliders() {
                     consider(body, handle, Target::Fighter(id, region));

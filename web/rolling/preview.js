@@ -31,6 +31,7 @@ let match = JSON.parse(game.match_json());
 let latestHit;
 const players = [0,1].map(id => new MovementInput({
   setInput: (x,z,run) => game.set_input(id, ...scene.groupCamera.movement(x,z), run),
+  setLift: held => game.set_lift(id,held),
   setJump: held => game.set_jump(id,held),
   clearJumpInput: () => game.clear_jump(id),
   setHand: (hand,held) => game.set_hand(id,hand,held),
@@ -38,7 +39,7 @@ const players = [0,1].map(id => new MovementInput({
 }, () => !paused && match.phase === 'playing'));
 const clear = () => players.forEach(p => p.clear());
 const second = {ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight',ArrowUp:'ArrowUp',ArrowDown:'ArrowDown',
-  Comma:'KeyJ', Period:'KeyK', Enter:'Space', ShiftRight:'ShiftRight'};
+  Comma:'KeyJ', Period:'KeyK', Slash:'KeyE', Enter:'Space', ShiftRight:'ShiftRight'};
 function key(event) {
   if (event.altKey || event.metaKey || event.ctrlKey) return;
   const down = event.type === 'keydown';
@@ -98,6 +99,9 @@ function animate(now) {
 window.render_game_to_text = () => JSON.stringify({
   paused, match, latestHit, axes:'Y up, -Z toward the far side', players:poses().map((pose,id) => ({
     hips:Array.from(pose.slice(28,31)), head:Array.from(pose.slice(0,3)),
+    stamina:game.stamina(id),
+    grips:[0,1].map(hand => ({region:game.grip_region(id,hand), arena:game.arena_grip(id,hand)})),
+    palms:[7,8].map(i=>Array.from(pose.slice(14*i,14*i+3))),
     ...JSON.parse(game.condition_json(id)),
   })),
 });

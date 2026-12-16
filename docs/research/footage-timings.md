@@ -13,3 +13,19 @@ I reviewed the **Crane Trailer** (Steam video 257075225) and **Announce Trailer*
 ## Still unknown
 
 The clips do not show inputs, a calibrated floor, or a full uncontested knockout. No reliable walking or sprint speed, tap threshold, strike windup, grip failure time, clean jump arc, knockout duration or return of control can be extracted from these shots. For those, use uninterrupted gameplay with a visible surface and record the frame rate, time, number of clean repetitions and any occlusion. Compare measured ranges to local results with the same start and end events. Keep the game's tuning separate from observations. Keep all footage and contact sheets outside the repository.
+
+## Uninterrupted control demonstrations
+
+[BlastUniverse, *Gang Beasts | All Controls | PS4/PS5*](https://www.youtube.com/watch?v=hm4j99LBiHg) gives a clearer look at individual motions than the trailers. The downloaded video is 1280 × 720 at 29.97 fps. Each row uses one demonstration. The overlay identifies the action and platform. It does not show the exact instant of a button press.
+
+| Demonstration | Observed interval | Interpretation |
+| --- | --- | --- |
+| [Jump](https://www.youtube.com/watch?v=hm4j99LBiHg&t=1s) | At 1.502 s the foot is still near the shadow. At 1.535 s it is clear. The first foot approaches the shadow at 2.102 s and the landing compresses the body by 2.169 s. | About 0.57–0.67 s in flight, medium confidence. The arms open during flight and settle after landing. There is no floor scale to infer metres. |
+| [Standing headbutt](https://www.youtube.com/watch?v=hm4j99LBiHg&t=65s) | Backward lean by 65.33 s, deepest forward dip around 65.50–65.58 s, mostly upright at 65.92 s. Sampled every 83 ms. | One unopposed swing, medium confidence. Separate the recoil from the return to neutral. |
+| [Climb](https://www.youtube.com/watch?v=hm4j99LBiHg&t=131s) | At 131.67 s the climber is low against the sign. It rises by 132.0 s and reaches the top at about 132.67 s. It slips back before trying again. | Low confidence. The cut and angle hide hand contact. A single reach does not guarantee standing on the lip. |
+| [Prop lift](https://www.youtube.com/watch?v=hm4j99LBiHg&t=192s) | A cone begins rising at about 192.36–192.40 s. Its base clears the head at about 192.60–192.68 s. Sampled every 40 ms. | Medium confidence for a light prop. A player is a much heavier, jointed load. Test those independently. |
+| [Punch](https://www.youtube.com/watch?v=hm4j99LBiHg&t=238s) | At 238.95 s both hands are low. One arm moves by 239.00 s, reaches forward around 239.10–239.20 s and drops around 239.30 s. A second motion follows immediately. Sampled every 50 ms. | Medium confidence for visible extension, low for recovery. No opponent, so there is no impact or hit-stun measurement. |
+
+### Local observations
+
+In the 60 Hz Skyline WASM build, a jump after 210 steps reached its apex at step 21, 0.59 m above the initial hip height. The hips crossed that height again after 42 steps (0.70 s). The slight difference between a hip-height crossing and the first toe contact makes finer calibration unreliable. A separate carry test put the opponent's hips at 0.96 m after 45 lift steps, up from 0.58 m. Both hands remained attached during the next 40 running steps. After release the opponent traveled about 1.06 m horizontally in 18 steps. This measures one run with a conscious target, not the cone lift shown above.
