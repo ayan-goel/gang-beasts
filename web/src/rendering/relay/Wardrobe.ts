@@ -62,8 +62,8 @@ export class Wardrobe {
     normal.colorSpace=T.NoColorSpace;
     const clay=fighter.mesh.material as T.MeshStandardMaterial;
     clay.normalMap=normal;
-    clay.normalScale.set(.17,.17);
-    clay.roughness=.31;
+    clay.normalScale.set(.30,.30);
+    clay.roughness=.58;
     // Warm the thin edges facing the key light. Restrict the glow to
     // coloured skin so pupils and the dark trim retain their contrast.
     clay.onBeforeCompile = shader => {
@@ -75,7 +75,7 @@ export class Wardrobe {
       shader.fragmentShader='varying vec3 seam; uniform vec3 lining;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
         #include <map_fragment>
         // A subtle printed motif stays on the skin as the torso bends.
-        if(vMapUv.x<.0625 && seam.z<-.23 && abs(seam.x)<.18 && lining.g>0.){
+        if(vMapUv.x<.0625 && seam.z<-.174 && abs(seam.x)<.18 && lining.g>0.){
           vec2 mark = (seam.xy-vec2(0.,.77))*vec2(1.,1.2);
           float printMask = 1.-smoothstep(.008,.013,abs(length(mark)-.077));
           diffuseColor.rgb=mix(diffuseColor.rgb,lining,.78*printMask);
@@ -83,7 +83,7 @@ export class Wardrobe {
       `).replace('#include <opaque_fragment>',`
         float rim=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),2.3);
         float scatter=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b));
-        outgoingLight+=rim*scatter*(diffuseColor.rgb*.66+vec3(.29,.11,.055));
+        outgoingLight+=rim*scatter*(diffuseColor.rgb*.37+vec3(.14,.05,.03));
         #include <opaque_fragment>
       `);
     };

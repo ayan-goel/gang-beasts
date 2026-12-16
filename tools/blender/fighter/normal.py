@@ -40,7 +40,7 @@ def bake(mesh, body_faces, output):
     texture.noise_depth=2
     detail=high.modifiers.new('Micro dimples','DISPLACE')
     detail.texture=texture
-    detail.strength=.0026
+    detail.strength=.0033
     mat=bpy.data.materials.new('Tangent space')
     mat.use_nodes=True
     base.materials.append(mat)

@@ -479,6 +479,12 @@ for design in [courier,pilot,cook,frog,dj,shark,miner,cat,cactus,astronaut,artis
     design()
 finish()
 for obj in bpy.context.scene.objects:
+    # Fit the existing gear around the new skull and collar. Scaling in
+    # bone space leaves the physics origins intact through rotations.
+    if obj.name.endswith('Head'):
+        obj.data.transform(Matrix.Translation((0,.015,.021)) @ Matrix.Diagonal((.79,.8,.79,1.)))
+    else:
+        obj.data.transform(Matrix.Diagonal((.84,.92,.78,1.)))
     for f in obj.data.polygons:
         f.use_smooth=True
 folder = Path(sys.argv[sys.argv.index('--')+1]).resolve()
