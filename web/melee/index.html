@@ -17,10 +17,28 @@
   </header>
   <footer hidden>Esc &nbsp; Pause &amp; controls</footer>
   <section aria-labelledby="title">
-    <div class="card">
-      <p class="eyebrow">Skyline &nbsp; / &nbsp; 2 players &nbsp; / &nbsp; 1 keyboard</p>
-      <h1 id="title">Rooftop melee</h1>
+    <nav><a href="/">← Main menu</a><div><button id="help" aria-controls="controls" aria-expanded="false">Controls</button><button id="mute" aria-pressed="false">Sound on</button></div></nav>
+    <div class="banner">
+      <p class="eyebrow">Sunset Relay &nbsp; / &nbsp; KITE FM 98.6</p>
+      <h1 id="title">Rooftop <em>melee</em></h1>
+    </div>
+    <div class="outfits">
+      <div class="outfit coral">
+        <small>01 &nbsp; Coral</small>
+        <div><button aria-label="Previous Coral outfit" data-dir="-1" disabled>‹</button><span aria-live="polite">Sky pilot</span><button aria-label="Next Coral outfit" data-dir="1" disabled>›</button></div>
+        <kbd>A</kbd> <kbd>D</kbd>
+      </div>
+      <div class="outfit blue">
+        <small>02 &nbsp; Blue</small>
+        <div><button aria-label="Previous Blue outfit" data-dir="-1" disabled>‹</button><span aria-live="polite">Frog club</span><button aria-label="Next Blue outfit" data-dir="1" disabled>›</button></div>
+        <kbd>←</kbd> <kbd>→</kbd>
+      </div>
+    </div>
+    <div class="action">
+      <button id="start" disabled>Loading the roof…</button>
       <p id="goal">Last one on the roof scores. First to three wins.</p>
+    </div>
+    <div id="controls" hidden>
       <table>
         <thead><tr><th class="coral">Coral</th><th>Controls</th><th class="blue">Blue</th></tr></thead>
         <tbody>
@@ -34,8 +52,6 @@
         </tbody>
       </table>
       <p class="hint">Hold a hand to grab. Lift, run and let go to throw.<br>Jump then kick for a dropkick. Z and X turn the view.</p>
-      <button id="start" disabled>Loading the roof…</button>
-      <nav><a href="/">Main menu</a><button id="mute" aria-pressed="false">Sound on</button></nav>
     </div>
   </section>
   <script type="module" src="./match.js"></script>

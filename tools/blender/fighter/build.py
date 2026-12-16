@@ -10,6 +10,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from beast import Beast
+from normal import bake
 import rig_spec
 import sdf
 
@@ -66,7 +67,8 @@ def build(out, light):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     centres, _, links = rig_spec.load()
     shape = Beast(centres, links)
-    body, faces, weights = make_body(shape, .024 if light else .017, 2350 if light else 5800)
+    body, faces, weights = make_body(shape, .024 if light else .017, 3250 if light else 7900)
+    body_faces=len(faces)
     vertices = body.tolist()
     shut = body.tolist()
     weights = weights.tolist()
@@ -95,15 +97,23 @@ def build(out, light):
                [slot] * len(points), bone)
         bm.free()
 
-    # Unequal leaves make the head direction visible even from behind. The
-    # contrasting seed badge picks up the kit colour from the existing palette.
-    oval((-.069, 1.481, .005), (.112, .046, .052), -34, 7)
-    oval((.060, 1.464, .005), (.092, .037, .047), 26, 2)
-    oval((0, 1.003, 0), (.247, .074, .238), 0, 1, "chest")
-    oval((.078, .96, -.204), (.052, .059, .046), 22, 7, "chest")
-    oval((.124, .902, -.178), (.041, .085, .03), 31, 2, "chest")
-    oval((0, .793, -.205), (.077, .082, .024), 0, 6, "chest")
-    oval((0, .793, -.227), (.031, .046, .009), -24, 8, "chest")
+    # Separate tilted brow beans, cheek markings, a nose and a tiny mouth
+    # read as a determined face even when the camera pulls back for a throw.
+    for side in [-1,1]:
+        oval((side*.100,1.328,-.232),(.058,.014,.015),side*14,1)
+        oval((side*.158,1.175,-.215),(.046,.023,.014),-side*10,7)
+        oval((side*.189,1.423,.006),(.092,.097,.081),side*17,0)
+        oval((side*.196,1.433,-.056),(.05,.053,.023),side*17,2)
+    oval((0,1.174,-.264),(.034,.022,.022),0,1)
+    oval((.012,1.126,-.252),(.033,.010,.011),-9,1)
+    for side,name in [(-1,'left'),(1,'right')]:
+        oval((side*.128,.129,-.027),(.114,.112,.128),0,1,name+'_foot')
+        oval((side*.128,.071,-.031),(.114,.046,.129),0,6,name+'_foot')
+        oval((side*.315,.656,-.001),(.103,.039,.102),side*9,6,name+'_forearm')
+    oval((0,1.012,0),(.265,.063,.257),0,1,'chest')
+    oval((0,.977,0),(.267,.032,.254),0,2,'chest')
+    oval((0,.88,-.225),(.091,.09,.033),0,6,'chest')
+    oval((0,.88,-.253),(.047,.047,.016),0,8,'chest')
 
     rig = make_rig(centres)
     mesh = bpy.data.meshes.new("Sprout")
@@ -125,6 +135,7 @@ def build(out, light):
         face.use_smooth = True
         for idx in face.loop_indices:
             uv.data[idx].uv = ((slots[mesh.loops[idx].vertex_index] + .5) / 16., .5)
+    bake(mesh,body_faces,out.with_suffix(".png"))
     fighter.shape_key_add(name="Basis")
     morph = fighter.shape_key_add(name="ClosedEyes")
     for point, target in zip(morph.data, shut):

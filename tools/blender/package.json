@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "fighter": "blender -b --python-exit-code 1 -P fighter/build.py -- .cache && node fighter/compress.mjs"
+    "fighter": "bash fighter/bake.sh"
   },
   "devDependencies": {
     "@gltf-transform/core": "4.5.1",

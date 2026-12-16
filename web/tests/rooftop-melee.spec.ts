@@ -3,7 +3,7 @@ import {expect, test, type Page} from '@playwright/test';
 async function advance(page: Page, ticks: number) {
   return page.evaluate(n => (window as unknown as {
     advanceTicks: (ticks: number) => {
-      paused: boolean;
+      paused: boolean; choices: number[];
       match: {phase: string; arenaTick: number; scores: number[]};
       players: {hips: number[]; grips: {region?: number; arena?: number}[]; stamina: number}[];
     };
@@ -51,4 +51,25 @@ test('two players start rooftop melee by keyboard, grab, lift, release and pause
   expect(frozen.match.arenaTick).toEqual(lifted.match.arenaTick+1);
   await page.keyboard.press('Space');
   expect((await advance(page,1)).paused).toBe(false);
+});
+
+test('players cycle independent costumes and keep their selections after pausing', async ({page}) => {
+  await page.goto('/melee/?step');
+  const start = page.getByRole('button',{name:'Start match'});
+  await expect(start).toBeEnabled({timeout:15000});
+  await page.keyboard.press('KeyA');
+  await expect(page.getByText('Reef shark',{exact:true})).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByText('Sous chef',{exact:true})).toBeVisible();
+  await page.keyboard.press('Space');
+  await advance(page,210);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button',{name:'Resume'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Next Blue outfit'})).toBeHidden();
+  await expect(page.locator('header')).toBeHidden();
+  await expect(page.locator('footer')).toBeHidden();
+  await page.keyboard.press('Escape');
+  const result = await advance(page,1);
+  expect(result.paused).toBe(false);
+  expect(result.choices).toEqual([5,2]);
 });

@@ -2,6 +2,8 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js';
+import fullNormal from '../../../../assets/fighters/sprout.ktx2?url';
+import lightNormal from '../../../../assets/fighters/sprout-light.ktx2?url';
 import districtUrl from '../../../../assets/maps/relay/district.glb?url';
 import enamelUrl from '../../../../assets/maps/relay/enamel.ktx2?url';
 import shadowUrl from '../../../../assets/maps/relay/occlusion.ktx2?url';
@@ -24,7 +26,7 @@ export class District {
   private readonly background: T.Texture;
   private readonly far: T.Object3D[] = [];
 
-  static async load(renderer:T.WebGLRenderer, scene:T.Scene, map:SkylineMap) {
+  static async load(renderer:T.WebGLRenderer, scene:T.Scene, map:SkylineMap, detailed:boolean) {
     // Redirect both transcoder files through Vite so production hashes and
     // the development server resolve the same decoder without a CDN.
     const manager = new T.LoadingManager().setURLModifier(url => {
@@ -35,11 +37,11 @@ export class District {
     const ktx = new KTX2Loader(manager).setWorkerLimit(2).detectSupport(renderer);
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     try {
-      const [model,sky,enamel,ao,light] = await Promise.all([
+      const [model,sky,enamel,ao,light,normal] = await Promise.all([
         loader.loadAsync(districtUrl), new T.TextureLoader().loadAsync(skyUrl),
-        ktx.loadAsync(enamelUrl),ktx.loadAsync(shadowUrl),ktx.loadAsync(lightUrl),
+        ktx.loadAsync(enamelUrl),ktx.loadAsync(shadowUrl),ktx.loadAsync(lightUrl),ktx.loadAsync(detailed?fullNormal:lightNormal),
       ]);
-      return new District(scene,map,model.scene,sky,enamel,ao,light);
+      return {district:new District(scene,map,model.scene,sky,enamel,ao,light),normal};
     } finally { ktx.dispose(); }
   }
 
@@ -47,7 +49,7 @@ export class District {
     this.background = sky;
     sky.colorSpace = T.SRGBColorSpace;
     scene.background = sky;
-    scene.fog = new T.FogExp2(0xffb79f, .022);
+
     const props = new Map<string,T.Mesh>();
     for (const piece of [...model.children]) {
       if (!(piece instanceof T.Mesh)) continue;
@@ -56,6 +58,19 @@ export class District {
       const lit = new T.MeshStandardMaterial({vertexColors:true,
         metalness:name === 'Paint' ? .03 : .16, roughness:name === 'Paint' ? .83 : .48});
       piece.material = glow ? new T.MeshBasicMaterial({vertexColors:true, color:new T.Color().setScalar(name==='Lights' ? 3.4 : 1.45)}) : lit;
+      if (name==='Rain') {
+        lit.transparent=true;
+        lit.opacity=.58;
+        lit.roughness=.08;
+        lit.depthWrite=false;
+        lit.onBeforeCompile=shader=>{
+          shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+            float horizon = pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+            outgoingLight=mix(outgoingLight,vec3(1.15,.64,.48),horizon);
+            #include <opaque_fragment>
+          `);
+        };
+      }
       piece.receiveShadow = true;
       piece.castShadow = ['Cooler','Case','Bridge','Studio','Mast','Tanks','Garden'].includes(name);
       if (Object.values(names).includes(name)) { props.set(name,piece); continue; }
@@ -121,7 +136,7 @@ export class District {
       const angle=time*.12+i*.085;
       bird.position.set(Math.cos(angle)*24-10,5+Math.sin(angle*6+i)*.65+(i%3)*.46,Math.sin(angle)*10-19);
       bird.rotation.y=-angle;
-      bird.scale.y=.8*Math.sin(time*6+i);
+      bird.scale.y=.65+.46*Math.sin(time*6+i);
     }
     for (const part of this.far) part.visible=camera.position.y<26;
     const width = Math.min(1,camera.aspect/1.5);

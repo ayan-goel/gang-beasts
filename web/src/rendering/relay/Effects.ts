@@ -29,6 +29,7 @@ export class Effects {
   private readonly lastLanding=[-1,-1];
   private readonly lastHit=[-1,-1];
   private readonly tired=[false,false];
+  private readonly wet=[false,false];
 
   constructor(scene:T.Scene) {
     this.dust.frustumCulled=false;
@@ -77,6 +78,13 @@ export class Effects {
   }
 
   cues(id:number,p:Pose,tick:number,landing:number|undefined,stamina:number,hit?:number) {
+    // Only entering a wet patch sprays droplets. A stationary player
+    // standing in the puddle should not emit a continuous fountain.
+    const inWater = p[29]!<.75 && p[29]!>.1 && [[-3.38,-3.63,1.25,.52],[4.74,1.64,.93,.47],
+      [-6.13,3.24,.85,.6],[1.32,6.21,1.36,.53]].some(([x,z,w,h])=>
+        Math.hypot((p[28]!-x!)/w!,(p[30]!-z!)/h!)<1);
+    if (inWater && !this.wet[id]) this.burst(p,13*14,12,0x8aefff,1.3);
+    this.wet[id]=inWater;
     if (landing && landing!==this.lastLanding[id] && tick-landing<10) {
       this.lastLanding[id]=landing;
       this.burst(p,13*14,10,0xffddac,1.26);

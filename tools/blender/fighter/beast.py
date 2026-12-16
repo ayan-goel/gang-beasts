@@ -13,7 +13,7 @@ from rig_spec import PARTS
 BODY, EYE_WHITE, PUPIL = 0, 6, 1
 
 DEPTH = .94          # Front-to-back squash; a perfectly round section reads as a pillar from the side.
-ARM_SPREAD = .42     # Radians the arms are raised while polygonising, so they never fuse with the hips.
+ARM_SPREAD = .59     # Radians the arms are raised while polygonising, so they never fuse with the hips.
 
 
 
@@ -25,23 +25,26 @@ class Beast:
     # ---------- implicit shape (bind pose unless posed=True) ----------
     def body(self, p):
         q = p * np.array([1, 1, 1 / DEPTH])
-        # Round cone, wider at the hips than the crown; the crown sphere is the head collider (r .20 at y 1.24).
-        return sdf.round_cone(q, (0, .635, 0), (0, 1.24, 0), .226, .2) * DEPTH
+        # Broader crown, a small waist and a low rounded belly keep the
+        # silhouette readable as the hips swing independently of the head.
+        tummy = sdf.round_cone(q,(0,.635,0),(0,1.055,0),.267,.218)
+        crown = sdf.ellipsoid(q,(0,1.225,-.006),(.282,.271,.283))
+        return sdf.smin(tummy, crown,.105)*DEPTH
 
     def leg(self, p, side):
         # Stumps splay outward slightly toward the bottom and end at the rig's foot spheres (r .08 at y .12).
-        return sdf.round_cone(p, (.1 * side, .5, 0), (.118 * side, .122, -.004), .088, .083)
+        return sdf.round_cone(p, (.117 * side, .5, 0), (.128 * side, .122, -.012), .107, .102)
 
     def arm(self, p, side, posed):
         if posed:
             p = sdf.rotate_z(p, self.anchor['right_upper_arm'] * [side, 1, 1], -ARM_SPREAD * side)
-        tube = sdf.round_cone(p, (.255 * side, 1.026, 0), (.275 * side, .635, 0), .068, .057)
+        tube = sdf.round_cone(p, (.268 * side, 1.01, 0), (.325 * side, .638, 0), .094, .080)
         # Mitten sits a little outboard of the hand collider so fists hang clear of the hips.
-        mitt = sdf.ellipsoid(p, (.283 * side, .56, -.006), (.079, .088, .083))
+        mitt = sdf.ellipsoid(p, (.34 * side, .558, -.015), (.105, .115, .111))
         return sdf.smin(tube, mitt, .035)
 
     def arm_root(self, p, side):
-        return sdf.round_cone(p, (.12 * side, 1.044, 0), (.24 * side, 1.026, 0), .075, .068)
+        return sdf.round_cone(p, (.12 * side, 1.044, 0), (.266 * side, 1.01, 0), .094, .084)
 
     def field(self, p, posed=True):
         d = self.body(p)
@@ -111,7 +114,7 @@ class Beast:
         catchlight keep the gaze readable at party-camera distance.
         """
         verts, closed, faces, slots = [], [], [], []
-        U, V, H, sink = .046, .060, .014, .008
+        U, V, H, sink = .063, .074, .016, .007
         def lid(u):
             # Closed eyes settle into a gentle downward arc just below the eye centre.
             return -.007 - .009 * (1 - np.clip(u / U, -1, 1) ** 2)
@@ -141,16 +144,16 @@ class Beast:
                         a0, a1 = base + 1 + i * ns + j, base + 1 + i * ns + (j + 1) % ns
                         faces.append((a0, a0 + ns, a1 + ns, a1))
             disc(0, 0, U, V, rings, segments, 0, EYE_WHITE, lambda u, v: (u, lid(u) + v * .04))
-            pu, pv, pr = -.005 * side, -.003, .022
+            pu, pv, pr = -.009 * side, -.003, .037
             disc(pu, pv, pr, pr, max(2, rings // 2), segments, .0022, PUPIL,
                  lambda u, v: ((u - pu) / pr * U * .93, lid((u - pu) / pr * U * .93) + (v - pv) / pr * .0062))
             # Catchlight shares the white's slot and shrinks to nothing behind the closed lid line.
-            disc(pu - .006, pv + .007, .0052, .0052, 1, 8, .0036, EYE_WHITE,
+            disc(pu - .010, pv + .013, .0098, .0098, 1, 8, .0036, EYE_WHITE,
                  lambda u, v: (np.zeros_like(u), np.full_like(v, lid(0.)) ))
         return np.concatenate(verts), np.concatenate(closed), faces, np.array(slots)
 
     def eye_frame(self, side):
-        x, y = .072 * side, 1.276
+        x, y = .100 * side, 1.249
         # March from the inside outward along -Z to find the face surface at this eye position.
         z = np.linspace(0, -.3, 3001)
         pts = np.stack([np.full_like(z, x), np.full_like(z, y), z], 1)

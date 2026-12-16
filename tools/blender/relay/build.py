@@ -121,6 +121,19 @@ def rooftop():
                 (side*5.85,.017,side*3.),(side*6.23,.017,side*2.56),(side*9.7,.017,side*2.56)],.029,colour,6)
         for i in range(11):
             box('Paint',(side*4.53,.017,-2.9+i*.59),(.07,.004,.25),paint,0)
+    # Shallow rain left in the low seams catches the sky without adding
+    # a collision surface. Separate glints keep it legible at a distance.
+    for x,z,rx,rz in [(-3.38,-3.63,1.25,.52),(4.74,1.64,.93,.47),(-6.13,3.24,.85,.6),(1.32,6.21,1.36,.53)]:
+        outline = [(x,.021,z)]
+        faces = []
+        for j in range(42):
+            a=2*pi*j/42
+            r=1+.14*sin(3*a+.22)+.09*cos(6*a)
+            outline.append((x+rx*cos(a)*r,.021,z+rz*sin(a)*r))
+            faces.append((0,(j+1)%42+1,j+1))
+        add('Rain',outline,faces,'78babe')
+        for dz,span in [(-.15,.36),(-.23,.18),(.22,.28)]:
+            box('Glints',(x+dz*1.6,.024,z+dz),(span*rx,.003,.015),cream,0)
     # Radio-wave emblem and split perimeter marks reserve a quiet fighting area.
     for radius,width,color in [(3.66,.065,paint),(3.52,.027,paint),(3.37,.045,'f2794b')]:
         for i in range(4): ring('Paint',(0,.014,0),radius,width,color,i*pi/2+.08,pi/2-.16,42)
@@ -162,6 +175,13 @@ def props():
         for z in [-.35,.35]:
             rod(v,(s*1.22,-.49,z),(s*1.22,.49,z),.048,'e88845')
     text(v,(-.953,-.184,.751),'K–8',.3,shade,depth=.005)
+    # A hand-painted lightning tag over the right-hand louvres.
+    curve(v,[(.67,.27,.774),(.48,.065,.774),(.695,.087,.774),(.462,-.245,.774)],.047,coral)
+    curve(v,[(.57,.265,.789),(.38,.05,.789),(.59,.065,.789),(.38,-.254,.789)],.033,cream)
+    for j in range(8):
+        a=pi*j/4
+        rod(v,(.855+.068*cos(a),.18+.068*sin(a),.77),(.855+.102*cos(a),.18+.102*sin(a),.77),.011,brass,6)
+    rod(v,(.855,.18,.762),(.855,.18,.78),.045,brass,16)
     for x in [-.6,.6]:
         for h,r,col in [(.534,.54,iron),(.555,.491,'a5aeaa'),(.58,.45,shade)]:
             drum(v,(x,h,0),r,.046,col,32)

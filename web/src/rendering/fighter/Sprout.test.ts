@@ -28,6 +28,7 @@ it.each(['sprout', 'sprout-light'])('binds %s to the engine in metres with a wor
   fighter.root.updateMatrixWorld(true);
   const { geometry } = fighter.mesh;
   const weights = geometry.getAttribute('skinWeight');
+  expect(geometry.getAttribute('uv1').count).toBe(weights.count);
   const bounds = new Box3();
   const open = [];
   let maxError = 0;

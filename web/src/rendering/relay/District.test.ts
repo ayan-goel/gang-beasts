@@ -19,3 +19,15 @@ it('keeps Blender props aligned to their live collision extents after meshopt de
     expect(scene.getObjectByName(name)).toBeDefined();
   }
 });
+
+it('loads both halves of every outfit on the correct rig centres',async()=>{
+  const bytes=new Uint8Array(readFileSync(new URL('../../../../assets/fighters/wardrobe.glb',import.meta.url)));
+  const {scene}=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.buffer,'');
+  for (const name of ['Chef','DJ','Pond','Shark','Courier','Pilot']) {
+    for (const region of ['Head','Chest']) {
+      const bounds=new Box3().setFromObject(scene.getObjectByName(name+region)!);
+      expect(bounds.getCenter(new Vector3()).length()).toBeLessThan(.48);
+      expect(bounds.getSize(new Vector3()).length()).toBeLessThan(1.35);
+    }
+  }
+});

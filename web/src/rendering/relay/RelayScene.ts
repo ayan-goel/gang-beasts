@@ -9,12 +9,15 @@ import type {LandingEvent} from '../../audio/landingSound';
 import {recentBreakawayMount} from '../../audio/breakawaySound';
 import {Effects} from './Effects';
 import {Film} from './Film';
+import {Wardrobe,costumes} from './Wardrobe';
 import {District} from './District';
 
 export class RelayScene {
   private readonly renderer=createSceneRenderer();
   private readonly world=new T.Scene();
+  private readonly mist=new T.Fog(0xffb59e,10,68);
   private readonly camera=new T.PerspectiveCamera(40,1,.06,175);
+  private readonly looks:Wardrobe[]=[];
   private readonly fighters:FighterSkin[]=[];
   private readonly sun=new T.DirectionalLight(0xffd6a1,3.35);
   readonly softwareRendering=softwareGraphics(graphicsDriver(this.renderer.getContext()));
@@ -32,7 +35,11 @@ export class RelayScene {
 
   static async create(container:HTMLElement,rig:RigDefinition,model:T.Group,map:SkylineMap) {
     const scene = new RelayScene(container,rig,model);
-    scene.district = await District.load(scene.renderer,scene.world,map);
+    const [{district,normal},closet]=await Promise.all([
+      District.load(scene.renderer,scene.world,map,model.userData.detailed),costumes(),
+    ]);
+    scene.district=district;
+    scene.fighters.forEach((f,i)=>scene.looks.push(new Wardrobe(f,closet,normal,i)));
     scene.groupCamera.setArena(scene.district.obstacles,map);
     return scene;
   }
@@ -45,6 +52,7 @@ export class RelayScene {
     }
     this.groupCamera=new GroupCamera(rig.bodies,this.fighters[0]!.radii,undefined,true);
     const r=this.renderer;
+    this.world.fog=this.mist;
     r.shadowMap.enabled=true;
     r.shadowMap.type=T.PCFSoftShadowMap;
     r.toneMapping=T.ACESFilmicToneMapping;
@@ -90,8 +98,9 @@ export class RelayScene {
     this.time+=dt;
     this.fighters.forEach((f,i)=>{
       f.root.visible=!!match.visible[i];
-      f.update(players[i]!);
       f.setCondition(match.conditions?.[i]);
+      const blink = match.conditions?.[i]==='active' ? Math.max(0,1-Math.abs(((this.time+i*1.3)%3.7)-2)*14) : 0;
+      this.looks[i]!.pose(players[i]!,blink);
     });
     this.district.update(props,match,this.time,this.camera);
     const turned=this.groupCamera.update(this.camera,players.filter((_,i)=>match.visible[i]),
@@ -100,9 +109,51 @@ export class RelayScene {
     const center = new T.Vector3();
     players.forEach(p => center.add(new T.Vector3().fromArray(p,28)));
     center.multiplyScalar(1/players.length);
-    this.film.draw(this.renderer,this.world,this.camera,this.camera.position.distanceTo(center));
+    // Move the fog with the camera arm. A fixed range washed out the ring
+    // during the full-roof countdown and when players separated.
+    const distance=this.camera.position.distanceTo(center);
+    this.mist.near=distance+1;
+    this.mist.far=distance+54;
+    this.film.draw(this.renderer,this.world,this.camera,distance);
     this.needsRedraw=false;
     return turned;
+  }
+
+  choose(slot:number,index:number) {
+    this.looks[slot]!.select(index);
+    this.needsRedraw=true;
+  }
+
+  portrait(rig:RigDefinition,props:Float32Array,match:MatchView) {
+    const width = Math.min(1.6,Math.max(.62,this.camera.aspect*.79));
+    const players = this.fighters.map((f,i)=>{
+      const pose = new Float32Array(15*14);
+      const side=i===0?-1:1;
+      const turn = new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.PI-side*.32);
+      rig.bodies.forEach((body,j)=>{
+        const p=new T.Vector3(...body.position);
+        const q = turn.clone();
+        if (body.part.endsWith('arm') || body.part.endsWith('hand')) {
+          const sign=body.part.startsWith('left')?-1:1;
+          const pivot=new T.Vector3(sign*.24,1.06,0);
+          const lean=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),sign*.29);
+          p.sub(pivot).applyQuaternion(lean).add(pivot);
+          q.multiply(lean);
+        }
+        p.applyQuaternion(turn).add(new T.Vector3(side*width,0,0)).toArray(pose,j*14);
+        q.toArray(pose,j*14+3);
+      });
+      f.root.visible=true;
+      f.setCondition();
+      this.looks[i]!.pose(pose,0);
+      return pose;
+    });
+    this.camera.position.set(0,1.57,Math.max(4.93,3.55/this.camera.aspect));
+    this.camera.lookAt(0,.875,0);
+    this.district.update(props,match,0,this.camera);
+    this.fx.update(players,0,[true,true]);
+    this.film.draw(this.renderer,this.world,this.camera,this.camera.position.z);
+    this.needsRedraw=false;
   }
 
   particleCues(id:number,tick:number,landing:number|undefined,stamina:number,hit?:number) {

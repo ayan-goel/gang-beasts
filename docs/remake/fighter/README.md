@@ -1,12 +1,14 @@
-# Sprout on Skyline
+# Sprout on Sunset Relay
 
-![Two Sprout fighters on Skyline during a punch](contact.webp)
+![Six outfits are available in the keyboard selection screen](../art/after-menu.png)
 
-Sprout is a two-leaf rooftop mascot with an asymmetrical crown, knotted scarf, seed badge and tintable body. The models have 7,928 and 3,186 triangles. Both have the same fifteen independent bones as the physics rig. The eyes close with the `ClosedEyes` shape key. The material samples the existing 16-slot palette. The meshes use meshopt compression and retain metre-space positions and inverse bind matrices.
+The updated Sprout has a wider crown, expressive eyes and brows, cuffs, boots and a team-colour jersey. The full and light body meshes have 13,356 and 5,386 triangles. Each has fifteen bones in physics order and a ClosedEyes target. The first UV set indexes the palette. The second samples a tangent-space normal map baked from a subdivided clay sculpt in Cycles. Outfit pieces are authored in the local frames of the head and chest.
+
+Use A and D to pick Coral’s outfit, or the left and right arrows for Blue. Each player can choose Sky pilot, Frog club, Sous chef, Night DJ, Express or Reef shark. Controls opens the key guide. The starting outfits and first match are visible in the [art comparison](../art/README.md).
 
 ## Build and check
 
-Use Blender 4.2 LTS and Node 24. From the repository root, after the [normal development setup](../../../README.md), run the following.
+Use Blender 4.2 LTS, Node 24 and KTX-Software 4.4.2 with `toktx` on the path. From the repository root, after the [normal development setup](../../../README.md), run the following.
 
 ```sh
 npm --prefix tools/blender ci
@@ -17,6 +19,8 @@ npm --prefix web run dev
 ```
 
 Open `/melee/` on the Vite server. The separate WASM output under `web/src/generated/rolling` prevents this match from changing the room client. The match uses the existing two-player keyboard layout. Coral moves with WASD, jumps with Space and punches with J and K. Blue uses the arrows, Enter, comma and period. Use the corresponding Shift key to run. Press Escape to pause or resume. At the end of the series choose Rematch. Z and X rotate the view. Hold a hand to grab a nearby fighter or surface. Coral lifts with E and Blue lifts with slash. Build momentum, then release the hand keys to throw. Coral kicks with F and headbutts with Q. Blue uses N and M. Water and private rooms are outside this match.
+
+The earlier gameplay evidence below uses the previous model.
 
 ![Coral lifting Blue with two grips on Skyline](lift.webp)
 

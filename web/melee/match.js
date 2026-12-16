@@ -2,6 +2,7 @@ import init, {LocalDuel} from '../src/generated/rolling/brawler_wasm.js';
 import configuration from '../src/generated/physics.json?raw';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {looks} from '../src/rendering/relay/Wardrobe';
 import {RelayScene} from '../src/rendering/relay/RelayScene';
 import {graphicsPreference} from '../src/rendering/graphicsPreference';
 import {FixedClock} from '../src/game/FixedClock';
@@ -56,6 +57,28 @@ async function boot() {
   const manual = import.meta.env.DEV && new URLSearchParams(location.search).has('step');
   let paused = true;
   let started = false;
+  const choices = [0,1];
+  const selectors = Array.from(document.querySelectorAll('.outfit'));
+  const controls = document.querySelector('#controls');
+  const help = document.querySelector('#help');
+  function setHelp(open) {
+    controls.hidden = !open;
+    help.setAttribute('aria-expanded', String(open));
+    help.textContent = open ? 'Hide controls' : 'Controls';
+  }
+  help.onclick = () => setHelp(controls.hidden);
+  function cycle(slot,delta) {
+    choices[slot] = (choices[slot]+delta+looks.length)%looks.length;
+    selectors[slot].querySelector('span').textContent = looks[choices[slot]][1];
+    scene.choose(slot,choices[slot]);
+    if (manual) draw(0);
+  }
+  selectors.forEach((panel,id) => {
+    for (const button of panel.querySelectorAll('button')) {
+      button.disabled=false;
+      button.onclick = () => cycle(id,Number(button.dataset.dir));
+    }
+  });
   let last = performance.now();
   let lastDraw = last;
   let match = JSON.parse(game.match_json());
@@ -75,11 +98,18 @@ async function boot() {
   const clear = () => players.forEach(p => p.clear());
   const second = {ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight',ArrowUp:'ArrowUp',ArrowDown:'ArrowDown',
     Comma:'KeyJ', Period:'KeyK', Slash:'KeyE', KeyN:'KeyF', KeyM:'KeyQ', Enter:'Space', ShiftRight:'ShiftRight'};
+  function overlay(open) {
+    menu.hidden = !open;
+    document.querySelector('header').hidden = open;
+    document.querySelector('footer').hidden = open;
+  }
   function pause() {
     clear();
     paused = true;
-    menu.hidden = false;
+    overlay(true);
     title.textContent = 'Paused';
+    menu.classList.add('break');
+    setHelp(true);
     start.textContent = 'Resume';
     sound.setRoundAudio(false, false);
     sound.silence();
@@ -98,14 +128,13 @@ async function boot() {
       rounds.reset();
     }
     goal.textContent = 'Last one on the roof scores. First to three wins.';
+    setHelp(false);
     started = true;
     paused = false;
     last = lastDraw = performance.now();
     clock.clearDebt();
     sound.unlock();
-    menu.hidden = true;
-    document.querySelector('header').hidden = false;
-    document.querySelector('footer').hidden = false;
+    overlay(false);
 
     draw(0);
   }
@@ -114,8 +143,17 @@ async function boot() {
     if (event.altKey || event.metaKey || event.ctrlKey) return;
     const down = event.type === 'keydown';
     if (paused) {
+      if (down && !event.repeat && !started && controls.hidden) {
+        const change = {KeyA:[0,-1],KeyD:[0,1],ArrowLeft:[1,-1],ArrowRight:[1,1]}[event.code];
+        if (change) {
+          event.preventDefault();
+          cycle(...change);
+          return;
+        }
+      }
+      if (down && event.code==='Escape' && !controls.hidden && !started) { setHelp(false); return; }
       if (down && !event.repeat && event.code === 'Escape' && started && match.phase !== 'match_results') play();
-      else if (down && !event.repeat && event.code === 'Space' && !event.target.closest?.('a,#mute')) {
+      else if (down && !event.repeat && event.code === 'Space' && !event.target.closest?.('a,#mute,#help,.outfit button')) {
         event.preventDefault();
         play();
       }
@@ -152,6 +190,10 @@ async function boot() {
   }
   function poses() { return [game.body_states(0),game.body_states(1)]; }
   function draw(dt) {
+    if (!started) {
+      scene.portrait(rig,game.arena_poses(),match);
+      return;
+    }
     const rotated = scene.renderSkyline(poses(), game.arena_poses(), match, dt);
     if (rotated) players.forEach((p,id) => {
       const [x,z,run] = p.command;
@@ -195,7 +237,9 @@ async function boot() {
     if (match.phase === 'match_results') {
       clear();
       paused = true;
-      menu.hidden = false;
+      overlay(true);
+      menu.classList.add('break');
+      setHelp(false);
       title.textContent = names[match.winner] + ' wins!';
       goal.textContent = 'Coral ' + match.scores[0] + '  /  Blue ' + match.scores[1];
       start.textContent = 'Rematch';
@@ -218,7 +262,7 @@ async function boot() {
     requestAnimationFrame(animate);
   }
   if (import.meta.env.DEV) window.render_game_to_text = () => JSON.stringify({
-    paused, match, latestHit, axes:'Y up, -Z toward the far side', players:poses().map((pose,id) => ({
+    paused, match, latestHit, choices, axes:'Y up, -Z toward the far side', players:poses().map((pose,id) => ({
       hips:Array.from(pose.slice(28,31)), head:Array.from(pose.slice(0,3)),
       stamina:game.stamina(id),
       grips:[0,1].map(hand => ({region:game.grip_region(id,hand), arena:game.arena_grip(id,hand)})),
