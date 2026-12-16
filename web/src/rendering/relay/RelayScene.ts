@@ -1,3 +1,4 @@
+import {poseArm} from './portrait';
 import * as T from 'three';
 import {createSceneRenderer} from '../createSceneRenderer';
 import {graphicsDriver,softwareGraphics} from '../skylineQuality';
@@ -235,11 +236,9 @@ export class RelayScene {
         const p=new T.Vector3(...body.position);
         const q = turn.clone();
         if (body.part.endsWith('arm') || body.part.endsWith('hand')) {
-          const sign=body.part.startsWith('left')?-1:1;
-          const pivot=new T.Vector3(sign*.24,1.06,0);
-          const lean=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),sign*.15);
-          p.sub(pivot).applyQuaternion(lean).add(pivot);
-          q.multiply(lean);
+          poseArm(this.looks[i]!.name,body.part,this.time+i,p,q);
+        } else if (body.part==='head') {
+          q.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),side*.09+.045*Math.sin(this.time*2+i)));
         }
         p.applyQuaternion(turn).add(new T.Vector3(side*width,.018*Math.sin(this.time*2.4+i),0)).toArray(pose,j*14);
         q.toArray(pose,j*14+3);

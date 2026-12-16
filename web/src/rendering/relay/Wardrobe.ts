@@ -100,6 +100,8 @@ export class Wardrobe {
     this.select(slot);
   }
 
+  get name() {return looks[this.selected]![0];}
+
   select(index:number) {
     // Keep only the two active meshes in each fighter's scene graph.
     // Clones share geometry and materials, but never another player's pose.
