@@ -6,16 +6,16 @@ Choose **Local melee** for two players on a keyboard. **Host a room** opens the 
 
 | Venue | Watch for |
 | --- | --- |
-| Sunset Relay | The walkways shear off and the crosswind builds. |
-| Cloud Courier | The plane banks and the wings shudder out of phase. |
-| Ice Radio | The outer ice drifts away and sinks. Stay close to the beacon. |
-| Orchid Central | Two trains enter the central trench from opposite ends. |
-| Ember Works | Trapdoors swing open before a kiln cart sweeps the firing floor. |
-| Orbital Dock | The docking collar spins and both shuttle berths retract. |
-| Pelican Pier | Container loads swing over the deck and an outer landing tips. |
-| Carnival Wheel | The gondolas rock as the boarding pier sinks. |
-| Tamarack Run | The end coaches uncouple and a low signal bar sweeps through. |
-| Drum Machine | Pads start bouncing, the record spins and the cymbals tilt. |
+| [Sunset Relay](arena/skyline.png) | The walkways shear off and the crosswind builds. |
+| [Cloud Courier](arena/cloud-courier.png) | The plane banks and the wings shudder out of phase. |
+| [Ice Radio](arena/ice-radio.png) | The outer ice drifts away and sinks. Stay close to the beacon. |
+| [Orchid Central](arena/metro-splice.png) | Two trains enter the central trench from opposite ends. |
+| [Ember Works](arena/kiln-line.png) | Trapdoors swing open before a kiln cart sweeps the firing floor. |
+| [Orbital Dock](arena/orbital-dock.png) | The docking collar spins and both shuttle berths retract. |
+| [Pelican Pier](arena/crane-yard.png) | Container loads swing over the deck and an outer landing tips. |
+| [Carnival Wheel](arena/carnival-wheel.png) | The gondolas rock as the boarding pier sinks. |
+| [Tamarack Run](arena/rolling-stock.png) | The end coaches uncouple and a low signal bar sweeps through. |
+| [Drum Machine](arena/drum-machine.png) | Pads start bouncing, the record spins and the cymbals tilt. |
 
 Moving parts flash before their scheduled change. Check the round callout for the next hazard. Hold jump in the water to swim and reach for the lip before tiring. In a room, close the pause overlay to resume input. The other players keep moving while the overlay is open.
 

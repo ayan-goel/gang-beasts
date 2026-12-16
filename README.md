@@ -1,20 +1,18 @@
-# gang bbeasts
+# Jelly Melee
 
-A browser multiplayer physics brawler built around a shared Rust/Rapier simulation and Three.js presentation. The 22-arena tour is playable locally with two people on one keyboard. Two to eight friends can also play from separate browser sessions in a private room.
+Pick one of 24 looks, choose a stage or shuffle the ten-stage tour and play to 3, 5 or 7 wins. **Local melee** puts two people on one keyboard. **Host a room** invites up to seven friends. The new game uses the same Rust/Rapier simulation on the server and in WebAssembly.
 
-The [technical specification](TECHNICAL_SPEC.md) is canonical. See the [documentation index](docs/README.md) for implementation order, decisions, and acceptance evidence.
+[Stage gallery, costume roster and controls](docs/remake/tour/README.md) · [Blender pipeline](docs/remake/art/README.md) · [Deployment guide](docs/deployment.md)
 
-Deploy the game from GitHub using [Vercel and Railway](docs/deployment.md).
+![The ten Jelly venues](docs/remake/tour/stages.png)
 
-## Rooftop melee
+## Play
 
-Choose **Rooftop melee** on the title screen for a local, first-to-three match on Skyline. The [Sprout fighters](docs/remake/fighter/README.md) use the rolling rig in a separate WASM build. Both players share one keyboard. Press Escape for the controls or to pause. The legacy tour and private rooms keep their existing simulation and roster.
+Tap a hand key to punch or hold it to grab. Lift, build up speed and let go. A knockout leaves an opponent open to a throw, and the last fighter still on the stage scores. The controls panel lists both sets of keys. Escape pauses local play or opens the menu in an online room. A running online match continues while the menu is open.
 
-## Play the arena tour
+## Classic tour
 
-Open the title screen and choose **Host a room** or **Join a room**. **How to play** in the upper left explains movement, grabs, throws, swimming and climbing. The host chooses first to 3, 5 or 7 wins. Each round opens on a shuffled arena. The last surviving fighter earns one win. Standings appear between rounds and everyone returns to the title screen after the champion announcement.
-
-During an online fight the arena fills the window. Press Escape to return to or leave the match. The round continues while the menu is open. The local tour is at `/play/`. Physics practice at `/playground/` is available on the development server.
+The earlier 22-arena game is still available at `/play/` or through the classic room option. The [technical specification](TECHNICAL_SPEC.md) and [development index](docs/README.md) describe that version. The physics playground is available only on the development server.
 
 Hold a hand control near a crate, vent or exposed roof edge to grab it. The HUD shows which hand has the grip. Use the lift control to raise movable crates.
 

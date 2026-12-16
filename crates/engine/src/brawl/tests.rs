@@ -392,3 +392,48 @@ fn jelly_stage_spawns_and_hazards_run_for_full_rosters() {
         );
     }
 }
+
+#[test]
+fn shuffled_rounds_change_map_preserve_scores_and_release_grips() {
+    let mut game = Duel::tour_match(PhysicsConfig::default(), 2, (0x3fa0u64 << 32) | 1, 3).unwrap();
+    let mut stages = std::collections::HashSet::new();
+    for score in 1..=3 {
+        run(&mut game, 180);
+        assert!(stages.insert(game.map_definition().unwrap().id.clone()));
+        game.step_with_forfeits(2);
+        run(&mut game, 300);
+        let result = game.match_state().unwrap();
+        assert_eq!(result.scores(), &[score, 0]);
+        let expected = if score == 3 {
+            crate::MeleePhase::MatchResults
+        } else {
+            crate::MeleePhase::Countdown
+        };
+        assert_eq!(result.phase, expected);
+        assert!(game.grip(A, Hand::Left).is_none());
+    }
+}
+
+#[test]
+fn stranded_swimmer_uses_up_breath_and_scores_a_single_elimination() {
+    let mut game = Duel::tour_match(PhysicsConfig::default(), 2, (3u64 << 32) | 1, 3).unwrap();
+    run(&mut game, 210);
+    let f = &game.fighters[0];
+    for h in f.beast.body.parts.iter().chain([&f.beast.body.ball]) {
+        let rb = &mut game.world.bodies[*h];
+        rb.set_translation(*rb.translation() + Vector::x() * 18., true);
+    }
+    run(&mut game, 90);
+    assert_eq!(
+        game.match_state().unwrap().phase,
+        crate::MeleePhase::Playing
+    );
+    for _ in 0..1500 {
+        if game.match_state().unwrap().phase != crate::MeleePhase::Playing {
+            break;
+        }
+        game.step();
+    }
+    assert_eq!(game.vitals(A).phase, Consciousness::Eliminated);
+    assert_eq!(game.match_state().unwrap().scores(), &[0, 1]);
+}
