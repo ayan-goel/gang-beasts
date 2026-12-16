@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 
 const raw = process.env.VITE_BACKEND_URL?.trim();
 const backend = URL.parse(raw ?? '');
@@ -9,9 +9,15 @@ if (!backend || backend.protocol !== 'https:' || backend.href !== backend.origin
 // Vercel imports the project before running its build. Resolve the external destination here.
 const routes = [
   { src: '^/api/(.*)$', dest: backend.origin + '/api/$1' },
-  { src: '^/(play|rooms|melee)/?$', dest: '/$1/index.html' },
-  { src: '^/$', dest: '/index.html' },
-  { handle: 'filesystem' },
+  { src: '^/(.*)$', dest: '/access?gamepath=$1' },
 ];
-mkdirSync('.vercel/output', { recursive: true });
+// The static directory is deliberately empty. A missing route must never
+// make an authenticated HTML page or its WASM modules public via the CDN.
+const fn = '.vercel/output/functions/access.func';
+mkdirSync(fn, { recursive: true });
+mkdirSync('.vercel/output/static', { recursive: true });
+copyFileSync(new URL('./access.cjs',import.meta.url),fn+'/index.cjs');
+writeFileSync(fn+'/.vc-config.json',JSON.stringify({
+  runtime:'nodejs24.x', handler:'index.cjs', launcherType:'Nodejs', shouldAddHelpers:false,
+}));
 writeFileSync('.vercel/output/config.json', JSON.stringify({ version: 3, routes }, null, 2) + '\n');

@@ -12,7 +12,7 @@ export default defineConfig({
   webServer: [
     {
       command: 'cargo run --quiet --release --locked -p brawler-server',
-      env: { PORT: '24372', BRAWLER_ORIGIN: frontend },
+      env: { BRAWLER_LISTEN: '127.0.0.1:24372', BRAWLER_ORIGIN: frontend },
       url: 'http://127.0.0.1:24372/healthz',
       timeout: 120000,
     },

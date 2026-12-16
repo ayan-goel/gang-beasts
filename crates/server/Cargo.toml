@@ -17,6 +17,7 @@ getrandom = "=0.2.17"
 sha2 = "=0.10.9"
 
 serde_json.workspace = true
+ring = "0.17.14"
 
 [dev-dependencies]
 tower = { version = "=0.5.3", features = ["util"] }
