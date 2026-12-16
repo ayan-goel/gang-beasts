@@ -224,6 +224,10 @@ mod tests {
             hip(&game),
             game.swimmers[0].immersion
         );
+        assert_eq!(game.match_state().unwrap().scores(), &[0, 0]);
+        for _ in 0..crate::melee::DRAW_TICKS {
+            game.step();
+        }
         assert_eq!(game.match_state().unwrap().scores(), &[0, 1]);
         assert!(hip(&game).y > game.map_definition().unwrap().fall_y);
     }
@@ -242,6 +246,10 @@ mod tests {
         game.swimmers[0].submerged = BREATH_TICKS - 1;
         game.step();
         game.step();
+        assert_eq!(game.match_state().unwrap().scores(), &[0, 0]);
+        for _ in 0..crate::melee::DRAW_TICKS {
+            game.step();
+        }
         assert_eq!(game.match_state().unwrap().scores(), &[0, 1]);
         assert_eq!(game.vitals(OWNER).phase, Consciousness::Eliminated);
     }

@@ -91,11 +91,13 @@ impl Duel {
         if self.melee.is_none() {
             return;
         }
+        let mut ring_out = false;
         let mut alive = 0;
         for &id in self.fighter_ids() {
             if self.fall_state(id).is_some_and(|f| f.below_plane)
                 || self.swimmers[id as usize].drowned()
             {
+                ring_out |= self.vitals[id as usize].phase != Consciousness::Eliminated;
                 self.eliminate(id);
             }
             if self.vitals(id).phase != Consciousness::Eliminated {
@@ -111,7 +113,10 @@ impl Duel {
                 .schedule
                 .end_tick
                 .into();
-        self.melee.as_mut().unwrap().settle(alive, expired);
+        self.melee
+            .as_mut()
+            .unwrap()
+            .settle(alive, expired, ring_out);
     }
     pub(super) fn eliminate(&mut self, id: FighterId) {
         if self.vitals(id).phase == Consciousness::Eliminated {

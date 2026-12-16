@@ -37,6 +37,10 @@ fn last_slot_can_win_and_respawn_through_round_and_match_resets() {
     }
     game.step();
     assert_eq!(game.consciousness_changes().len(), 7);
+    assert_eq!(game.match_state().unwrap().winner, None);
+    for _ in 0..crate::melee::DRAW_TICKS {
+        game.step();
+    }
     assert_eq!(game.match_state().unwrap().winner, Some(7));
     for _ in 0..300 {
         game.step();

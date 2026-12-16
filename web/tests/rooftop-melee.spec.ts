@@ -131,3 +131,24 @@ test('a standing headbutt that misses costs no health and recovers on foot',asyn
   expect(after.players[0]!.health).toBe(100);
   expect(after.latestHit).toBeUndefined();
 });
+
+test('two ring-outs a fraction of a second apart show DRAW then restart with neither player scoring',async({page})=>{
+  await page.goto('/melee/?step');
+  await expect(page.getByRole('button',{name:'Start match'})).toBeEnabled({timeout:18000});
+  await page.keyboard.press('Space');
+  await advance(page,210);
+  await page.keyboard.down('ShiftLeft');
+  await page.keyboard.down('KeyA');
+  await advance(page,12);
+  await page.keyboard.down('ShiftRight');
+  await page.keyboard.down('ArrowRight');
+  const result=await advance(page,310);
+  expect(result.match.phase).toBe('round_results');
+  expect(result.match.scores).toEqual([0,0]);
+  await expect(page.getByRole('heading',{name:'DRAW',exact:true})).toBeVisible();
+  await expect(page.getByText('No point awarded')).toBeVisible();
+  const next=await advance(page,300);
+  expect(next.match.phase).toBe('countdown');
+  expect(next.match.scores).toEqual([0,0]);
+  await expect(page.locator('#draw-screen')).toBeHidden();
+});

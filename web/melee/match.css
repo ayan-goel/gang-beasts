@@ -1,3 +1,4 @@
+@import '../src/brand/draw.css';
 @import '../src/brand/press.css';
 * { box-sizing:border-box }
 [hidden] { display:none !important }
@@ -107,3 +108,6 @@ input[type=range] { accent-color:#b23267 }
 #cards { grid-template-columns:repeat(4,minmax(0,1fr)) }
 #cards button:first-child {grid-column:span 2;aspect-ratio:auto}
 @media(max-width:650px){#cards{grid-template-columns:repeat(2,minmax(0,1fr))}#cards button:first-child{min-height:3.2rem}}
+
+#draw-screen { position:fixed;inset:0;display:grid;place-items:center;background:#20173559; }
+#draw-next { font-size:1rem;margin:.5rem 0 0; }

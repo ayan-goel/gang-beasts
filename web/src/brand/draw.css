@@ -1,0 +1,20 @@
+.draw-verdict {
+  padding:clamp(.95rem,3vh,1.75rem) clamp(1.3rem,5vw,3rem);
+  background:#fff0cb;color:#351d37;border:4px solid #351d37;border-radius:1.15rem .72rem;
+  box-shadow:0 .36rem #351d37,0 .7rem #f25d58,0 1.2rem 4rem #210d38aa;
+  text-align:center;font-family:var(--display-face);
+}
+.draw-verdict .draw-title {
+  margin:.06em 0 .19em;transform:rotate(-4deg) skew(-6deg);
+  font:800 clamp(3.2rem,min(13vw,15vh),7rem)/1 var(--display-face);
+  letter-spacing:-.065em;color:#ffda64;paint-order:stroke fill;
+  -webkit-text-stroke:.082em #351d37;text-shadow:.04em .07em #351d37;
+}
+.draw-verdict .draw-note {
+  font:800 1rem/1.25 var(--display-face);
+  margin:.6rem 0;color:#351d37;text-shadow:none;
+}
+@media(prefers-reduced-motion:no-preference) {
+  .draw-title { animation:draw-stamp .3s cubic-bezier(.3,.8,.2,1.35) both; }
+  @keyframes draw-stamp { from { scale:1.3;opacity:0 } to { scale:1;opacity:1 } }
+}

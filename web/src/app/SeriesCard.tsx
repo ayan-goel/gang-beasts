@@ -1,5 +1,6 @@
 import type { MatchView, SkylineMap } from '../rendering/SkylineView';
 import './series.css';
+import '../brand/draw.css';
 
 export function arenaName(map?: SkylineMap) {
   return map?.tour?.name ?? 'Skyline';
@@ -30,10 +31,11 @@ export function SeriesCard({match, map, names, wins}: {
   </div>;
   const complete = match.phase === 'match_results';
   const winner = match.winner === null ? null : names[match.winner];
-  const heading = winner === null ? 'Round drawn' : winner + (complete ? ' wins the series!' : ' wins the round');
-  return <section className="series-card" aria-label="Series standings">
+  const drawn = !complete && match.winner === null;
+  const heading = drawn ? 'DRAW' : winner + (complete ? ' wins the series!' : ' wins the round');
+  return <section className={drawn ? "series-card draw-verdict" : "series-card"} aria-label="Series standings">
     <small>{complete ? 'Series champion' : 'Round ' + match.round + ' result'} · First to {wins}</small>
-    <div role="status"><h2>{heading}</h2></div>
+    <div role="status"><h2 className={drawn ? "draw-title" : undefined}>{heading}</h2>{drawn && <p className="draw-note">No point awarded</p>}</div>
     <ol>{names.map((name,i) => ({name,slot:i,score:match.scores[i] ?? 0}))
       .sort((a,b)=>b.score-a.score || a.slot-b.slot)
       .map(({name,slot,score})=><li key={slot}><span>{name}</span><b><span aria-label={name + ' score'}>{score}</span> {score===1 ? 'win':'wins'}</b></li>)}</ol>

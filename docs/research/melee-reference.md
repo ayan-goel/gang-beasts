@@ -238,3 +238,7 @@ Keys below are PC defaults. "Hold" thresholds are not published anywhere. The on
 - M43. Fandom, Beasts. https://gangbeasts.fandom.com/wiki/Beasts
 - M44. Fandom stage pages: Category:Stages, Subway, Train, Grind, Incinerator, Vents, Towers, Wheel, Buoy, Trawler, Roof, Crane, Elevators, Trucks, Containers, Gondola, Lighthouse, Billboard, Girders, Chutes, Blimp, Ring, Aquarium. https://gangbeasts.fandom.com/wiki/Category:Stages
 - Footage: official Steam trailers "Announce Trailer" and "Crane Trailer" (store app 285900), 720p60, frame-stepped locally (scratch only).
+
+### Close eliminations in Jelly Melee
+
+The [0.7.0 notes](https://gangbeasts.fandom.com/wiki/Updates) describe a longer draw window. The [1.0.6 notes](https://steamcommunity.com/games/285900/announcements/detail/1701687893730972581) confirm that a draw advances the rotation. See M9–M12 for the no-point rule and reports. The exact window is unpublished. We allow 30 additional 60 Hz steps, including the last one, after a fall or drowning leaves one survivor. The remaining fighter stays under normal physics and no point is sent during this half second. Zero survivors draw immediately. The stage deadline and uncontested forfeits still settle immediately. The normal five-second round result shows the verdict before the next countdown.

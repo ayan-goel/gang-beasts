@@ -103,11 +103,13 @@ impl Duel {
         if self.melee.is_none() {
             return;
         }
+        let mut ring_out = false;
         let mut alive = 0u8;
         for slot in 0..self.fighters.len() {
             let id = FighterId::ALL[slot];
             if self.fall_state(id).is_some_and(|f| f.below_plane) || self.breath_remaining(id) == 0
             {
+                ring_out |= self.fighters[slot].vitals.phase != Consciousness::Eliminated;
                 self.eliminate(slot);
             }
             if self.fighters[slot].vitals.phase != Consciousness::Eliminated {
@@ -122,6 +124,6 @@ impl Duel {
         self.melee
             .as_mut()
             .expect("checked above")
-            .settle(alive, expired);
+            .settle(alive, expired, ring_out);
     }
 }

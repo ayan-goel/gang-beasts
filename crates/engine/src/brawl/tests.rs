@@ -226,6 +226,8 @@ fn arena_counts_only_a_ring_out_and_preserves_the_winner() {
         rb.set_translation(*rb.translation() - Vector::y() * 30., true);
     }
     game.step();
+    assert_eq!(game.match_state().unwrap().scores(), &[0, 0]);
+    run(&mut game, crate::melee::DRAW_TICKS.into());
     let result = game.match_state().unwrap();
     assert_eq!(result.phase, crate::MeleePhase::RoundResults);
     assert_eq!(result.winner, Some(1));

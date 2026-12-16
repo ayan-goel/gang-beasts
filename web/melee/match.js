@@ -51,6 +51,8 @@ async function boot() {
   model.userData.detailed = detailed;
   const container = document.querySelector('main');
   const label = document.querySelector('output');
+  const drawScreen = document.querySelector('#draw-screen');
+  const drawNext = document.querySelector('#draw-next');
   const teams = Array.from(document.querySelectorAll('.team'), el => ({
     score:el.querySelector('b'), stamina:el.querySelector('meter'), notice:el.querySelector('small'),
   }));
@@ -264,8 +266,13 @@ async function boot() {
       notice.textContent = live ? conditionNotice(names[i], match.conditions[i]) ||
         (stamina[i] <= lowStamina ? 'Low stamina' : gripTargets[i].some(Boolean) ? 'Holding' : '') : '';
     });
+    // Only a settled verdict is a draw. During the grace interval both
+    // the winner and score stay pending while the last body is simulated.
+    const drawn = match.phase==='round_results' && match.winner===null;
+    if (drawn && drawScreen.hidden) drawNext.textContent='Round '+(match.round+1)+' up next';
+    drawScreen.hidden=!drawn;
     label.textContent = match.phase === 'countdown' ? Math.ceil(match.remaining/60)
-      : live ? 'Round ' + match.round : match.winner == null ? 'Draw' : names[match.winner] + ' wins';
+      : live ? 'Round ' + match.round : match.winner == null ? 'Round '+match.round : names[match.winner] + ' wins';
     label.nextElementSibling.textContent = map.tour
       ? (warning(map,match.arenaTick) || stageInfo(map.id).name)
       : live ? ({
