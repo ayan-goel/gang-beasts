@@ -26,7 +26,7 @@ export class GroupCamera {
   private pitch = normalPitch;
   private lift = 0;
 
-  constructor(bodies: RigDefinition['bodies'], visualRadii?: number[], private obstacles?: CameraObstacles) {
+  constructor(bodies: RigDefinition['bodies'], visualRadii?: number[], private obstacles?: CameraObstacles, private readonly relay = false) {
     this.fit = new CameraFit(visualRadii ?? bodies.map(({shape}) => {
       switch (shape.kind) {
         case 'sphere': return shape.radius;
@@ -51,7 +51,7 @@ export class GroupCamera {
     } else this.fit.overviewBounds = [-12,12,-10,10];
     // Keep the controller's orbit reference while snapping away from the previous map's collision volumes.
     this.distance = this.lift = 0;
-    this.pitch = this.touring ? Math.PI / 9 : normalPitch;
+    this.pitch = this.relay ? .24 : this.touring ? Math.PI / 9 : normalPitch;
   }
 
   turn(direction: -1 | 1) {
@@ -85,7 +85,7 @@ export class GroupCamera {
         total += weight;
       }
       this.desired.divideScalar(total);
-      this.desired.y = Math.max(0.8, this.desired.y);
+      this.desired.y = Math.max(this.relay ? 1.12 : .8, this.desired.y);
     }
     const weight = this.distance === 0 ? 1 : 1 - Math.exp(-6 * frameTime);
     let panWeight = weight;
@@ -109,7 +109,7 @@ export class GroupCamera {
       direction.set(-right.z*horizontal,Math.sin(pitch),right.x*horizontal);
       up.crossVectors(direction,right);
       this.fit.measure(this.pivot,direction,right,up,verticalSlope,camera.aspect,players,overview,!this.reducedMotion);
-      const required = this.fit.distance;
+      const required = Math.max(this.fit.distance,this.relay ? 5.35 : 0);
       let distance = this.framingDistance(required, weight);
       const hit = this.obstacles?.cast(this.pivot,direction,distance,radius);
       if (hit && hit.top !== -Infinity) {
@@ -122,7 +122,7 @@ export class GroupCamera {
       this.distance = distance;
       return true;
     };
-    const restingPitch = this.touring ? (overview ? 20 : 32) * Math.PI/180 : normalPitch;
+    const restingPitch = this.relay ? (overview ? .38 : .235) : this.touring ? (overview ? 20 : 32) * Math.PI/180 : normalPitch;
     const relaxed = this.pitch + (restingPitch-this.pitch)*weight;
     while (!tryView(relaxed)) {
       // Keep the last clear aim when easing down would dip back into the same obstacle.

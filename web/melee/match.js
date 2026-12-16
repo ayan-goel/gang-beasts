@@ -2,7 +2,7 @@ import init, {LocalDuel} from '../src/generated/rolling/brawler_wasm.js';
 import configuration from '../src/generated/physics.json?raw';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
-import {FixtureScene} from '../src/rendering/FixtureScene';
+import {RelayScene} from '../src/rendering/relay/RelayScene';
 import {graphicsPreference} from '../src/rendering/graphicsPreference';
 import {FixedClock} from '../src/game/FixedClock';
 import {MovementInput} from '../src/game/MovementInput';
@@ -52,8 +52,7 @@ async function boot() {
   let game = LocalDuel.skyline_match(configuration);
   const rig = JSON.parse(game.definition_json());
   const map = JSON.parse(game.map_json());
-  const scene = new FixtureScene(container, rig, {model, map});
-  scene.addOpponent(rig);
+  const scene = await RelayScene.create(container,rig,model,map);
   const manual = import.meta.env.DEV && new URLSearchParams(location.search).has('step');
   let paused = true;
   let started = false;
@@ -107,7 +106,7 @@ async function boot() {
     menu.hidden = true;
     document.querySelector('header').hidden = false;
     document.querySelector('footer').hidden = false;
-    if (!manual) scene.beginLocalPlay?.();
+
     draw(0);
   }
   start.onclick = play;
@@ -145,10 +144,8 @@ async function boot() {
   });
   function step() {
     game.step();
-    if (import.meta.env.DEV) {
-      const hits = game.hits_json();
-      if (hits) latestHit = JSON.parse(hits)[0];
-    }
+    const hits = game.hits_json();
+    if (hits) latestHit = JSON.parse(hits)[0];
     const next = JSON.parse(game.match_json());
     if (next.phase !== match.phase) clear();
     match = next;
@@ -175,6 +172,8 @@ async function boot() {
     const cue = rounds.observe(match, now, 'local');
     if (cue) sound.playRound(cue);
     if (live) {
+      conditions.forEach((c,id) => scene.particleCues(id,match.arenaTick,c.landing?.tick,stamina[id],
+        latestHit?.defender === id && match.arenaTick-Number(latestHit.tick)<10 ? Number(latestHit.attackId) : undefined));
       const impacts = scene.impactSources(conditions,match.arenaTick);
       const cues = effects.observe(match.epoch,match.hazard,match.conditions,now,impacts,
         {stamina,gripTargets,breakaway:scene.breakawaySource(map,match.arenaTick)});
