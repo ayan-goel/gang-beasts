@@ -32,6 +32,14 @@ pub(crate) struct Skyline {
     pub fall_sensor: ColliderHandle,
 }
 
+// The rolling rig ignores stage geometry with its swinging legs. Loose objects
+// must still collide with the legs, and every other body can touch the stage.
+pub(crate) const STAGE: Group = Group::GROUP_17;
+
+pub(crate) fn stage_groups() -> InteractionGroups {
+    InteractionGroups::new(STAGE, Group::ALL)
+}
+
 fn insert_object(
     world: &mut PhysicsWorld,
     obj: &definition::ArenaObject,
@@ -48,6 +56,11 @@ fn insert_object(
     let [x, y, z] = obj.half;
     world.colliders.insert_with_parent(
         ColliderBuilder::cuboid(x, y, z)
+            .collision_groups(if obj.kind == ArenaKind::Crate {
+                InteractionGroups::all()
+            } else {
+                stage_groups()
+            })
             .mass(obj.mass)
             .friction(0.7),
         body,
@@ -87,7 +100,9 @@ impl Skyline {
             let [x, y, z] = core.half;
             let local = Vector::from(core.center) - Vector::from(definition.objects[0].center);
             world.colliders.insert_with_parent(
-                ColliderBuilder::cuboid(x, y, z).translation(local),
+                ColliderBuilder::cuboid(x, y, z)
+                    .translation(local)
+                    .collision_groups(stage_groups()),
                 bodies[0],
                 &mut world.bodies,
             );

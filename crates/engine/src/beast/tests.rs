@@ -18,7 +18,7 @@ impl Lab {
             ColliderBuilder::cuboid(30.0, 0.5, 30.0)
                 .translation(vector![0.0, -0.5, 0.0])
                 .friction(0.9)
-                .collision_groups(rig::world_groups()),
+                .collision_groups(crate::arena::stage_groups()),
         );
         let tuning = BeastTuning::bundled().unwrap();
         let beasts = spawns
@@ -260,4 +260,76 @@ fn limp_beast_stays_down_until_revived() {
     lab.beasts[0].revive(&mut lab.world);
     lab.run(240);
     assert_eq!(lab.beasts[0].stance, Stance::Standing);
+}
+
+#[test]
+fn a_trigger_cannot_support_a_walking_or_recovering_fighter() {
+    let mut lab = solo();
+    let floor = lab
+        .world
+        .colliders
+        .iter()
+        .find(|(_, c)| c.parent().is_none())
+        .unwrap()
+        .0;
+    lab.world.colliders[floor].set_sensor(true);
+    lab.step();
+    assert!(lab.beasts[0].probe(&lab.world, &lab.tuning).is_none());
+    lab.beasts[0].go_limp(&mut lab.world);
+    lab.beasts[0].revive(&mut lab.world);
+    lab.run(60);
+    assert_eq!(lab.beasts[0].stance, Stance::Rising);
+    assert!(lab.pelvis(0).y < -2.0);
+}
+
+#[test]
+fn skyline_uses_the_same_leg_filter_as_the_training_floor() {
+    let mut lab = solo();
+    let arena = crate::arena::Skyline::insert(&mut lab.world).unwrap();
+    let legs = rig::leg_groups(0, true);
+    let down = rig::leg_groups(0, false);
+    for (handle, collider) in lab.world.colliders.iter() {
+        if handle == arena.fall_sensor || collider.parent().is_none() {
+            continue;
+        }
+        let rb = &lab.world.bodies[collider.parent().unwrap()];
+        if rb.is_fixed() {
+            assert!(
+                !legs.test(collider.collision_groups()),
+                "upright leg catches stage {handle:?}"
+            );
+            assert!(down.test(collider.collision_groups()));
+        }
+    }
+}
+
+#[test]
+fn an_idle_rider_stays_above_the_same_part_of_a_moving_deck() {
+    let mut lab = solo();
+    let floor = lab
+        .world
+        .colliders
+        .iter()
+        .find(|(_, c)| c.parent().is_none())
+        .unwrap()
+        .0;
+    lab.world.remove_collider(floor);
+    let deck = lab
+        .world
+        .bodies
+        .insert(RigidBodyBuilder::kinematic_velocity_based().translation(vector![0., -0.1, 0.]));
+    lab.world.colliders.insert_with_parent(
+        ColliderBuilder::cuboid(4., 0.1, 3.).collision_groups(crate::arena::stage_groups()),
+        deck,
+        &mut lab.world.bodies,
+    );
+    lab.run(45);
+    // Ramp up to avoid making the test depend on static friction at a sudden start.
+    for t in 0..300 {
+        lab.world.bodies[deck].set_linvel(vector![(t as f32 / 60.).min(1.), 0., 0.], true);
+        lab.step();
+        assert_eq!(lab.beasts[0].stance, Stance::Standing);
+    }
+    let slip = lab.pelvis(0).x - lab.world.bodies[deck].translation().x;
+    assert!(slip.abs() < 0.2, "slid {slip} m relative to the deck");
 }

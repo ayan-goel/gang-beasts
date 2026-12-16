@@ -43,94 +43,25 @@ const fn seg(part: BodyPart, mass: f32, center: [f32; 3], shape: Shape) -> Segme
     }
 }
 
-/// Chunky proportions: a 0.4 m head over a broad bean-shaped trunk, short arms
-/// ending in mitten nubs, and legs about a quarter of standing height.
+/// Chunky proportions: a 0.4 m head over a broad bean-shaped trunk, long arms
+/// hung high and reaching the hips, ending in mitten nubs, and legs about a quarter of standing height.
+#[rustfmt::skip]
 pub const SEGMENTS: [Segment; 15] = [
     seg(BodyPart::Head, 5.0, [0.0, 1.24, 0.0], Shape::Sphere(0.20)),
-    seg(
-        BodyPart::Chest,
-        12.0,
-        [0.0, 0.88, 0.0],
-        Shape::Capsule(0.10, 0.20),
-    ),
-    seg(
-        BodyPart::Pelvis,
-        8.0,
-        [0.0, 0.58, 0.0],
-        Shape::Capsule(0.04, 0.18),
-    ),
-    seg(
-        BodyPart::LeftUpperArm,
-        1.3,
-        [-0.27, 0.91, 0.0],
-        Shape::Capsule(0.07, 0.07),
-    ),
-    seg(
-        BodyPart::RightUpperArm,
-        1.3,
-        [0.27, 0.91, 0.0],
-        Shape::Capsule(0.07, 0.07),
-    ),
-    seg(
-        BodyPart::LeftForearm,
-        1.0,
-        [-0.27, 0.74, 0.0],
-        Shape::Capsule(0.06, 0.065),
-    ),
-    seg(
-        BodyPart::RightForearm,
-        1.0,
-        [0.27, 0.74, 0.0],
-        Shape::Capsule(0.06, 0.065),
-    ),
-    seg(
-        BodyPart::LeftHand,
-        0.6,
-        [-0.27, 0.60, 0.0],
-        Shape::Sphere(0.08),
-    ),
-    seg(
-        BodyPart::RightHand,
-        0.6,
-        [0.27, 0.60, 0.0],
-        Shape::Sphere(0.08),
-    ),
-    seg(
-        BodyPart::LeftThigh,
-        2.4,
-        [-0.10, 0.42, 0.0],
-        Shape::Capsule(0.05, 0.09),
-    ),
-    seg(
-        BodyPart::RightThigh,
-        2.4,
-        [0.10, 0.42, 0.0],
-        Shape::Capsule(0.05, 0.09),
-    ),
-    seg(
-        BodyPart::LeftShin,
-        1.6,
-        [-0.10, 0.26, 0.0],
-        Shape::Capsule(0.04, 0.08),
-    ),
-    seg(
-        BodyPart::RightShin,
-        1.6,
-        [0.10, 0.26, 0.0],
-        Shape::Capsule(0.04, 0.08),
-    ),
-    seg(
-        BodyPart::LeftFoot,
-        0.7,
-        [-0.10, 0.12, 0.0],
-        Shape::Sphere(0.08),
-    ),
-    seg(
-        BodyPart::RightFoot,
-        0.7,
-        [0.10, 0.12, 0.0],
-        Shape::Sphere(0.08),
-    ),
+    seg(BodyPart::Chest, 12.0, [0.0, 0.88, 0.0], Shape::Capsule(0.10, 0.20)),
+    seg(BodyPart::Pelvis, 8.0, [0.0, 0.58, 0.0], Shape::Capsule(0.04, 0.18)),
+    seg(BodyPart::LeftUpperArm, 1.3, [-0.27, 0.95, 0.0], Shape::Capsule(0.08, 0.07)),
+    seg(BodyPart::RightUpperArm, 1.3, [0.27, 0.95, 0.0], Shape::Capsule(0.08, 0.07)),
+    seg(BodyPart::LeftForearm, 1.0, [-0.27, 0.73, 0.0], Shape::Capsule(0.07, 0.065)),
+    seg(BodyPart::RightForearm, 1.0, [0.27, 0.73, 0.0], Shape::Capsule(0.07, 0.065)),
+    seg(BodyPart::LeftHand, 0.6, [-0.27, 0.56, 0.0], Shape::Sphere(0.085)),
+    seg(BodyPart::RightHand, 0.6, [0.27, 0.56, 0.0], Shape::Sphere(0.085)),
+    seg(BodyPart::LeftThigh, 2.4, [-0.10, 0.42, 0.0], Shape::Capsule(0.05, 0.09)),
+    seg(BodyPart::RightThigh, 2.4, [0.10, 0.42, 0.0], Shape::Capsule(0.05, 0.09)),
+    seg(BodyPart::LeftShin, 1.6, [-0.10, 0.26, 0.0], Shape::Capsule(0.04, 0.08)),
+    seg(BodyPart::RightShin, 1.6, [0.10, 0.26, 0.0], Shape::Capsule(0.04, 0.08)),
+    seg(BodyPart::LeftFoot, 0.7, [-0.10, 0.12, 0.0], Shape::Sphere(0.08)),
+    seg(BodyPart::RightFoot, 0.7, [0.10, 0.12, 0.0], Shape::Sphere(0.08)),
 ];
 
 const fn link(
@@ -152,91 +83,22 @@ const ELBOW: [[f32; 2]; 3] = [[-0.1, 2.5], [-0.3, 0.3], [-0.3, 0.3]];
 const HIP: [[f32; 2]; 3] = [[-1.0, 1.9], [-0.5, 0.5], [-0.7, 0.7]];
 const KNEE: [[f32; 2]; 3] = [[-2.2, 0.1], [-0.1, 0.1], [-0.1, 0.1]];
 
+#[rustfmt::skip]
 pub const LINKS: [Link; 14] = [
-    link(
-        BodyPart::Chest,
-        BodyPart::Head,
-        [0.0, 1.06, 0.0],
-        Some([[-0.6, 0.6], [-0.7, 0.7], [-0.5, 0.5]]),
-    ),
-    link(
-        BodyPart::Pelvis,
-        BodyPart::Chest,
-        [0.0, 0.70, 0.0],
-        Some([[-0.7, 0.7], [-0.6, 0.6], [-0.5, 0.5]]),
-    ),
-    link(
-        BodyPart::Chest,
-        BodyPart::LeftUpperArm,
-        [-0.24, 1.00, 0.0],
-        Some(SHOULDER),
-    ),
-    link(
-        BodyPart::Chest,
-        BodyPart::RightUpperArm,
-        [0.24, 1.00, 0.0],
-        Some(SHOULDER),
-    ),
-    link(
-        BodyPart::LeftUpperArm,
-        BodyPart::LeftForearm,
-        [-0.27, 0.82, 0.0],
-        Some(ELBOW),
-    ),
-    link(
-        BodyPart::RightUpperArm,
-        BodyPart::RightForearm,
-        [0.27, 0.82, 0.0],
-        Some(ELBOW),
-    ),
-    link(
-        BodyPart::LeftForearm,
-        BodyPart::LeftHand,
-        [-0.27, 0.64, 0.0],
-        None,
-    ),
-    link(
-        BodyPart::RightForearm,
-        BodyPart::RightHand,
-        [0.27, 0.64, 0.0],
-        None,
-    ),
-    link(
-        BodyPart::Pelvis,
-        BodyPart::LeftThigh,
-        [-0.10, 0.50, 0.0],
-        Some(HIP),
-    ),
-    link(
-        BodyPart::Pelvis,
-        BodyPart::RightThigh,
-        [0.10, 0.50, 0.0],
-        Some(HIP),
-    ),
-    link(
-        BodyPart::LeftThigh,
-        BodyPart::LeftShin,
-        [-0.10, 0.33, 0.0],
-        Some(KNEE),
-    ),
-    link(
-        BodyPart::RightThigh,
-        BodyPart::RightShin,
-        [0.10, 0.33, 0.0],
-        Some(KNEE),
-    ),
-    link(
-        BodyPart::LeftShin,
-        BodyPart::LeftFoot,
-        [-0.10, 0.17, 0.0],
-        None,
-    ),
-    link(
-        BodyPart::RightShin,
-        BodyPart::RightFoot,
-        [0.10, 0.17, 0.0],
-        None,
-    ),
+    link(BodyPart::Chest, BodyPart::Head, [0.0, 1.06, 0.0], Some([[-0.6, 0.6], [-0.7, 0.7], [-0.5, 0.5]])),
+    link(BodyPart::Pelvis, BodyPart::Chest, [0.0, 0.70, 0.0], Some([[-0.7, 0.7], [-0.6, 0.6], [-0.5, 0.5]])),
+    link(BodyPart::Chest, BodyPart::LeftUpperArm, [-0.24, 1.06, 0.0], Some(SHOULDER)),
+    link(BodyPart::Chest, BodyPart::RightUpperArm, [0.24, 1.06, 0.0], Some(SHOULDER)),
+    link(BodyPart::LeftUpperArm, BodyPart::LeftForearm, [-0.27, 0.84, 0.0], Some(ELBOW)),
+    link(BodyPart::RightUpperArm, BodyPart::RightForearm, [0.27, 0.84, 0.0], Some(ELBOW)),
+    link(BodyPart::LeftForearm, BodyPart::LeftHand, [-0.27, 0.62, 0.0], None),
+    link(BodyPart::RightForearm, BodyPart::RightHand, [0.27, 0.62, 0.0], None),
+    link(BodyPart::Pelvis, BodyPart::LeftThigh, [-0.10, 0.50, 0.0], Some(HIP)),
+    link(BodyPart::Pelvis, BodyPart::RightThigh, [0.10, 0.50, 0.0], Some(HIP)),
+    link(BodyPart::LeftThigh, BodyPart::LeftShin, [-0.10, 0.33, 0.0], Some(KNEE)),
+    link(BodyPart::RightThigh, BodyPart::RightShin, [0.10, 0.33, 0.0], Some(KNEE)),
+    link(BodyPart::LeftShin, BodyPart::LeftFoot, [-0.10, 0.17, 0.0], None),
+    link(BodyPart::RightShin, BodyPart::RightFoot, [0.10, 0.17, 0.0], None),
 ];
 
 /// World offset from the pelvis center to the ball center when standing.
@@ -250,21 +112,13 @@ pub fn fighter_groups(slot: usize) -> InteractionGroups {
     InteractionGroups::new(own, Group::ALL ^ own)
 }
 
-/// Static level geometry. Arenas must put their floors and walls in this group
-/// (and only this group) so upright legs can pass over them.
-pub const WORLD: Group = Group::GROUP_17;
-
-pub fn world_groups() -> InteractionGroups {
-    InteractionGroups::new(WORLD, Group::ALL)
-}
-
 /// While the ball carries the beast its legs are dressing: letting them touch
 /// the floor makes a striding stub catch and trip the beast mid-run. Once it
 /// topples they collide normally so the body lies on them.
 pub fn leg_groups(slot: usize, upright: bool) -> InteractionGroups {
     let own = Group::from_bits_truncate(1 << slot);
     let filter = if upright {
-        Group::ALL ^ own ^ WORLD
+        Group::ALL ^ own ^ crate::arena::STAGE
     } else {
         Group::ALL ^ own
     };
@@ -439,5 +293,40 @@ pub fn insert(
         ball_collider,
         suspension,
         colliders,
+    }
+}
+
+/// The authored rig as the renderer and snapshot consumers read it: segment
+/// centres are the bind pose the skinned mesh is built around.
+pub fn definition() -> crate::CharacterDefinition {
+    use crate::{BodyDefinition, BodyShape, JointDefinition};
+    let bodies = std::array::from_fn(|i| {
+        let s = &SEGMENTS[i];
+        BodyDefinition {
+            part: s.part,
+            mass: s.mass,
+            position: s.center,
+            shape: match s.shape {
+                Shape::Sphere(radius) => BodyShape::Sphere { radius },
+                Shape::Capsule(half_height, radius) => BodyShape::Capsule {
+                    half_height,
+                    radius,
+                },
+            },
+        }
+    });
+    let joints = std::array::from_fn(|i| {
+        let l = &LINKS[i];
+        JointDefinition {
+            parent: l.parent,
+            child: l.child,
+            anchor: l.anchor,
+            angular_limits: l.limits.unwrap_or([[0.0, 0.0]; 3]),
+        }
+    });
+    crate::CharacterDefinition {
+        schema_version: 1,
+        bodies,
+        joints,
     }
 }

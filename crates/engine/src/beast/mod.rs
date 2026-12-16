@@ -52,6 +52,9 @@ pub struct ArmCommand {
     pub bend: f32,
     /// Multiplies the arm torque budget, for strikes and lifts.
     pub strength: f32,
+    /// Multiplies the steering rate. A strike snaps toward its target at full
+    /// speed instead of easing in, so the fist is still fast when it lands.
+    pub snap: f32,
 }
 
 pub struct Beast {
@@ -114,6 +117,14 @@ impl Beast {
     /// Heading the beast is steering toward, radians about +Y from -Z.
     pub fn facing(&self) -> f32 {
         self.facing
+    }
+
+    /// Turn toward a world direction, as punch targeting does so a strike
+    /// thrown at someone slightly off to the side still squares up to them.
+    pub fn face_towards(&mut self, direction: Vector<Real>) {
+        if direction.x.abs() + direction.z.abs() > 1e-4 {
+            self.facing = (-direction.x).atan2(-direction.z);
+        }
     }
 
     pub fn forward(&self) -> Vector<Real> {
@@ -218,7 +229,7 @@ impl Beast {
         self.rolling = vector![vel.x, 0.0, vel.z];
     }
 
-    /// Probe below the ball (or the pelvis when down) for walkable ground.
+    /// A fall sensor marks elimination and must never serve as a jump surface.
     fn probe(
         &mut self,
         world: &PhysicsWorld,
@@ -226,6 +237,7 @@ impl Beast {
     ) -> Option<(Point<Real>, Vector<Real>, Option<RigidBodyHandle>)> {
         let own = Group::from_bits_truncate(1 << self.slot);
         let filter = QueryFilter::default()
+            .exclude_sensors()
             .groups(InteractionGroups::new(Group::ALL ^ own, Group::ALL ^ own));
         let origin = world.bodies[self.body.ball].translation();
         let ray = Ray::new(Point::from(*origin), -Vector::y());
@@ -574,7 +586,7 @@ impl Beast {
         .enumerate()
         {
             let command = self.arms[side];
-            let shoulder = chest_iso * point![0.24 * sign, 0.12, 0.0];
+            let shoulder = chest_iso * point![0.24 * sign, 0.18, 0.0];
             let idle = (-up + forward * 0.35 + right * (0.12 * sign)).normalize();
             let target = command.reach.unwrap_or(idle);
             let strength = if command.reach.is_some() {
@@ -585,6 +597,7 @@ impl Beast {
             let chain = [h(upper_arm), h(fore), h(hand)];
             let tip = world.bodies[h(hand)].center_of_mass();
             let current = (tip - shoulder).try_normalize(1e-6).unwrap_or(-up);
+            let rate = p.arm_rate_per_s * command.snap.max(1.0);
             align_chain(
                 &mut world.bodies,
                 &chain,
@@ -592,13 +605,13 @@ impl Beast {
                 shoulder,
                 current,
                 target,
-                p.arm_rate_per_s,
+                rate,
                 p.arm_max_torque_nm * effort * strength,
                 dt,
             );
             // Elbow: bend the forearm off the upper arm's line toward forward.
             let upper_iso = *world.bodies[h(upper_arm)].position();
-            let elbow = upper_iso * point![0.0, -0.09, 0.0];
+            let elbow = upper_iso * point![0.0, -0.11, 0.0];
             let upper_dir = upper_iso.rotation * -up;
             let bend_axis = upper_dir
                 .cross(&forward)
@@ -702,6 +715,7 @@ impl Beast {
         let pelvis_pos = *world.bodies[pelvis].center_of_mass();
         let own = Group::from_bits_truncate(1 << self.slot);
         let filter = QueryFilter::default()
+            .exclude_sensors()
             .groups(InteractionGroups::new(Group::ALL ^ own, Group::ALL ^ own));
         let floor = world
             .queries
