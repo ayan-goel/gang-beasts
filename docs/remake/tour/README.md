@@ -1,6 +1,6 @@
 # Jelly Melee
 
-Choose **Local melee** for two players on a keyboard. **Host a room** opens the same ten-stage game for two to eight people. The host can choose a fixed arena or shuffle and set a target of 3, 5 or 7 wins. The last fighter left scores. If everybody goes out together, nobody scores. The 22-stage classic series remains an option for existing room clients.
+Sign in with the private game passcode. Choose **Local melee** for two players on a keyboard. **Host a room** opens the same ten-stage game for two to eight people. The host can choose a fixed arena or shuffle and set a target of 3, 5 or 7 wins. The last fighter left scores. If everybody goes out together, nobody scores. The 22-stage classic series remains an option for existing room clients.
 
 ![Ten stage overviews captured in the browser](stages.png)
 
@@ -19,7 +19,9 @@ Choose **Local melee** for two players on a keyboard. **Host a room** opens the 
 
 Moving parts flash before their scheduled change. Check the round callout for the next hazard. Hold jump in the water to swim and reach for the lip before tiring. In a room, close the pause overlay to resume input. The other players keep moving while the overlay is open.
 
-![All costumes on the two-detail Jelly rig](wardrobe.png)
+The last five outfits use the supplied character reference. See the [new poses and controller changes](../contact/README.md) and [frame review](../../research/contact-review.md).
+
+![The 29 costumes in the browser selector](wardrobe.png)
 
 ## Local controls
 
@@ -34,7 +36,7 @@ Moving parts flash before their scheduled change. Check the round callout for th
 | Kick | F | N |
 | Headbutt | Q | M |
 
-Z and X orbit the camera. Escape opens the menu. Release a held hand during a carry to throw. Jump before kicking to dropkick. See [mechanics research](../../research/gang-beasts-mechanics.md) and [the frame review](../../research/footage-timings.md) for the source observations.
+Z and X orbit the camera. Escape opens the menu. Face a downed opponent and hold both hands to stoop. Hold lift, then release your hands to throw. For a tall wall, hold jump and alternate hands, setting the higher grip before releasing the other. Jump before kicking to dropkick. See [mechanics research](../../research/gang-beasts-mechanics.md) and [the frame review](../../research/footage-timings.md) for the source observations.
 
 ## Rebuild and test
 
