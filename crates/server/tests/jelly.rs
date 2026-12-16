@@ -18,3 +18,62 @@ fn server_and_local_jelly_share_tour_poses_and_arena_ticks() {
     }
     assert!(room.capture().is_ok());
 }
+
+#[test]
+fn a_single_network_tap_moves_the_other_player_and_keeps_the_owner_upright() {
+    use brawler_protocol::{Button, InputFrame};
+    let seed = 0x101;
+    let round = ((seed as u64) << 32) | 1;
+    let a = FighterId::First;
+    let b = FighterId::Second;
+    for button in [Button::Headbutt, Button::LeftHand, Button::RightHand] {
+        let mut room = Room::jelly(2, seed, 3).unwrap();
+        for _ in 0..210 {
+            room.step();
+        }
+        // Use packed axes and a tap entirely between two heartbeats. This
+        // exercises the hosted edge decoder, not the local input shortcut.
+        let step = |room: &mut Room, walk: bool, buttons: u16| {
+            for (id, sign) in [(a, 1), (b, -1)] {
+                let edge = if id == a { buttons } else { 0 };
+                let packet = InputFrame {
+                    sequence: room.tick() as u32,
+                    tick: room.tick() as u32,
+                    axes: if walk {
+                        [93 * sign, -87 * sign]
+                    } else {
+                        [0; 2]
+                    },
+                    pressed: edge,
+                    released: edge,
+                    held: 0,
+                };
+                room.submit(id, round, &packet.encode().unwrap()).unwrap();
+            }
+            room.step();
+        };
+        for _ in 0..57 {
+            step(&mut room, true, 0);
+        }
+        for _ in 0..22 {
+            step(&mut room, false, 0);
+        }
+        let hips = |room: &Room, id| room.game().body_states(id)[2].state.position;
+        let start = hips(&room, b);
+        let mut hits = vec![];
+        for t in 0..43 {
+            step(&mut room, false, if t == 0 { button as u16 } else { 0 });
+            hits.extend_from_slice(room.game().hits());
+        }
+        assert_eq!(
+            hits.len(),
+            1,
+            "{button:?} {start:?} -> {:?}",
+            hips(&room, b)
+        );
+        assert_eq!(hits[0].defender, b);
+        assert!(room.game().body_states(a)[0].state.position[1] > 1.);
+        let end = hips(&room, b);
+        assert!((end[0] - start[0]).hypot(end[2] - start[2]) > 0.1);
+    }
+}
