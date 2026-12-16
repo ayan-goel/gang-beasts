@@ -42,9 +42,9 @@ export class InputSampler {
     }
   }
 
-  neutralize(): void {
+  neutralize(cancelCarry = false): void {
     this.pending = [];
-    this.intent = { axes: [0, 0], held: 0, pressed: 0, released: this.sentHeld };
+    this.intent = { axes: [0, 0], held: 0, pressed: 0, released: cancelCarry ? 0 : this.sentHeld };
   }
 
   sample(tick: number): Uint8Array[] {

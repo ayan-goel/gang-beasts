@@ -54,6 +54,9 @@ export class MovementInput {
   }
   releasePointer(id: number): void { this.pointers.delete(id); this.publish(); }
   clear(): void {
+    // Focus loss cancels the load before lowering the arms. It must never
+    // count as the player deliberately releasing a throw.
+    this.hands.clear();
     if (this.keys.has('KeyE')) this.movement.setLift?.(false);
     this.movement.clearKick?.();
     this.movement.clearHeadbutt?.();

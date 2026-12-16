@@ -217,3 +217,52 @@ fn a_two_hand_lift_raises_a_standing_opponent_after_a_diagonal_approach() {
     assert!(g.fighters[0].beast.is_upright());
     assert!(hip(&g) > start + 0.1, "{start} -> {}", hip(&g));
 }
+
+#[test]
+fn release_launches_a_lifted_rival_but_cancelling_never_throws() {
+    let mut g = held_pair();
+    g.set_lift(A, true);
+    run(&mut g, 45);
+    assert!(g.grip(A, Hand::Left).is_some() && g.grip(A, Hand::Right).is_some());
+    let start = g.fighters[1].beast.center_of_mass(&g.world);
+    g.set_hand(A, Hand::Left, false);
+    let shared = g.fighters[1].beast.velocity(&g.world);
+    g.set_hand(A, Hand::Right, false);
+    let out = g.fighters[1].beast.velocity(&g.world);
+    run(&mut g, 40);
+    let end = g.fighters[1].beast.center_of_mass(&g.world);
+    assert!(shared.z.abs() < 2., "first hand released too early");
+    assert!(out.z < -4.5 && out.y > 2. && end.z < start.z - 2.7);
+    let mut cancelled = held_pair();
+    cancelled.set_lift(A, true);
+    run(&mut cancelled, 45);
+    let before = cancelled.fighters[1].beast.velocity(&cancelled.world);
+    cancelled.clear_hands(A);
+    assert_eq!(
+        before,
+        cancelled.fighters[1].beast.velocity(&cancelled.world)
+    );
+}
+
+#[test]
+fn releasing_lift_once_transfers_the_run_up_into_a_longer_throw() {
+    let mut speeds = Vec::new();
+    for running in [false, true] {
+        let mut g = held_pair();
+        g.set_lift(A, true);
+        run(&mut g, 24);
+        if running {
+            g.set_input(A, [0., -1.], true).unwrap();
+        }
+        run(&mut g, 21);
+        g.set_lift(A, false);
+        assert!(g.grip(A, Hand::Left).is_none() && g.grip(A, Hand::Right).is_none());
+        let out = g.fighters[1].beast.velocity(&g.world);
+        speeds.push(-out.z);
+        for hand in [Hand::Left, Hand::Right] {
+            g.set_hand(A, hand, false);
+        }
+        assert_eq!(g.fighters[1].beast.velocity(&g.world), out);
+    }
+    assert!(speeds[1] > speeds[0] + 0.4, "{speeds:?}");
+}

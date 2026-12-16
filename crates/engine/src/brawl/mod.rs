@@ -6,6 +6,7 @@ mod hands;
 mod matchplay;
 mod moves;
 mod pickup;
+mod throw;
 mod tuning;
 mod water;
 
@@ -42,6 +43,7 @@ pub(crate) struct Fighter {
     kick: bool,
     headbutt: bool,
     lift: bool,
+    carry: throw::Carry,
     /// Last strike id that damaged each opponent, so one punch is one hit record.
     last_hit: [[u64; 8]; 3],
     active_move: Option<moves::Move>,
@@ -137,6 +139,7 @@ impl Duel {
                 kick: false,
                 headbutt: false,
                 lift: false,
+                carry: Default::default(),
                 last_hit: [[0; 8]; 3],
                 active_move: None,
                 footstep: None,
@@ -352,6 +355,14 @@ impl Duel {
         }
     }
     pub fn set_lift(&mut self, who: FighterId, held: bool) {
+        if !held && self.fighters[who as usize].lift {
+            if let Some(g) = self
+                .grip(who, Hand::Left)
+                .or_else(|| self.grip(who, Hand::Right))
+            {
+                self.throw_if_ready(who, g.target);
+            }
+        }
         self.fighters[who as usize].lift = held;
     }
     pub fn set_hand(&mut self, who: FighterId, hand: Hand, held: bool) {
@@ -373,10 +384,25 @@ impl Duel {
             self.next_attack += 1;
         } else if !held {
             action.release();
+            let grip = self.grip(who, hand);
             self.grips.release(&mut self.world, who, hand);
+            if let Some(g) = grip {
+                let other = if hand == Hand::Left {
+                    Hand::Right
+                } else {
+                    Hand::Left
+                };
+                if self
+                    .grip(who, other)
+                    .is_none_or(|held| held.target != g.target)
+                {
+                    self.throw_if_ready(who, g.target);
+                }
+            }
         }
     }
     pub fn clear_hands(&mut self, who: FighterId) {
+        self.fighters[who as usize].carry = Default::default();
         self.drop_grips(who);
         for action in &mut self.fighters[who as usize].hands {
             action.clear();
@@ -491,6 +517,7 @@ impl Duel {
         }
         let low = self.floor_targets(slot);
         self.fighters[slot].beast.stoop = low.iter().any(Option::is_some);
+        self.prepare_throw(slot);
         let commands =
             [Hand::Left, Hand::Right].map(|h| self.arm_command(slot, h, low[h as usize]));
         let holding = [Hand::Left, Hand::Right]
@@ -503,7 +530,9 @@ impl Duel {
             1.0
         };
         f.beast.arms = commands;
-        f.beast.pitch = f.active_move.map_or(0., moves::Move::pitch);
+        f.beast.pitch = f
+            .active_move
+            .map_or(-0.24 * f.carry.windup(), moves::Move::pitch);
         let mut direction = f.direction;
         // A planted reach gets one short approach, never an endless walk
         // toward an unreachable target. A new movement input takes precedence.
@@ -638,7 +667,10 @@ impl Duel {
             }
             HandPhase::Idle | HandPhase::Reach | HandPhase::Gripping if f.lift && low.is_none() => {
                 ArmCommand {
-                    reach: Some((up + forward * 0.55 + right * 0.08).normalize()),
+                    reach: Some(
+                        (up + forward * (0.55 - 0.55 * f.carry.windup()) + right * 0.08)
+                            .normalize(),
+                    ),
                     bend: 0.18,
                     strength: self.brawl.hands.reach_strength,
                     snap: 1.,
@@ -673,6 +705,7 @@ impl Duel {
                 // K.O. mechanic: limp, no actions).
                 Consciousness::KnockedOut => {
                     f.active_move = None;
+                    f.carry = Default::default();
                     f.beast.go_limp(&mut self.world);
                     for hand in [Hand::Left, Hand::Right] {
                         self.grips

@@ -16,7 +16,7 @@ export function bindRemoteControls(canvas: HTMLCanvasElement, feed: MatchFeed, c
   let actionSendUntil = -Infinity;
   const playing = () => feed.latest?.phase === 1 && feed.latest.fighters[feed.own!]!.consciousness !== 3;
   const button = (name: Parameters<InputSampler['setButton']>[0], down: boolean) => {
-    try { feed.inputs.setButton(name, down); } catch { feed.inputs.neutralize(); }
+    try { feed.inputs.setButton(name, down); } catch { feed.inputs.neutralize(feed.jelly); }
   };
   const press = (name: 'jump' | 'leftHand' | 'rightHand' | 'headbutt' | 'kick', held: boolean) => {
     button(name,held);
@@ -46,7 +46,7 @@ export function bindRemoteControls(canvas: HTMLCanvasElement, feed: MatchFeed, c
   const neutralize = () => {
     actionSendUntil = -Infinity;
     movement.clear();
-    feed.inputs.neutralize();
+    feed.inputs.neutralize(feed.jelly);
     if (active && playing()) transmit();
     active = false;
   };

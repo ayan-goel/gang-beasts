@@ -5,6 +5,13 @@ use brawler_protocol::{Button, InputFrame};
 pub(crate) fn apply(game: &mut RoomGame, id: FighterId, frame: InputFrame) {
     game.set_input(id, frame.direction(), frame.held & Button::Run as u16 != 0)
         .expect("decoded axes have finite magnitude");
+    // Jelly sends a neutral heartbeat without release edges on focus loss.
+    // Clear the joints first so an interrupted lift cannot become a throw.
+    if let RoomGame::Jelly(duel) = game {
+        if duel.lift_held(id) && frame.held | frame.pressed | frame.released == 0 {
+            duel.clear_hands(id);
+        }
+    }
     game.set_lift(id, frame.held & Button::Lift as u16 != 0);
     apply_button(frame, Button::Kick, |down| game.set_kick(id, down));
     apply_button(frame, Button::Headbutt, |down| game.set_headbutt(id, down));

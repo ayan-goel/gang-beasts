@@ -40,3 +40,11 @@ it('bounds a burst and recovers with a neutral record', () => {
   expect(recovered).toHaveLength(1);
   expect(recovered[0]!.slice(10)).toEqual(Uint8Array.of(0, 0, 0, 0, 0, 0, buttons.lift, 0));
 });
+
+it('cancels a hosted Jelly lift without synthesizing a throw on blur',()=>{
+  const input=new InputSampler();
+  for(const button of ['leftHand','rightHand','lift'] as const)input.setButton(button,true);
+  input.sample(1);
+  input.neutralize(true);
+  expect([...input.sample(2)[0]!.slice(10)]).toEqual([0,0,0,0,0,0,0,0]);
+});
