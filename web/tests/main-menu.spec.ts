@@ -5,7 +5,7 @@ test('direct game URLs reach their screens with or without a trailing slash', as
   for (const [path, title] of [
     ['/melee', 'Jelly Melee · Local match'],
     ['/play', 'gang bbeasts · Local multiplayer'],
-    ['/rooms', 'Private rooms · gang bbeasts'],
+    ['/rooms', 'Private rooms · Jelly Melee'],
     ['/playground', 'gang bbeasts · Playground'],
   ]) {
     for (const suffix of ['', '/', '/index.html']) {
