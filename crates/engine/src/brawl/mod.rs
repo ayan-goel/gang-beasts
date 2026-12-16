@@ -29,6 +29,7 @@ pub(crate) struct Fighter {
     direction: [f32; 2],
     run: bool,
     jump: bool,
+    jump_pressed: bool,
     kick: bool,
     headbutt: bool,
     lift: bool,
@@ -118,6 +119,7 @@ impl Duel {
                 direction: [0.0; 2],
                 run: false,
                 jump: false,
+                jump_pressed: false,
                 kick: false,
                 headbutt: false,
                 lift: false,
@@ -268,13 +270,19 @@ impl Duel {
         self.fighters[who as usize]
             .vitals
             .wake_input(WakeButton::Jump, held);
-        self.fighters[who as usize].jump = held;
+        // Keyboard down and up may arrive between fixed steps. Keep the edge
+        // until one live step consumes it, even if the key is already up.
+        let active = self.accepts_input(who);
+        let f = &mut self.fighters[who as usize];
+        f.jump_pressed |= active && held && !f.jump;
+        f.jump = held;
     }
     pub fn clear_jump(&mut self, who: FighterId) {
         self.fighters[who as usize]
             .vitals
             .cancel_wake_input(WakeButton::Jump);
         self.fighters[who as usize].jump = false;
+        self.fighters[who as usize].jump_pressed = false;
     }
     pub fn set_kick(&mut self, who: FighterId, held: bool) {
         self.fighters[who as usize].kick = held;
@@ -404,7 +412,7 @@ impl Duel {
             BeastInput {
                 direction: f.direction,
                 run: f.run,
-                jump: f.jump,
+                jump: std::mem::take(&mut f.jump_pressed) || f.jump,
             }
         } else {
             BeastInput::default()
@@ -499,16 +507,12 @@ impl Duel {
     }
 
     fn advance_vitals(&mut self, damage: [f32; 8]) {
-        for slot in 0..self.fighters.len() {
-            if self.fighters[slot].eliminated {
+        for (slot, (f, amount)) in self.fighters.iter_mut().zip(damage).enumerate() {
+            if f.eliminated {
                 continue;
             }
-            let tick = self.tick;
-            let change = self.fighters[slot]
-                .vitals
-                .advance(tick, damage[slot], &self.health_rules);
+            let change = f.vitals.advance(self.tick, amount, &self.health_rules);
             let Some(phase) = change else { continue };
-            let f = &mut self.fighters[slot];
             match phase {
                 // Knocked out: no muscle at all and every grip released (wiki
                 // K.O. mechanic: limp, no actions).

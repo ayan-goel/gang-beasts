@@ -10,6 +10,7 @@ pub struct HandAction {
     pub held: bool,
     pub phase: HandPhase,
     ticks: u16,
+    held_ticks: u16,
     pub attack_id: u64,
     last_strike: Option<u64>,
     pressed_at: u64,
@@ -54,6 +55,7 @@ impl HandAction {
 
     pub fn release(&mut self) {
         self.held = false;
+        self.held_ticks = 0;
         if matches!(self.phase, HandPhase::Reach | HandPhase::Gripping) {
             self.phase = HandPhase::Idle;
             self.ticks = 0;
@@ -72,8 +74,15 @@ impl HandAction {
     pub fn advance(&mut self, tuning: &HandTuning) {
         self.just_started = false;
         self.ticks = self.ticks.saturating_add(1);
+        if self.held {
+            self.held_ticks = self.held_ticks.saturating_add(1);
+        }
         let next = match self.phase {
-            HandPhase::WindUp if self.held && self.ticks >= tuning.hold_ticks => {
+            // A second press can start during the outgoing strike. Preserve that
+            // hold across recovery without generating a second hit or a new ID.
+            HandPhase::WindUp | HandPhase::Recovery | HandPhase::Idle
+                if self.held_ticks >= tuning.hold_ticks =>
+            {
                 Some(HandPhase::Reach)
             }
             HandPhase::WindUp if !self.held && self.ticks >= tuning.windup_ticks => {
@@ -164,5 +173,25 @@ mod tests {
         h.press(200, 3, &t);
         assert!(mashed < 0.8, "mashed punch kept {mashed}");
         assert!((h.power - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_second_press_during_a_punch_can_be_held_for_a_grab() {
+        let t = tuning();
+        let mut h = HandAction::default();
+        h.press(0, 1, &t);
+        h.release();
+        for _ in 0..t.windup_ticks {
+            h.advance(&t);
+        }
+        assert!(h.striking());
+        h.press(t.windup_ticks.into(), 2, &t);
+        for _ in 0..60 {
+            h.advance(&t);
+        }
+        assert_eq!(h.phase, HandPhase::Reach);
+        assert_eq!(h.attack_id, 1);
+        h.release();
+        assert_eq!(h.phase, HandPhase::Idle);
     }
 }

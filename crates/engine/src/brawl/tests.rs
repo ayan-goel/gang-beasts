@@ -237,3 +237,18 @@ fn arena_counts_only_a_ring_out_and_preserves_the_winner() {
         crate::MeleePhase::Countdown
     );
 }
+
+#[test]
+fn short_jump_taps_survive_between_ticks_unless_focus_is_lost() {
+    for cancel in [true, false] {
+        let mut game = duel();
+        run(&mut game, 30);
+        game.set_jump(A, true);
+        game.set_jump(A, false);
+        if cancel {
+            game.clear_jump(A);
+        }
+        run(&mut game, 10);
+        assert_eq!(game.stance(A) == Stance::Airborne, !cancel);
+    }
+}
