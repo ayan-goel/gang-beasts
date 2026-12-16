@@ -1,7 +1,8 @@
-use brawler_engine::{Duel, FighterId, Hand};
+use crate::RoomGame;
+use brawler_engine::{FighterId, Hand};
 use brawler_protocol::{Button, InputFrame};
 
-pub(crate) fn apply(game: &mut Duel, id: FighterId, frame: InputFrame) {
+pub(crate) fn apply(game: &mut RoomGame, id: FighterId, frame: InputFrame) {
     game.set_input(id, frame.direction(), frame.held & Button::Run as u16 != 0)
         .expect("decoded axes have finite magnitude");
     game.set_lift(id, frame.held & Button::Lift as u16 != 0);
@@ -27,7 +28,7 @@ fn apply_button(frame: InputFrame, button: Button, mut set: impl FnMut(bool)) {
     }
 }
 
-pub(crate) fn neutralize(game: &mut Duel, id: FighterId) {
+pub(crate) fn neutralize(game: &mut RoomGame, id: FighterId) {
     game.clear_hands(id);
     game.clear_jump(id);
     game.clear_kick(id);

@@ -1,3 +1,4 @@
+use crate::RoomGame;
 use crate::{
     SubmitError, controls,
     inbox::{Inbox, STALE_TICKS},
@@ -5,7 +6,7 @@ use crate::{
 use brawler_engine::{CharacterError, Duel, FighterId, MeleePhase, MeleeState, PhysicsConfig};
 
 pub struct Room {
-    game: Duel,
+    game: RoomGame,
     tick: u64,
     match_serial: u32,
     inboxes: Vec<Inbox>,
@@ -36,6 +37,21 @@ impl Room {
     }
 
     fn from_game(game: Duel, count: usize, match_serial: u32) -> Self {
+        Self::from_simulation(RoomGame::Classic(Box::new(game)), count, match_serial)
+    }
+
+    pub fn jelly(count: usize, seed: u32, wins: u8) -> Result<Self, CharacterError> {
+        let epoch = (u64::from(seed) << 32) | 1;
+        let game =
+            brawler_engine::RollingDuel::tour_match(PhysicsConfig::default(), count, epoch, wins)?;
+        Ok(Self::from_simulation(
+            RoomGame::Jelly(Box::new(game)),
+            count,
+            seed,
+        ))
+    }
+
+    fn from_simulation(game: RoomGame, count: usize, match_serial: u32) -> Self {
         Self {
             game,
             tick: 0,
@@ -47,7 +63,7 @@ impl Room {
         }
     }
 
-    pub fn game(&self) -> &Duel {
+    pub fn game(&self) -> &RoomGame {
         &self.game
     }
     pub fn tick(&self) -> u64 {

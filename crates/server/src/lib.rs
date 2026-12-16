@@ -4,6 +4,8 @@ mod controls;
 mod inbox;
 mod lineup;
 mod room;
+mod simulation;
+pub use simulation::RoomGame;
 
 pub use inbox::SubmitError;
 pub use room::Room;

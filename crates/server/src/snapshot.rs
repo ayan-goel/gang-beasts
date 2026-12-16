@@ -1,5 +1,6 @@
 use crate::Room;
-use brawler_engine::{Consciousness, Duel, FighterId, Hand, HandPhase, MeleePhase};
+use crate::RoomGame;
+use brawler_engine::{Consciousness, FighterId, Hand, HandPhase, MeleePhase};
 use brawler_protocol::snapshot::{
     ARENA_BASE, BodyPose, FighterState, SharedSnapshot, Snapshot, SnapshotError, limb_id,
 };
@@ -94,7 +95,7 @@ impl Room {
     }
 }
 
-fn fighter(game: &Duel, id: FighterId, score: u8) -> FighterState {
+fn fighter(game: &RoomGame, id: FighterId, score: u8) -> FighterState {
     let vitals = game.vitals(id);
     let hands = [Hand::Left, Hand::Right];
     FighterState {
