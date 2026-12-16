@@ -16,8 +16,19 @@ pub(super) fn welcome(players: &[Participant], fighter: Option<FighterId>) -> Ve
     } else {
         vec![26, 1, own, players.len() as u8]
     };
+    // Version 1 clients still see their original colour IDs. The Jelly
+    // assignment is versioned so reconnects always select the same renderer.
+    let jelly = players[0].jelly.is_some();
+    if jelly {
+        bytes[1] = 2;
+    }
     for p in players {
-        bytes.extend([p.slot, p.color, p.name.len() as u8]);
+        let style = if jelly {
+            p.color | (p.outfit << 3)
+        } else {
+            p.color
+        };
+        bytes.extend([p.slot, style, p.name.len() as u8]);
         bytes.extend(p.name.bytes());
     }
     bytes
@@ -69,7 +80,11 @@ pub(super) async fn start(state: &Admission, code: &str, owner: Connection) -> R
     let lineup = Arc::new(Mutex::new(Lineup::new(ticket.clone())));
     let worker_lineup = lineup.clone();
     // Each private series gets an independent shuffle. Zero is reserved for Skyline fixtures.
-    let seed = series_seed()?;
+    let entropy = series_seed()?;
+    let seed = match ticket[0].jelly {
+        Some(stage) => (entropy & !15).max(16) | u32::from(stage),
+        None => entropy,
+    };
     let client = tokio::task::spawn_blocking(move || pool.open_hosted(seed, wins, worker_lineup))
         .await
         .map_err(|_| 2u8)?
@@ -105,6 +120,8 @@ mod tests {
             .create(
                 [0; 32],
                 Create {
+                    stage: None,
+                    outfit: None,
                     request_id: "c".repeat(32),
                     name: "A".into(),
                     capacity: 8,
@@ -122,6 +139,7 @@ mod tests {
                 [slot; 32],
                 &code,
                 Join {
+                    outfit: None,
                     name: char::from(b'A' + slot).to_string(),
                     color: Some(7 - slot),
                 },
@@ -142,5 +160,50 @@ mod tests {
         let spectator = welcome(&players, None);
         assert_eq!(spectator[2], 255);
         assert_eq!(spectator[3..], expected[3..]);
+    }
+}
+
+#[cfg(test)]
+mod jelly_tests {
+    use super::*;
+    use crate::admission::types::{Create, Join};
+    use std::time::Instant;
+
+    #[test]
+    fn jelly_admission_validates_the_stage_and_preserves_the_wardrobe() {
+        let mut dir = Directory::default();
+        for slot in 0..2 {
+            dir.sessions.0.insert([slot; 32], Instant::now());
+        }
+        let create = |stage| Create {
+            request_id: "1".repeat(32),
+            name: "Coral".into(),
+            capacity: 2,
+            wins: 3,
+            color: Some(3),
+            stage: Some(stage),
+            outfit: Some(23),
+        };
+        assert!(dir.create([0; 32], create(11)).is_err());
+        let (_, seat) = dir.create([0; 32], create(6)).ok().unwrap();
+        let code = seat.code;
+        let guest = |look| Join {
+            name: "Blue".into(),
+            color: Some(2),
+            outfit: Some(look),
+        };
+        assert!(dir.join([1; 32], &code, guest(24)).is_err());
+        dir.join([1; 32], &code, guest(7)).ok().unwrap();
+        let host = dir.connect(&code, [0; 32]).unwrap();
+        let other = dir.connect(&code, [1; 32]).unwrap();
+        for c in [host, other] {
+            dir.live_state(&code, c, Some(true)).unwrap();
+        }
+        let players = dir.starters(&code, host).unwrap();
+        assert_eq!(players[0].jelly, Some(6));
+        let packet = welcome(&players, Some(FighterId::First));
+        assert_eq!(packet[1], 2);
+        assert_eq!(packet[4], 23 * 8 + 3);
+        assert_eq!(packet[12], 7 * 8 + 2);
     }
 }

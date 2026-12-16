@@ -16,6 +16,8 @@ fn only_the_current_generation_starts_grace_and_exact_expiry_releases_the_host_s
         .create(
             host,
             Create {
+                stage: None,
+                outfit: None,
                 request_id: "e".repeat(32),
                 name: "Host".into(),
                 color: None,
@@ -31,6 +33,7 @@ fn only_the_current_generation_starts_grace_and_exact_expiry_releases_the_host_s
             guest,
             &code,
             Join {
+                outfit: None,
                 name: "Guest".into(),
                 color: None,
             },
@@ -92,6 +95,8 @@ async fn maintenance_releases_an_abandoned_worker_and_retires_the_empty_room_wit
             .create(
                 [0; 32],
                 Create {
+                    stage: None,
+                    outfit: None,
                     request_id: "d".repeat(32),
                     name: "A".into(),
                     color: None,
@@ -105,6 +110,7 @@ async fn maintenance_releases_an_abandoned_worker_and_retires_the_empty_room_wit
             [1; 32],
             &seat.code,
             Join {
+                outfit: None,
                 name: "B".into(),
                 color: None,
             },

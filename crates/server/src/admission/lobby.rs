@@ -16,6 +16,8 @@ pub(super) struct Member {
     color: u8,
 }
 pub(super) struct Lobby {
+    pub stage: Option<u8>,
+    pub outfits: [u8; 8],
     pub game: Option<std::sync::Arc<super::matches::Match>>,
     pub code: String,
     pub request: String,
@@ -55,6 +57,8 @@ impl Lobby {
         });
         Self {
             game: None,
+            stage: None,
+            outfits: [0; 8],
             code,
             request,
             creator: session,
@@ -85,6 +89,7 @@ impl Lobby {
             .map(|seat| seat.color)
             .collect();
         PublicRoom {
+            stage: self.stage,
             code: self.code.clone(),
             phase: if self.game.is_some() {
                 "match"
@@ -162,6 +167,8 @@ impl Lobby {
     pub fn participant(&self, slot: usize) -> Option<crate::lineup::Participant> {
         let member = self.members.get(slot)?.as_ref()?;
         Some(crate::lineup::Participant {
+            jelly: self.stage,
+            outfit: self.outfits[slot],
             member: member.identity?,
             generation: member.generation?,
             slot: slot as u8,

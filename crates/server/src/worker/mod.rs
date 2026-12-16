@@ -32,7 +32,13 @@ struct Job {
 }
 
 fn run(job: &Job, stop: &AtomicBool, overloaded: &AtomicBool) -> Result<(), DispatchError> {
-    let mut room = if job.lineup.is_some() {
+    let jelly = job
+        .lineup
+        .as_ref()
+        .is_some_and(|lineup| lineup.lock().unwrap().active[0].jelly.is_some());
+    let mut room = if jelly {
+        Room::jelly(job.count, job.match_serial, job.wins)
+    } else if job.lineup.is_some() {
         Room::tour(job.count, job.match_serial, job.wins)
     } else {
         Room::skyline_in_match(job.count, job.match_serial)

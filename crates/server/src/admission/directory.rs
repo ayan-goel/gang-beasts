@@ -78,7 +78,13 @@ impl Directory {
     }
     pub fn create(&mut self, session: SessionId, req: Create) -> Result<(StatusCode, Seat), Fault> {
         let name = player(&req.name, req.color)?;
-        if !(2..=8).contains(&req.capacity)
+        // Stage zero is shuffled. The assignment packs each validated outfit
+        // into the high five bits of the colour byte in Jelly rooms only.
+        if req
+            .stage
+            .is_some_and(|s| s as usize > brawler_engine::JELLY_STAGES.len())
+            || req.outfit.is_some_and(|n| n >= 24)
+            || !(2..=8).contains(&req.capacity)
             || !matches!(req.wins, 3 | 5 | 7)
             || req.request_id.len() != 32
             || !req.request_id.bytes().all(|b| b.is_ascii_hexdigit())
@@ -95,6 +101,8 @@ impl Directory {
             if let Some(slot) = room.slot(session) {
                 if room.creator == session
                     && room.request == req.request_id
+                    && room.stage == req.stage
+                    && room.outfits[slot] == req.outfit.unwrap_or(0)
                     && room.same_request(req.capacity, req.wins, name, req.color)
                 {
                     return Ok((StatusCode::OK, room.seat(slot)));
@@ -114,7 +122,7 @@ impl Directory {
             if self.rooms.contains_key(&code) {
                 continue;
             }
-            let room = Lobby::new(
+            let mut room = Lobby::new(
                 code.clone(),
                 req.request_id,
                 session,
@@ -123,6 +131,8 @@ impl Directory {
                 name,
                 req.color,
             );
+            room.stage = req.stage;
+            room.outfits[0] = req.outfit.unwrap_or(0);
             let seat = room.seat(0);
             self.rooms.insert(code, room);
             return Ok((StatusCode::CREATED, seat));
@@ -139,10 +149,16 @@ impl Directory {
         {
             return Err(Fault::CONFLICT);
         }
-        self.rooms
-            .get_mut(code)
-            .ok_or(Fault::MISSING)?
-            .join(session, name, req.color)
+        if req.outfit.is_some_and(|v| v >= 24) {
+            return Err(Fault::INVALID);
+        }
+        let room = self.rooms.get_mut(code).ok_or(Fault::MISSING)?;
+        let returning = room.slot(session).is_some();
+        let seat = room.join(session, name, req.color)?;
+        if !returning {
+            room.outfits[seat.slot as usize] = req.outfit.unwrap_or(1);
+        }
+        Ok(seat)
     }
     pub fn last_completed(&self, session: SessionId) -> Option<String> {
         self.completed

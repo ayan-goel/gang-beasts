@@ -4,6 +4,8 @@ use std::sync::Arc;
 
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) struct Participant {
+    pub jelly: Option<u8>,
+    pub outfit: u8,
     pub member: u64,
     pub generation: u64,
     pub slot: u8,
@@ -76,6 +78,8 @@ mod tests {
 
     fn player(slot: u8, member: u64, generation: u64) -> Participant {
         Participant {
+            jelly: None,
+            outfit: 0,
             slot,
             member,
             generation,

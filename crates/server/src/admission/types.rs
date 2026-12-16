@@ -42,6 +42,8 @@ pub(super) struct Empty {}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub(super) struct Create {
+    pub stage: Option<u8>,
+    pub outfit: Option<u8>,
     pub request_id: String,
     pub name: String,
     pub color: Option<u8>,
@@ -60,6 +62,7 @@ fn default_capacity() -> u8 {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Join {
+    pub outfit: Option<u8>,
     pub name: String,
     pub color: Option<u8>,
 }
@@ -78,6 +81,8 @@ pub(super) fn player(name: &str, color: Option<u8>) -> Result<&str, Fault> {
 
 #[derive(Serialize)]
 pub(super) struct PublicRoom {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stage: Option<u8>,
     pub code: String,
     pub phase: &'static str,
     pub capacity: u8,

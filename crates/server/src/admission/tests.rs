@@ -32,6 +32,8 @@ fn idle_session_expires_host_moves_and_empty_lobby_retires() {
     let a = d.sessions.authenticate(&host, t).ok().unwrap();
     let b = d.sessions.authenticate(&next, t).ok().unwrap();
     let make = Create {
+        stage: None,
+        outfit: None,
         request_id: "a".repeat(32),
         name: "Coral".into(),
         color: None,
@@ -40,6 +42,7 @@ fn idle_session_expires_host_moves_and_empty_lobby_retires() {
     };
     let (_, seat) = d.create(a, make).ok().unwrap();
     let join = || Join {
+        outfit: None,
         name: "Blue".into(),
         color: None,
     };
@@ -88,6 +91,8 @@ fn replacing_a_connection_or_reusing_a_seat_fences_late_messages_and_disconnects
         .create(
             a,
             Create {
+                stage: None,
+                outfit: None,
                 request_id: "a".repeat(32),
                 name: "Coral".into(),
                 color: None,
@@ -112,6 +117,7 @@ fn replacing_a_connection_or_reusing_a_seat_fences_late_messages_and_disconnects
         b,
         code,
         Join {
+            outfit: None,
             name: "Blue".into(),
             color: None,
         },
@@ -153,6 +159,8 @@ async fn only_a_ready_host_can_allocate_one_worker_for_the_current_roster() {
             .create(
                 a,
                 Create {
+                    stage: None,
+                    outfit: None,
                     request_id: "b".repeat(32),
                     name: "Mint".into(),
                     color: None,
@@ -167,6 +175,7 @@ async fn only_a_ready_host_can_allocate_one_worker_for_the_current_roster() {
                 b,
                 &seat.code,
                 Join {
+                    outfit: None,
                     name: "Gold".into(),
                     color: None,
                 },
