@@ -33,7 +33,13 @@ test('two first-party sessions play through direct sockets on a separate site', 
       ]));
     }
     await friend.bringToFront();
-    await friend.getByLabel('Online Skyline arena').locator('canvas').focus();
+    // Production shuffles the tour. Both players must see the same opening
+    // stage before we drive Gold off the edge, even when Skyline comes later.
+    const arena = await friend.getByLabel('Arena', {exact:true}).innerText();
+    expect(arena.trim()).not.toBe('');
+    await expect(page.getByLabel('Arena', {exact:true})).toHaveText(arena);
+    await expect(friend.getByLabel('Round number')).toHaveText('Round 1');
+    await friend.getByRole('region', {name:'Online ' + arena + ' arena', exact:true}).locator('canvas').focus();
     await friend.keyboard.down('ShiftLeft');
     await friend.keyboard.down('KeyD');
     await expect(friend.getByLabel('Mint score')).toHaveText('1', {timeout: 20000});
