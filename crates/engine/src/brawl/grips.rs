@@ -65,7 +65,11 @@ impl Duel {
     pub(super) fn assist_lifts(&mut self) {
         let tuning = &self.lift_tuning;
         for (slot, f) in self.fighters.iter().enumerate() {
-            if !f.lift || !f.can_reach() || !f.beast.grounded || f.beast.stance != Stance::Standing
+            if !f.lift
+                || f.beast.stoop
+                || !f.can_reach()
+                || !f.beast.grounded
+                || f.beast.stance != Stance::Standing
             {
                 continue;
             }

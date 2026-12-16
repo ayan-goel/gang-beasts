@@ -93,34 +93,39 @@ fn floor_pickups_work_from_the_head_feet_and_both_flanks() {
     use std::f32::consts::{FRAC_PI_2, PI};
     for angle in [0., FRAC_PI_2, PI, -FRAC_PI_2] {
         for roll in [0., PI] {
-            let mut g = fallen(angle, roll);
-            for hand in [Hand::Left, Hand::Right] {
-                g.set_hand(A, hand, true);
-            }
-            let mut count = 0;
-            for _ in 0..60 {
-                g.step();
-                count = [Hand::Left, Hand::Right]
-                    .into_iter()
-                    .filter(|&h| g.grip(A, h).is_some())
-                    .count();
-                if count == 2 {
-                    break;
+            for early_lift in [true, false] {
+                let mut g = fallen(angle, roll);
+                if early_lift {
+                    g.set_lift(A, true);
                 }
-            }
-            g.set_lift(A, true);
-            let mut peak = 0.0f32;
-            for _ in 0..80 {
-                g.step();
-                if g.grip(A, Hand::Left).is_some() || g.grip(A, Hand::Right).is_some() {
-                    peak = peak.max(g.fighters[1].beast.center_of_mass(&g.world).y);
+                for hand in [Hand::Left, Hand::Right] {
+                    g.set_hand(A, hand, true);
                 }
-            }
-            if count != 2 || peak < 0.78 || !g.fighters[0].beast.is_upright() {
-                failures.push(format!(
-                    "{angle:.2}/{roll:.2} count {count} peak {peak:.2} stance {:?}",
+                let mut count = 0;
+                for _ in 0..60 {
+                    g.step();
+                    count = [Hand::Left, Hand::Right]
+                        .into_iter()
+                        .filter(|&h| g.grip(A, h).is_some())
+                        .count();
+                    if count == 2 {
+                        break;
+                    }
+                }
+                g.set_lift(A, true);
+                let mut peak = 0.0f32;
+                for _ in 0..80 {
+                    g.step();
+                    if g.grip(A, Hand::Left).is_some() || g.grip(A, Hand::Right).is_some() {
+                        peak = peak.max(g.fighters[1].beast.center_of_mass(&g.world).y);
+                    }
+                }
+                if count != 2 || peak < 0.78 || !g.fighters[0].beast.is_upright() {
+                    failures.push(format!(
+                    "{angle:.2}/{roll:.2} early {early_lift} count {count} peak {peak:.2} stance {:?}",
                     g.stance(A)
                 ));
+                }
             }
         }
     }

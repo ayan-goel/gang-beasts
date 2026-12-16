@@ -496,7 +496,11 @@ impl Duel {
             .iter()
             .any(|&hand| self.grip(FighterId::ALL[slot], hand).is_some());
         let f = &mut self.fighters[slot];
-        f.beast.tone = if holding && f.lift { 1.12 } else { 1.0 };
+        f.beast.tone = if holding && f.lift && !f.beast.stoop {
+            1.12
+        } else {
+            1.0
+        };
         f.beast.arms = commands;
         let mut direction = f.direction;
         // A planted reach gets one short approach, never an endless walk
@@ -630,16 +634,14 @@ impl Duel {
                     snap: 1.55,
                 }
             }
-            HandPhase::Idle | HandPhase::Reach | HandPhase::Gripping if f.lift => ArmCommand {
-                reach: Some((up + forward * 0.55 + right * 0.08).normalize()),
-                bend: 0.18,
-                strength: if action.phase == HandPhase::Gripping {
-                    0.62
-                } else {
-                    self.brawl.hands.reach_strength
-                },
-                snap: 1.,
-            },
+            HandPhase::Idle | HandPhase::Reach | HandPhase::Gripping if f.lift && low.is_none() => {
+                ArmCommand {
+                    reach: Some((up + forward * 0.55 + right * 0.08).normalize()),
+                    bend: 0.18,
+                    strength: self.brawl.hands.reach_strength,
+                    snap: 1.,
+                }
+            }
             HandPhase::Reach | HandPhase::Gripping if low.is_some() => ArmCommand {
                 reach: (low.unwrap() - shoulder).try_normalize(1e-4),
                 bend: 0.1,

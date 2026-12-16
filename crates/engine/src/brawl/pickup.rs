@@ -6,7 +6,12 @@ impl Duel {
     pub(super) fn floor_targets(&self, slot: usize) -> [Option<Point<Real>>; 2] {
         let f = &self.fighters[slot];
         let owner = FighterId::ALL[slot];
-        if f.lift
+        // Lift is often pressed together with both hands. Give any free
+        // palm one approach before switching from the floor to overhead.
+        let seeking = [Hand::Left, Hand::Right]
+            .into_iter()
+            .any(|hand| !self.grips.attached(owner, hand) && f.hands[hand as usize].approaching());
+        if (f.lift && !seeking)
             || f.jump
             || (!f.beast.grounded && !f.beast.stoop)
             || !f.beast.is_upright()
