@@ -19,3 +19,9 @@ Check [the footage and replay measurements](../../research/contact-review.md) fo
 ## Art
 
 Run the [Blender build](../art/README.md) to rebuild both body meshes, the Cycles normal maps and the wardrobe. The five new sets are in `tools/blender/fighter/valentines.py`. Fabric coordinates are evaluated in the bind pose in `web/src/rendering/relay/knit.ts`. Only character select applies the greeting poses. Captures come from the running game and exclude the source photograph.
+
+## A continuous keyboard exchange
+
+A single tap of Q connects. Coral then walks up with both hands held, crouches to grip Blue's foot and pelvis, and lifts. The opponent's hip rose from 0.19 to 1.06 m in 38 simulation ticks. The browser regression continues through release.
+
+![Headbutt, floor grab and lift in one round](pickup.png)

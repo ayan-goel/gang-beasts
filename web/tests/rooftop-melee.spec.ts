@@ -98,6 +98,25 @@ for (const [key,action] of [['KeyQ','headbutt'],['KeyJ','punch']] as const) {
     expect(after.players[1]!.health).toBeLessThan(before.players[1]!.health);
     expect(after.players[1]!.hips[0]!-before.players[1]!.hips[0]!).toBeGreaterThan(.1);
     expect(after.players[0]!.head[1]!).toBeGreaterThan(1.);
+    if(action==='headbutt') {
+      // Follow an actual knockout through the whole pickup. A preattached
+      // standing grip would miss the low reach and the opposite ankle hold.
+      expect(after.players[1]!.health).toBe(0);
+      await page.keyboard.down('KeyJ');
+      await page.keyboard.down('KeyK');
+      await page.keyboard.down('KeyD');
+      await advance(page,68);
+      await page.keyboard.up('KeyD');
+      const floor=await advance(page,14);
+      expect(floor.players[1]!.hips[1]!).toBeLessThan(.35);
+      expect(floor.players[0]!.grips.every(g=>g.region!==undefined)).toBe(true);
+      await page.keyboard.down('KeyE');
+      const carry=await advance(page,38);
+      expect(carry.players[1]!.hips[1]!).toBeGreaterThan(.8);
+      expect(carry.players[0]!.head[1]!).toBeGreaterThan(1.);
+      for(const key of ['KeyJ','KeyK','KeyE']) await page.keyboard.up(key);
+      expect((await advance(page,1)).players[0]!.grips).toEqual([{},{}]);
+    }
   });
 }
 
