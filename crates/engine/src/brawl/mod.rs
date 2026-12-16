@@ -576,11 +576,27 @@ impl Duel {
         let shoulder = chest * point![0.24 * side, 0.18, 0.0];
         // A latched palm is constrained by its joint. Let the arm fold as
         // the torso comes over the rim instead of fighting a forward reach.
-        if self.grips.lip_anchor(FighterId::ALL[slot], hand).is_some() {
+        let owner = FighterId::ALL[slot];
+        if self.grips.lip_anchor(owner, hand).is_some()
+            || self.grips.wall_anchor(owner, hand).is_some()
+        {
             return ArmCommand {
                 reach: Some(-up),
                 bend: 0.3,
                 strength: 0.1,
+                snap: 1.,
+            };
+        }
+        if f.jump
+            && action.phase == HandPhase::Reach
+            && [Hand::Left, Hand::Right]
+                .iter()
+                .any(|&h| self.grips.wall_anchor(owner, h).is_some())
+        {
+            return ArmCommand {
+                reach: Some((f.beast.forward() + up * 0.65).normalize()),
+                bend: 0.2,
+                strength: 1.,
                 snap: 1.,
             };
         }

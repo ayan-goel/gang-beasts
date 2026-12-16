@@ -143,6 +143,7 @@ impl Duel {
 pub(super) struct Pull {
     support: Option<RigidBodyHandle>,
     ticks: u16,
+    highest: Option<f32>,
 }
 
 impl Duel {
@@ -152,8 +153,21 @@ impl Duel {
         };
         for (slot, f) in self.fighters.iter_mut().enumerate() {
             let owner = FighterId::ALL[slot];
-            let anchors = [Hand::Left, Hand::Right].map(|h| self.grips.lip_anchor(owner, h));
-            let Some((id, body, anchor)) = anchors.into_iter().flatten().next() else {
+            let anchors = [Hand::Left, Hand::Right].map(|h| {
+                self.grips
+                    .lip_anchor(owner, h)
+                    .or_else(|| self.grips.wall_anchor(owner, h))
+            });
+            let Some((id, body, anchor)) =
+                anchors
+                    .into_iter()
+                    .flatten()
+                    .max_by(|(_, b, a), (_, d, c)| {
+                        (self.world.bodies[*b].position() * a)
+                            .y
+                            .total_cmp(&(self.world.bodies[*d].position() * c).y)
+                    })
+            else {
                 f.pull = Pull::default();
                 continue;
             };
@@ -161,7 +175,7 @@ impl Duel {
                 continue;
             }
             let movement = vector![f.direction[0], 0., f.direction[1]];
-            let Some(landing) = arena.landing(&self.world, id, anchor, movement, self.tick + 1)
+            let Some(mut landing) = arena.landing(&self.world, id, anchor, movement, self.tick + 1)
             else {
                 continue;
             };
@@ -183,20 +197,36 @@ impl Duel {
                 continue;
             }
             let tuning = self.grips.mantle_tuning();
+            // A new hold on a moving wall must gain height in local coordinates.
+            // Reset the pull timer on progress while preserving fatigue.
+            if f.pull.highest.is_none_or(|y| anchor.y > y + 0.10) {
+                f.pull.highest = Some(anchor.y);
+                f.pull.ticks = 0;
+            }
             if f.pull.ticks >= tuning.maximum_ticks || !self.grips.spend_pull(owner) {
                 continue;
             }
             f.pull.ticks += 1;
+            // A wall hold can raise the hips only as far as that contact.
+            // Reaching higher requires a free hand to make a new physical grip.
+            let palm = self.world.bodies[body].position() * anchor;
+            let below = palm.y < landing.edge.y - 0.12;
             // Once the hips are level with the rim the wrists cannot reach any
             // lower. Push off before releasing so the support ball clears the lip.
-            if height >= 0.0 && depth > -0.45 {
+            let wall = [Hand::Left, Hand::Right].iter().any(|&h| {
+                self.grips
+                    .wall_anchor(owner, h)
+                    .is_some_and(|(_, b, _)| b == body)
+            });
+            if !below && height >= 0.0 && depth > -0.45 {
                 let relative = f.beast.velocity(&self.world)
                     - self.world.bodies[body].velocity_at_point(&landing.edge);
                 let rise =
                     (tuning.spring_speed_m_s - relative.y).clamp(0., tuning.spring_speed_m_s);
                 let inward =
                     (tuning.speed_m_s - relative.dot(&landing.inward)).clamp(0., tuning.speed_m_s);
-                let velocity = Vector::y() * rise + landing.inward * inward;
+                let velocity =
+                    Vector::y() * (rise + if wall { 0.75 } else { 0. }) + landing.inward * inward;
                 for &part in &own {
                     let rb = &mut self.world.bodies[part];
                     rb.apply_impulse(velocity * rb.mass(), true);
@@ -218,6 +248,26 @@ impl Duel {
             } else {
                 tuning.one_hand_force_n
             };
+            if below {
+                for hand in [Hand::Left, Hand::Right] {
+                    if anchors[hand as usize].is_some()
+                        || f.hands[hand as usize].phase != HandPhase::Reach
+                    {
+                        continue;
+                    }
+                    let wrist = f.beast.part(hand.body());
+                    let rb = &self.world.bodies[wrist];
+                    let point = *rb.center_of_mass();
+                    let depth = (palm - point).dot(&landing.inward);
+                    let height = (palm.y + 0.49).min(landing.edge.y) - point.y;
+                    let delta = landing.inward * (depth - 0.06) + Vector::y() * height;
+                    let impulse = (delta * 480. - rb.linvel() * 12.).cap_magnitude(cap * 0.4)
+                        * crate::TICK_SECONDS;
+                    self.world.bodies[wrist].apply_impulse(impulse, true);
+                    self.world.bodies[f.beast.part(BodyPart::Chest)].apply_impulse(-impulse, true);
+                }
+                landing.edge.y = palm.y - 0.61;
+            }
             crate::character::mantle_drive::drive(
                 &mut self.world,
                 &f.beast.body.parts,

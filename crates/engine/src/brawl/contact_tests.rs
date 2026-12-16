@@ -144,3 +144,56 @@ fn a_running_miss_leaves_the_attacker_on_foot() {
     }
     assert_eq!(g.vitals(A).health, 100.);
 }
+#[test]
+fn jump_and_alternating_real_wall_contacts_allow_a_high_climb() {
+    let mut map = crate::MapDefinition::skyline().unwrap();
+    map.spawns[0].position = [0., 0., 0.5];
+    map.spawns[0].yaw = 0.;
+    map.objects[1].center = [0., 1.2, -2.2];
+    map.objects[1].half = [2., 1.2, 2.];
+    let mut g = Duel::on_map(PhysicsConfig::default(), 2, Some(map), None).unwrap();
+    run(&mut g, 60);
+    g.set_hand(A, Hand::Left, true);
+    g.set_input(A, [0., -1.], false).unwrap();
+    for _ in 0..60 {
+        g.step();
+        if g.grips.wall_anchor(A, Hand::Left).is_some() {
+            break;
+        }
+    }
+    assert!(g.grips.wall_anchor(A, Hand::Left).is_some());
+    g.set_input(A, [0., 0.], false).unwrap();
+    g.set_jump(A, true);
+    run(&mut g, 42);
+    let hips = |g: &Duel| g.fighters[0].beast.position(&g.world, BodyPart::Pelvis);
+    assert!(hips(&g).y < 1.65, "one static hold climbed a wall");
+    for hand in [
+        Hand::Right,
+        Hand::Left,
+        Hand::Right,
+        Hand::Left,
+        Hand::Right,
+    ] {
+        g.set_hand(A, hand, true);
+        run(&mut g, 44);
+        if hips(&g).y > 2.4 {
+            break;
+        }
+        let other = if hand == Hand::Right {
+            Hand::Left
+        } else {
+            Hand::Right
+        };
+        if g.arena_grip(A, hand).is_some() {
+            g.set_hand(A, other, false);
+        }
+    }
+    g.set_jump(A, false);
+    run(&mut g, 75);
+    assert_eq!(g.stance(A), Stance::Standing);
+    assert!(
+        hips(&g).y > 2.8 && hips(&g).z < -0.35,
+        "final hips {:?}",
+        hips(&g)
+    );
+}
