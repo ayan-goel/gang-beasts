@@ -4,6 +4,8 @@ mod arena;
 // The beast controller lands before the melee layer that drives it.
 #[allow(dead_code)]
 pub(crate) mod beast;
+#[allow(dead_code)]
+pub(crate) mod brawl;
 pub use arena::{ArenaBodyState, ArenaKind, FallState, MapDefinition, SkylineEvent};
 mod character;
 mod combat;

@@ -1,0 +1,239 @@
+//! Native acceptance for melee on beast bodies.
+
+use super::*;
+
+fn duel() -> Duel {
+    Duel::new(PhysicsConfig::from_json(include_str!("../../../../config/physics.json")).unwrap())
+        .unwrap()
+}
+
+const A: FighterId = FighterId::First;
+const B: FighterId = FighterId::Second;
+
+fn run(game: &mut Duel, ticks: u32) {
+    for _ in 0..ticks {
+        game.step();
+    }
+}
+
+fn tap(game: &mut Duel, who: FighterId, hand: Hand) {
+    game.set_hand(who, hand, true);
+    game.step();
+    game.set_hand(who, hand, false);
+}
+
+#[test]
+fn facing_pair_stands_quietly_without_damage() {
+    let mut game = duel();
+    run(&mut game, 300);
+    for id in [A, B] {
+        assert_eq!(game.stance(id), Stance::Standing);
+        assert_eq!(game.vitals(id).health, 100.0, "idle contact damaged {id:?}");
+    }
+}
+
+#[test]
+fn a_tapped_punch_lands_and_rocks_the_target() {
+    let mut game = duel();
+    run(&mut game, 60);
+    let head = game.fighters[1].beast.position(&game.world, BodyPart::Head);
+    tap(&mut game, A, Hand::Left);
+    let mut landed = None;
+    let mut sway = 0.0f32;
+    for _ in 0..40 {
+        game.step();
+        if landed.is_none() {
+            landed = game.hits().first().copied();
+        }
+        let now = game.fighters[1].beast.position(&game.world, BodyPart::Head);
+        sway = sway.max((now - head).xz().norm());
+    }
+    let hit = landed.expect("the punch should land");
+    println!(
+        "punch hit {:?} damage {:.1} sway {:.2}",
+        hit.region, hit.damage, sway
+    );
+    assert_eq!(hit.defender, B);
+    assert!(
+        matches!(hit.region, BodyPart::Head | BodyPart::Chest),
+        "landed on {:?}",
+        hit.region
+    );
+    assert!(
+        game.vitals(B).health < 97.0,
+        "health {}",
+        game.vitals(B).health
+    );
+    assert!(sway > 0.05, "the head should rock back, moved {sway}");
+}
+
+#[test]
+fn spaced_punches_knock_out_then_the_beast_gets_up() {
+    let mut game = duel();
+    run(&mut game, 60);
+    let mut knocked_at = None;
+    for round in 0..14 {
+        // Pursue the opponent after each hit. Walking straight ahead eventually
+        // puts the opponent behind the attacker and turns this into a miss test.
+        let to = game.fighters[1]
+            .beast
+            .position(&game.world, BodyPart::Chest)
+            - game.fighters[0]
+                .beast
+                .position(&game.world, BodyPart::Chest);
+        let axis = to.xz().normalize() * if to.xz().norm() > 0.66 { 0.55 } else { 0.22 };
+        game.set_input(A, [axis.x, axis.y], false).unwrap();
+        tap(
+            &mut game,
+            A,
+            if round % 2 == 0 {
+                Hand::Left
+            } else {
+                Hand::Right
+            },
+        );
+        run(&mut game, 12);
+        game.set_input(A, [0.0, 0.0], false).unwrap();
+        run(&mut game, 24);
+        if game.vitals(B).phase == Consciousness::KnockedOut {
+            knocked_at = Some(game.tick());
+            break;
+        }
+    }
+    let knocked = knocked_at.expect("a string of punches should knock the target out");
+    assert_eq!(game.stance(B), Stance::Limp);
+    run(&mut game, 120);
+    let down = game.fighters[1]
+        .beast
+        .position(&game.world, BodyPart::Pelvis)
+        .y;
+    assert!(
+        down < 0.4,
+        "knocked-out beast should lie down, pelvis {down}"
+    );
+    let mut woke = None;
+    for _ in 0..600 {
+        game.step();
+        if game.stance(B) == Stance::Standing {
+            woke = Some(game.tick());
+            break;
+        }
+    }
+    let woke = woke.expect("the beast should get up after its knockout");
+    println!("knocked out at {knocked}, standing at {woke}");
+}
+
+#[test]
+fn mashing_deals_less_than_spacing() {
+    let total = |gap: u32| {
+        let mut game = duel();
+        run(&mut game, 60);
+        for i in 0..4 {
+            tap(
+                &mut game,
+                A,
+                if i % 2 == 0 { Hand::Left } else { Hand::Right },
+            );
+            run(&mut game, gap);
+        }
+        run(&mut game, 30);
+        100.0 - game.vitals(B).health
+    };
+    let mashed = total(6);
+    let spaced = total(40);
+    println!("mashed {mashed:.1} spaced {spaced:.1}");
+    assert!(spaced > mashed, "spaced {spaced} mashed {mashed}");
+}
+
+#[test]
+fn a_knocked_out_beast_takes_no_damage() {
+    let mut game = duel();
+    run(&mut game, 30);
+    game.fighters[1].vitals.health = 1.0;
+    tap(&mut game, A, Hand::Left);
+    run(&mut game, 30);
+    assert_eq!(game.vitals(B).phase, Consciousness::KnockedOut);
+    tap(&mut game, A, Hand::Right);
+    run(&mut game, 30);
+    assert_eq!(game.vitals(B).health, 0.0);
+}
+
+#[test]
+fn both_hands_can_land_once_without_reaching_across_a_gap() {
+    for hand in [Hand::Left, Hand::Right] {
+        for gap in [0.6, 0.7, 1.3] {
+            let mut game = duel();
+            for (slot, f) in game.fighters.iter().enumerate() {
+                let dz = (gap - 0.7) * (0.5 - slot as f32);
+                for h in f.beast.body.parts.iter().chain([&f.beast.body.ball]) {
+                    let rb = &mut game.world.bodies[*h];
+                    rb.set_translation(*rb.translation() + Vector::z() * dz, true);
+                }
+            }
+            run(&mut game, 60);
+            let mut hits = vec![];
+            tap(&mut game, A, hand);
+            for _ in 0..28 {
+                game.step();
+                hits.extend_from_slice(game.hits());
+            }
+            assert_eq!(
+                hits.len(),
+                usize::from(gap < 1.),
+                "{hand:?} at {gap} m: {hits:?}"
+            );
+            if let Some(hit) = hits.first() {
+                assert!(hit.closing_speed > 0. && hit.energy_j > 0.);
+                assert!((100.0 - game.vitals(B).health - hit.damage).abs() < 0.01);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_sustained_grab_input_never_throws_a_punch() {
+    let mut game = duel();
+    run(&mut game, 60);
+    game.set_hand(A, Hand::Right, true);
+    for _ in 0..35 {
+        game.step();
+        assert_ne!(game.hand_state(A, Hand::Right).phase, HandPhase::Strike);
+        assert!(game.hits().is_empty());
+    }
+    assert_eq!(game.hand_state(A, Hand::Right).phase, HandPhase::Reach);
+}
+
+#[test]
+fn arena_counts_only_a_ring_out_and_preserves_the_winner() {
+    let mut game = Duel::skyline_match(
+        PhysicsConfig::from_json(include_str!("../../../../config/physics.json")).unwrap(),
+    )
+    .unwrap();
+    run(&mut game, 180);
+    assert_eq!(game.tick(), 0);
+    run(&mut game, 120);
+    assert_eq!(game.stance(A), Stance::Standing);
+    assert_eq!(game.stance(B), Stance::Standing);
+    game.advance_vitals([100., 0., 0., 0., 0., 0., 0., 0.]);
+    game.step();
+    assert_eq!(
+        game.match_state().unwrap().phase,
+        crate::MeleePhase::Playing
+    );
+    let f = &game.fighters[0];
+    for h in f.beast.body.parts.iter().chain([&f.beast.body.ball]) {
+        let rb = &mut game.world.bodies[*h];
+        rb.set_translation(*rb.translation() - Vector::y() * 30., true);
+    }
+    game.step();
+    let result = game.match_state().unwrap();
+    assert_eq!(result.phase, crate::MeleePhase::RoundResults);
+    assert_eq!(result.winner, Some(1));
+    assert_eq!(result.scores(), &[0, 1]);
+    run(&mut game, 300);
+    assert_eq!(game.match_state().unwrap().scores(), &[0, 1]);
+    assert_eq!(
+        game.match_state().unwrap().phase,
+        crate::MeleePhase::Countdown
+    );
+}

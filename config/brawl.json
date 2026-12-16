@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "hands": {
+    "windup_ticks": 4,
+    "hold_ticks": 12,
+    "plant_impulse_n_s": 28.0,
+    "fist_impulse_n_s": 6.5,
+    "strike_ticks": 8,
+    "recovery_ticks": 8,
+    "strike_strength": 5.0,
+    "reach_strength": 2.2,
+    "target_range_m": 1.4,
+    "target_cone_deg": 70.0,
+    "spam_full_ticks": 36,
+    "spam_minimum": 0.35
+  },
+  "damage": {
+    "minimum_closing_m_s": 0.5,
+    "strike_floor_n_s": 1.0,
+    "strike_per_n_s": 1.1,
+    "bump_floor_n_s": 10.0,
+    "bump_per_n_s": 0.3,
+    "world_floor_n_s": 12.0,
+    "world_per_n_s": 0.45,
+    "head": 2.0,
+    "chest": 1.0,
+    "pelvis": 1.5,
+    "limb": 0.7,
+    "extremity": 0.4
+  }
+}

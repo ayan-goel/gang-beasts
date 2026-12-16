@@ -195,8 +195,7 @@ pub fn insert(
                     leg_groups(slot, true)
                 } else {
                     groups
-                })
-                .active_events(ActiveEvents::CONTACT_FORCE_EVENTS),
+                }),
             handle,
             &mut world.bodies,
         );

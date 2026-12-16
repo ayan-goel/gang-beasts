@@ -24,6 +24,7 @@ fn main() {
         root.join("rust-toolchain.toml"),
         root.join("config/character.json"),
         root.join("config/beast.json"),
+        root.join("config/brawl.json"),
         root.join("config/motors.json"),
         root.join("config/balance.json"),
         root.join("config/locomotion.json"),
