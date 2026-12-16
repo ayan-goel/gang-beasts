@@ -11,6 +11,7 @@ pub struct HandAction {
     pub phase: HandPhase,
     ticks: u16,
     held_ticks: u16,
+    guided_ticks: u16,
     pub attack_id: u64,
     last_strike: Option<u64>,
     pressed_at: u64,
@@ -56,6 +57,7 @@ impl HandAction {
     pub fn release(&mut self) {
         self.held = false;
         self.held_ticks = 0;
+        self.guided_ticks = 0;
         if matches!(self.phase, HandPhase::Reach | HandPhase::Gripping) {
             self.phase = HandPhase::Idle;
             self.ticks = 0;
@@ -100,7 +102,13 @@ impl HandAction {
     }
 
     pub fn approaching(&self) -> bool {
-        self.phase == HandPhase::Reach && self.ticks < 48
+        self.phase == HandPhase::Reach && self.guided_ticks < 48
+    }
+
+    pub fn guide(&mut self) {
+        if self.approaching() {
+            self.guided_ticks += 1;
+        }
     }
 
     pub fn starts_strike(&self) -> bool {

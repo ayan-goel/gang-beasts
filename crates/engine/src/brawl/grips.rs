@@ -14,6 +14,11 @@ impl GripActor for Fighter {
     fn stooping(&self) -> bool {
         self.beast.stoop
     }
+    fn opponent_gap(&self) -> f32 {
+        // Allow roughly one mitten's radius for low, oblique pickups.
+        if self.beast.stoop { 0.095 } else { 0.0 }
+    }
+
     fn punch_grab(&self, _hand: Hand) -> bool {
         false
     }

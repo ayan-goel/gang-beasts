@@ -77,3 +77,65 @@ fn a_single_network_tap_moves_the_other_player_and_keeps_the_owner_upright() {
         assert!((end[0] - start[0]).hypot(end[2] - start[2]) > 0.1);
     }
 }
+
+#[test]
+fn only_a_deliberate_release_can_launch_an_online_carry() {
+    use brawler_protocol::{Button, InputFrame};
+    let seed = 0x101;
+    let round = ((seed as u64) << 32) | 1;
+    let hands = Button::LeftHand as u16 | Button::RightHand as u16;
+    let lift = hands | Button::Lift as u16;
+    for cancel in [false, true] {
+        let mut room = Room::jelly(2, seed, 3).unwrap();
+        for _ in 0..210 {
+            room.step();
+        }
+        let a = FighterId::First;
+        let b = FighterId::Second;
+        let mut prior = 0;
+        let mut step = |room: &mut Room, axes: [i8; 2], held: u16, blur: bool| {
+            let frame = InputFrame {
+                sequence: room.tick() as u32,
+                axes,
+                held,
+                pressed: held & !prior,
+                released: if blur { 0 } else { prior & !held },
+                ..Default::default()
+            };
+            prior = held;
+            room.submit(a, round, &frame.encode().unwrap()).unwrap();
+            let other = InputFrame {
+                sequence: frame.sequence,
+                axes: axes.map(|x| -x),
+                ..Default::default()
+            };
+            room.submit(b, round, &other.encode().unwrap()).unwrap();
+            room.step();
+        };
+        for _ in 0..57 {
+            step(&mut room, [93, -87], 0, false);
+        }
+        for _ in 0..22 {
+            step(&mut room, [0; 2], 0, false);
+        }
+        for _ in 0..48 {
+            step(&mut room, [0; 2], hands, false);
+        }
+        for _ in 0..45 {
+            step(&mut room, [0; 2], lift, false);
+        }
+        let hips = |room: &Room| room.game().body_states(b)[2].state.position;
+        let start = hips(&room);
+        assert!(start[1] > 0.7, "{start:?}");
+        step(&mut room, [0; 2], 0, cancel);
+        for _ in 0..37 {
+            room.step();
+        }
+        let end = hips(&room);
+        let travel = (end[0] - start[0]).hypot(end[2] - start[2]);
+        assert!(
+            if cancel { travel < 1.5 } else { travel > 2.4 },
+            "blur {cancel} {start:?} -> {end:?}"
+        );
+    }
+}

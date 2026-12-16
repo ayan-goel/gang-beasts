@@ -283,3 +283,50 @@ fn standing_headbutt_loads_the_spine_then_drives_through_in_front() {
     assert!(back < -0.14 && torso < -0.04 && front > 0.2);
     assert!(g.fighters[0].beast.position(&g.world, BodyPart::Head).y > 1.1);
 }
+
+#[test]
+fn a_supported_reach_closes_a_short_gap_and_lifts_from_an_offset() {
+    for (gap, side) in [
+        (0.6, 0.),
+        (0.7, 0.),
+        (0.93, 0.),
+        (1.07, 0.25),
+        (1.1, -0.23),
+        (1.9, 0.),
+    ] {
+        for early in [false, true] {
+            let mut game = pair(gap, side);
+            game.set_lift(A, early);
+            for hand in [Hand::Left, Hand::Right] {
+                game.set_hand(A, hand, true);
+            }
+            run(&mut game, 56);
+            let count = [Hand::Left, Hand::Right]
+                .into_iter()
+                .filter(|h| game.grip(A, *h).is_some())
+                .count();
+            let before = game.fighters[1]
+                .beast
+                .position(&game.world, BodyPart::Pelvis)
+                .y;
+            game.set_lift(A, true);
+            run(&mut game, 46);
+            let rise = game.fighters[1]
+                .beast
+                .position(&game.world, BodyPart::Pelvis)
+                .y
+                - before;
+
+            if gap < 1.2 {
+                assert_eq!(count, 2);
+                assert!(
+                    rise > 0.10 || (early && before > 0.7),
+                    "lift from {gap} and offset {side}"
+                );
+            } else {
+                assert_eq!(count, 0);
+                assert!(rise.abs() < 0.06);
+            }
+        }
+    }
+}

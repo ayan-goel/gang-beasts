@@ -17,6 +17,9 @@ pub(crate) trait GripActor {
     fn hand_for_grip(&self, hand: Hand) -> crate::HandState;
     fn can_reach(&self) -> bool;
     fn stooping(&self) -> bool;
+    fn opponent_gap(&self) -> f32 {
+        0.
+    }
     fn punch_grab(&self, hand: Hand) -> bool;
     fn brace_reach(&self, world: &mut PhysicsWorld, impulse: Vector<Real>);
 }
@@ -361,7 +364,16 @@ impl Grips {
                     arena,
                     self.tuning.reach_gap_m,
                     climbing_wall,
-                ) else {
+                )
+                .or_else(|| {
+                    // A near miss may catch a fighter, never a prop or a wall.
+                    // The same occlusion test still rejects intervening solids.
+                    let gap = fighter.opponent_gap();
+                    if gap <= self.tuning.reach_gap_m {
+                        return None;
+                    }
+                    nearest(world, collider, owner, fighters, None, gap, false)
+                }) else {
                     continue;
                 };
                 let fist = fighter.parts_for_grip()[hand.body().index()];

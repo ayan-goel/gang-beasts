@@ -1,6 +1,6 @@
 # Jelly Melee
 
-Choose **Local melee** for two players on a keyboard. **Host a room** opens the same ten-stage game for two to eight people. The host can choose a fixed arena or shuffle and set a target of 3, 5 or 7 wins. The last fighter left scores. If everybody goes out together, nobody scores. The 22-stage classic series remains an option for existing room clients.
+Choose **Local melee** for two players on a keyboard. **Host a room** opens the same ten-stage game for two to eight people. The host can choose a fixed arena or shuffle and set a target of 3, 5 or 7 wins. The last fighter left scores. If the last two fighters go out within half a second, the round is a draw and nobody scores. The 22-stage classic series remains an option for existing room clients.
 
 ![Ten stage overviews captured in the browser](stages.png)
 
@@ -36,7 +36,7 @@ The last five outfits use the supplied character reference. See the [new poses a
 | Kick | F | N |
 | Headbutt | Q | M |
 
-Z and X orbit the camera. Escape opens the menu. Face a downed opponent and hold both hands to stoop. Hold lift, then release your hands to throw. For a tall wall, hold jump and alternate hands, setting the higher grip before releasing the other. Jump before kicking to dropkick. See [mechanics research](../../research/gang-beasts-mechanics.md) and [the frame review](../../research/footage-timings.md) for the source observations.
+Z and X orbit the camera. Escape opens the menu. Face a downed opponent and hold both hands to stoop. Hold lift to wind up, then release lift or both hands to throw. Run toward the edge for more distance. For a tall wall, hold jump and alternate hands, setting the higher grip before releasing the other. Jump before kicking to dropkick. See [mechanics research](../../research/gang-beasts-mechanics.md) and [the frame review](../../research/footage-timings.md) for the source observations.
 
 ## Rebuild and test
 

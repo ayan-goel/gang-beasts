@@ -517,9 +517,14 @@ impl Duel {
         }
         let low = self.floor_targets(slot);
         self.fighters[slot].beast.stoop = low.iter().any(Option::is_some);
+        let (high, approach) = if self.fighters[slot].beast.stoop {
+            ([None; 2], Vector::zeros())
+        } else {
+            self.standing_reach(slot)
+        };
         self.prepare_throw(slot);
-        let commands =
-            [Hand::Left, Hand::Right].map(|h| self.arm_command(slot, h, low[h as usize]));
+        let commands = [Hand::Left, Hand::Right]
+            .map(|h| self.arm_command(slot, h, low[h as usize].or(high[h as usize])));
         let holding = [Hand::Left, Hand::Right]
             .iter()
             .any(|&hand| self.grip(FighterId::ALL[slot], hand).is_some());
@@ -538,7 +543,27 @@ impl Duel {
         // toward an unreachable target. A new movement input takes precedence.
         if f.beast.stoop && direction == [0., 0.] && f.hands.iter().any(|a| a.approaching()) {
             let forward = f.beast.forward();
-            direction = [forward.x * 0.55, forward.z * 0.55];
+            let hip = f.beast.position(&self.world, BodyPart::Pelvis);
+            let offset = low[0].map_or(forward, |p| p - hip);
+            let aim = vector![offset.x, 0., offset.z]
+                .try_normalize(0.01)
+                .unwrap_or(forward);
+            let step = if !holding && aim.dot(&forward) < 0.85 {
+                aim
+            } else {
+                forward
+            };
+            direction = [step.x * 0.55, step.z * 0.55];
+        }
+        if direction == [0., 0.] && approach.norm() > 0.2 {
+            direction = [approach.x, approach.z];
+        }
+        // Count assistance only near a candidate. Holding a hand while
+        // running across the stage must not spend its reach before arrival.
+        if f.beast.stoop || approach.norm() > 0.2 {
+            for hand in &mut f.hands {
+                hand.guide();
+            }
         }
         let input = if playing {
             BeastInput {
@@ -606,7 +631,7 @@ impl Duel {
             .map(|(_, head)| head)
     }
 
-    fn arm_command(&self, slot: usize, hand: Hand, low: Option<Point<Real>>) -> ArmCommand {
+    fn arm_command(&self, slot: usize, hand: Hand, target: Option<Point<Real>>) -> ArmCommand {
         let f = &self.fighters[slot];
         let action = &f.hands[hand as usize];
         let chest = self.world.bodies[f.beast.part(BodyPart::Chest)].position();
@@ -665,7 +690,9 @@ impl Duel {
                     snap: 1.55,
                 }
             }
-            HandPhase::Idle | HandPhase::Reach | HandPhase::Gripping if f.lift && low.is_none() => {
+            HandPhase::Idle | HandPhase::Reach | HandPhase::Gripping
+                if f.lift && target.is_none() =>
+            {
                 ArmCommand {
                     reach: Some(
                         (up + forward * (0.55 - 0.55 * f.carry.windup()) + right * 0.08)
@@ -676,8 +703,8 @@ impl Duel {
                     snap: 1.,
                 }
             }
-            HandPhase::Reach | HandPhase::Gripping if low.is_some() => ArmCommand {
-                reach: (low.unwrap() - shoulder).try_normalize(1e-4),
+            HandPhase::Reach | HandPhase::Gripping if target.is_some() => ArmCommand {
+                reach: (target.unwrap() - shoulder).try_normalize(1e-4),
                 bend: 0.1,
                 strength: self.brawl.hands.reach_strength,
                 snap: 1.4,

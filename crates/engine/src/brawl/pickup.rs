@@ -48,7 +48,7 @@ impl Duel {
                 let depth = forward.dot(&delta);
                 if depth < 0.01
                     || depth < delta.xz().norm() * 0.28
-                    || delta.xz().norm() > tuning.range_m
+                    || delta.xz().norm() > tuning.range_m + 0.18
                     || delta.y > 0.10
                 {
                     continue;
@@ -69,5 +69,80 @@ impl Duel {
             }
         }
         targets
+    }
+}
+
+impl Duel {
+    pub(super) fn standing_reach(&self, slot: usize) -> ([Option<Point<Real>>; 2], Vector<Real>) {
+        let f = &self.fighters[slot];
+        let owner = FighterId::ALL[slot];
+        let hands = [Hand::Left, Hand::Right];
+        let free =
+            hands.map(|h| f.hands[h as usize].approaching() && !self.grips.attached(owner, h));
+        if !free.contains(&true)
+            || f.jump
+            || !f.beast.grounded
+            || !f.beast.is_upright()
+            || hands.iter().any(|&h| self.arena_grip(owner, h).is_some())
+        {
+            return ([None; 2], Vector::zeros());
+        }
+        let chest = f.beast.position(&self.world, BodyPart::Chest);
+        let facing = f.beast.forward();
+        let held = hands
+            .into_iter()
+            .find_map(|h| self.grip(owner, h).map(|g| g.target as usize));
+        // Keep both palms on one rival in a crowd. The first contact decides
+        // which fighter the free hand follows during a two-handed pickup.
+        let nearest = self
+            .fighters
+            .iter()
+            .enumerate()
+            .filter_map(|(i, other)| {
+                if i == slot
+                    || other.eliminated
+                    || !other.beast.is_upright()
+                    || held.is_some_and(|h| h != i)
+                {
+                    return None;
+                }
+                let to = other.beast.position(&self.world, BodyPart::Chest) - chest;
+                let dist = to.xz().norm();
+                if to.y.abs() > 0.55 || dist > 1.22 || facing.dot(&to) < 0.40 * dist {
+                    return None;
+                }
+                Some((dist, other, to))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        let Some((dist, other, to)) = nearest else {
+            return ([None; 2], Vector::zeros());
+        };
+        let toward = vector![to.x, 0., to.z]
+            .try_normalize(1e-4)
+            .unwrap_or(facing);
+        let targets = hands.map(|h| {
+            if !free[h as usize] || (!f.lift && dist < 0.77 && to.dot(&facing) > 0.8 * dist) {
+                return None;
+            }
+            let shoulder = chest
+                + Vector::y() * 0.18
+                + facing.cross(&Vector::y()) * (if h == Hand::Left { -0.24 } else { 0.24 });
+            [
+                BodyPart::LeftUpperArm,
+                BodyPart::RightUpperArm,
+                BodyPart::Chest,
+                BodyPart::LeftForearm,
+                BodyPart::RightForearm,
+            ]
+            .map(|part| other.beast.position(&self.world, part))
+            .into_iter()
+            .min_by(|a, b| {
+                (a - shoulder)
+                    .norm_squared()
+                    .total_cmp(&(b - shoulder).norm_squared())
+            })
+        });
+        let approach = toward * ((dist - 0.67) * 2.).clamp(0., 0.60);
+        (targets, approach)
     }
 }

@@ -34,11 +34,14 @@ test('two players start rooftop melee by keyboard, grab, lift, release and pause
   await page.keyboard.up('KeyK');
   await page.keyboard.up('KeyE');
   expect((await advance(page,1)).players[0]!.grips).toEqual([{},{}]);
+  const launched=await advance(page,37);
+  const from=lifted.players[1]!.hips, to=launched.players[1]!.hips;
+  expect(Math.hypot(to[0]!-from[0]!,to[2]!-from[2]!)).toBeGreaterThan(2.7);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button',{name:'Resume'})).toBeVisible();
   const frozen = await advance(page,120);
   expect(frozen.paused).toBe(true);
-  expect(frozen.match.arenaTick).toEqual(lifted.match.arenaTick+1);
+  expect(frozen.match.arenaTick).toEqual(launched.match.arenaTick);
   await page.keyboard.press('Space');
   expect((await advance(page,1)).paused).toBe(false);
 });
@@ -107,7 +110,9 @@ for (const [key,action] of [['KeyQ','headbutt'],['KeyJ','punch']] as const) {
       await page.keyboard.down('KeyD');
       await advance(page,68);
       await page.keyboard.up('KeyD');
-      const floor=await advance(page,14);
+      // The stronger hit changes the fall angle. Require both hands to
+      // close within a third of a second after the approach stops.
+      const floor=await advance(page,20);
       expect(floor.players[1]!.hips[1]!).toBeLessThan(.35);
       expect(floor.players[0]!.grips.every(g=>g.region!==undefined)).toBe(true);
       await page.keyboard.down('KeyE');

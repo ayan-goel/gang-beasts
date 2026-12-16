@@ -33,11 +33,17 @@ it('keeps the playing surface free of interactive chrome and results cards', () 
 });
 
 it.each([
-  [2, null, 'Round drawn'],
+  [2, null, 'DRAW'],
   [2, 1, 'B wins the round'],
   [3, 0, 'A wins the series!'],
 ] as const)('announces the authoritative phase %s outcome for winner %s', (phase, winner, label) => {
   const feed = fixtureFeed();
   feed.latest = { ...feed.latest!, phase, winner };
-  expect(screen(feed)).toContain(`role="status"><h2>${label}</h2>`);
+  const html=screen(feed);
+  if (winner===null) {
+    expect(html).toContain(`role="status"><h2 class="draw-title">${label}</h2>`);
+    expect(html).toContain('No point awarded');
+  } else {
+    expect(html).toContain(`role="status"><h2>${label}</h2>`);
+  }
 });
