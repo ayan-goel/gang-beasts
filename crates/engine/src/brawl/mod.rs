@@ -4,6 +4,7 @@ mod damage;
 mod grips;
 mod hands;
 mod matchplay;
+mod moves;
 mod tuning;
 
 #[cfg(test)]
@@ -38,7 +39,8 @@ pub(crate) struct Fighter {
     headbutt: bool,
     lift: bool,
     /// Last strike id that damaged each opponent, so one punch is one hit record.
-    last_hit: [[u64; 8]; 2],
+    last_hit: [[u64; 8]; 3],
+    active_move: Option<moves::Move>,
     footstep: Option<u64>,
     landing: Option<(u64, u8)>,
     stride: f32,
@@ -130,7 +132,8 @@ impl Duel {
                 kick: false,
                 headbutt: false,
                 lift: false,
-                last_hit: [[0; 8]; 2],
+                last_hit: [[0; 8]; 3],
+                active_move: None,
                 footstep: None,
                 landing: None,
                 stride: 0.0,
@@ -298,16 +301,34 @@ impl Duel {
         self.fighters[who as usize].jump_pressed = false;
     }
     pub fn set_kick(&mut self, who: FighterId, held: bool) {
+        if held && !self.fighters[who as usize].kick {
+            self.begin_move(who, StrikeSource::Kick);
+        }
         self.fighters[who as usize].kick = held;
     }
     pub fn clear_kick(&mut self, who: FighterId) {
-        self.fighters[who as usize].kick = false;
+        let f = &mut self.fighters[who as usize];
+        f.kick = false;
+        if f.active_move
+            .is_some_and(|m| m.source == StrikeSource::Kick)
+        {
+            f.active_move = None;
+        }
     }
     pub fn set_headbutt(&mut self, who: FighterId, held: bool) {
+        if held && !self.fighters[who as usize].headbutt {
+            self.begin_move(who, StrikeSource::Headbutt);
+        }
         self.fighters[who as usize].headbutt = held;
     }
     pub fn clear_headbutt(&mut self, who: FighterId) {
-        self.fighters[who as usize].headbutt = false;
+        let f = &mut self.fighters[who as usize];
+        f.headbutt = false;
+        if f.active_move
+            .is_some_and(|m| m.source == StrikeSource::Headbutt)
+        {
+            f.active_move = None;
+        }
     }
     pub fn set_lift(&mut self, who: FighterId, held: bool) {
         self.fighters[who as usize].lift = held;
@@ -318,7 +339,7 @@ impl Duel {
         let id = self.next_attack;
         let f = &mut self.fighters[who as usize];
         let action = &mut f.hands[hand as usize];
-        if held && active {
+        if held && active && f.active_move.is_none() {
             action.press(tick, id, &self.brawl.hands);
             if action.attack_id == id {
                 self.next_attack += 1;
@@ -390,6 +411,7 @@ impl Duel {
         let damage = self.resolve_damage(&motion);
         // Hit detection must see the same phase that drove the hand this tick.
         for fighter in &mut self.fighters {
+            fighter.advance_move();
             for action in &mut fighter.hands {
                 action.advance(&self.brawl.hands);
             }
@@ -443,6 +465,7 @@ impl Duel {
         f.beast.set_input(input);
         f.beast
             .control(&mut self.world, &self.tuning, crate::TICK_SECONDS);
+        f.drive_move(&mut self.world);
         for hand in [Hand::Left, Hand::Right] {
             let action = &f.hands[hand as usize];
             if !action.striking() {
@@ -556,6 +579,7 @@ impl Duel {
                 // Knocked out: no muscle at all and every grip released (wiki
                 // K.O. mechanic: limp, no actions).
                 Consciousness::KnockedOut => {
+                    f.active_move = None;
                     f.beast.go_limp(&mut self.world);
                     for hand in [Hand::Left, Hand::Right] {
                         self.grips

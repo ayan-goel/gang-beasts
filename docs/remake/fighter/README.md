@@ -16,7 +16,7 @@ node tools/build-wasm.mjs --rolling-preview
 npm --prefix web run dev
 ```
 
-Open `/rolling/` on the Vite server. The separate WASM output under `web/src/generated/rolling` prevents this preview from changing the room client. The preview uses the existing two-player keyboard layout. Coral moves with WASD, jumps with Space and punches with J and K. Blue uses the arrows, Enter, comma and period. Use the corresponding Shift key to run. P pauses and R resets the series. Hold a hand to grab a nearby fighter or surface. Coral lifts with E and Blue lifts with slash. Build momentum, then release the hand keys to throw. Kicks, headbutts, water and private rooms are outside this preview.
+Open `/rolling/` on the Vite server. The separate WASM output under `web/src/generated/rolling` prevents this preview from changing the room client. The preview uses the existing two-player keyboard layout. Coral moves with WASD, jumps with Space and punches with J and K. Blue uses the arrows, Enter, comma and period. Use the corresponding Shift key to run. P pauses and R resets the series. Hold a hand to grab a nearby fighter or surface. Coral lifts with E and Blue lifts with slash. Build momentum, then release the hand keys to throw. Coral kicks with F and headbutts with Q. Blue uses N and M. Water and private rooms are outside this preview.
 
 ![Coral lifting Blue with two grips on Skyline](lift.webp)
 

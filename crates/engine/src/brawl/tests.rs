@@ -252,3 +252,51 @@ fn short_jump_taps_survive_between_ticks_unless_focus_is_lost() {
         assert_eq!(game.stance(A) == Stance::Airborne, !cancel);
     }
 }
+
+#[test]
+fn a_tapped_headbutt_lands_once_and_has_recovery() {
+    let mut game = duel();
+    run(&mut game, 60);
+    game.set_headbutt(A, true);
+    game.set_headbutt(A, false);
+    let mut hits = Vec::new();
+    for tick in 0..40 {
+        game.step();
+        if tick == 12 {
+            game.set_headbutt(A, true);
+            game.set_headbutt(A, false);
+        }
+        hits.extend_from_slice(game.hits());
+    }
+    assert_eq!(hits.len(), 1, "{hits:?}");
+    let hit = hits[0];
+    assert_eq!(hit.source, StrikeSource::Headbutt);
+    assert_eq!(hit.defender, B);
+    assert!(hit.damage > 14. && hit.energy_j > 0.);
+}
+
+#[test]
+fn kick_moves_a_foot_forward_and_registers_a_real_contact() {
+    let mut game = duel();
+    run(&mut game, 60);
+    game.set_kick(A, true);
+    game.set_kick(A, false);
+    let mut reach = 0.0f32;
+    let mut hits = vec![];
+    for _ in 0..40 {
+        game.step();
+        let fighter = &game.fighters[0].beast;
+        for foot in [BodyPart::LeftFoot, BodyPart::RightFoot] {
+            reach = reach.max(
+                (fighter.position(&game.world, foot)
+                    - fighter.position(&game.world, BodyPart::Pelvis))
+                .dot(&fighter.forward()),
+            );
+        }
+        hits.extend_from_slice(game.hits());
+    }
+    assert!(reach > 0.25, "only reached {reach}");
+    assert_eq!(hits.len(), 1, "{hits:?}");
+    assert_eq!(hits[0].source, StrikeSource::Kick);
+    assert_eq!(hits[0].defender, B);
+}

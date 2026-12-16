@@ -35,11 +35,9 @@ impl Duel {
     }
 
     pub(super) fn capture_motion(&self) -> Vec<[BodyMotion; 15]> {
-        if self
-            .fighters
-            .iter()
-            .all(|f| !f.hands.iter().any(|a| a.striking()))
-        {
+        if self.fighters.iter().all(|f| {
+            !f.hands.iter().any(|a| a.striking()) && !f.active_move.is_some_and(|m| m.striking())
+        }) {
             return Vec::new();
         }
         self.fighters
@@ -100,14 +98,19 @@ impl Duel {
                 }
                 let f = &self.fighters[attacker];
                 let hand = punching_hand(limb).filter(|&h| f.hands[h as usize].striking());
-                let Some(hand) = hand else {
+                let (source, attack_id, power) = if let Some(hand) = hand {
+                    let action = &f.hands[hand as usize];
+                    (StrikeSource::Punch(hand), action.attack_id, action.power)
+                } else if let Some(m) = f.active_move.filter(|m| m.accepts(limb)) {
+                    (m.source, m.id, m.power())
+                } else {
                     damage[defender] += (impulse - d.bump_floor_n_s).max(0.)
                         * d.bump_per_n_s
                         * self.region_multiplier(region);
                     continue;
                 };
-                let action = &f.hands[hand as usize];
-                if f.last_hit[hand as usize][defender] == action.attack_id {
+                let channel = source.hand().map_or(2, |h| h as usize);
+                if f.last_hit[channel][defender] == attack_id {
                     continue;
                 }
                 let striker = motion[attacker][limb.index()];
@@ -131,7 +134,7 @@ impl Duel {
                 }
                 let dealt = (impulse - d.strike_floor_n_s).max(0.)
                     * d.strike_per_n_s
-                    * action.power
+                    * power
                     * self.region_multiplier(region);
                 if dealt <= 0. {
                     continue;
@@ -143,14 +146,14 @@ impl Duel {
                     tick: self.tick,
                     attacker: FighterId::ALL[attacker],
                     defender: FighterId::ALL[defender],
-                    source: StrikeSource::Punch(hand),
-                    attack_id: action.attack_id,
+                    source,
+                    attack_id,
                     region,
                     closing_speed: speed,
                     energy_j: 0.5 * reduced * speed * speed,
                     damage: dealt,
                     direction: (to - from).xz_unit(),
-                    force_scale: action.power,
+                    force_scale: power,
                 };
                 // A fist and forearm can both touch in a single tick. Select the
                 // largest hit before debiting health so replay and damage agree.
@@ -169,7 +172,7 @@ impl Duel {
         }
         for hit in &self.hits {
             let target = hit.defender as usize;
-            let hand = hit.source.hand().expect("punch contact") as usize;
+            let hand = hit.source.hand().map_or(2, |h| h as usize);
             self.fighters[hit.attacker as usize].last_hit[hand][target] = hit.attack_id;
             damage[target] += hit.damage;
         }

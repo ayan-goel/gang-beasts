@@ -1,0 +1,122 @@
+//! Head and leg strikes share the same contact and recovery boundaries.
+//! Their drives act on the rig before solve, so a miss cannot deal damage.
+
+use super::*;
+
+#[derive(Clone, Copy)]
+pub(super) struct Move {
+    pub source: StrikeSource,
+    pub id: u64,
+    pub age: u16,
+    pub windup: u16,
+    end: u16,
+    recovery: u16,
+}
+
+impl Move {
+    fn new(source: StrikeSource, id: u64) -> Self {
+        // The visible lean and return in the controller footage are distinct
+        // from the short interval in which a collision counts as a hit.
+        let (windup, strike, recovery) = match source {
+            StrikeSource::Headbutt => (7, 10, 19),
+            StrikeSource::Kick => (6, 11, 14),
+            _ => unreachable!("only standing moves use this timing"),
+        };
+        Self {
+            source,
+            id,
+            age: 0,
+            windup,
+            end: windup + strike,
+            recovery,
+        }
+    }
+    pub fn striking(self) -> bool {
+        self.age >= self.windup && self.age < self.end
+    }
+    pub fn accepts(self, part: BodyPart) -> bool {
+        self.striking()
+            && match self.source {
+                StrikeSource::Headbutt => part == BodyPart::Head,
+                StrikeSource::Kick => matches!(part, BodyPart::RightShin | BodyPart::RightFoot),
+                _ => false,
+            }
+    }
+    pub fn power(self) -> f32 {
+        match self.source {
+            StrikeSource::Headbutt => 1.3,
+            StrikeSource::Kick => 0.85,
+            _ => 1.,
+        }
+    }
+}
+
+impl Fighter {
+    pub(super) fn advance_move(&mut self) {
+        if let Some(m) = &mut self.active_move {
+            m.age += 1;
+            if m.age >= m.end + m.recovery {
+                self.active_move = None;
+            }
+        }
+    }
+
+    pub(super) fn drive_move(&mut self, world: &mut PhysicsWorld) {
+        let Some(m) = self.active_move else {
+            return;
+        };
+        if m.age >= m.end {
+            return;
+        }
+        let forward = self.beast.forward();
+        let head = self.beast.part(BodyPart::Head);
+        let chest = self.beast.part(BodyPart::Chest);
+        let pelvis = self.beast.part(BodyPart::Pelvis);
+        let foot = self.beast.part(BodyPart::RightFoot);
+        let planted = self.beast.grounded;
+        let (tip, brace, axis, speed, cap) = match m.source {
+            StrikeSource::Headbutt if !m.striking() => (head, chest, -forward, 1.7, 4.0),
+            StrikeSource::Headbutt => (head, pelvis, forward - Vector::y() * 0.16, 6.0, 15.0),
+            StrikeSource::Kick if !m.striking() => {
+                (foot, pelvis, Vector::y() - forward * 0.25, 2.5, 2.5)
+            }
+            StrikeSource::Kick => (foot, pelvis, forward + Vector::y() * 0.30, 8., 6.0),
+            _ => return,
+        };
+        // Only a grounded push can move the whole fighter. The limb and brace
+        // receive opposite impulses so flailing in midair cannot add momentum.
+        if planted && m.age == m.windup {
+            let (support, impulse) = if m.source == StrikeSource::Headbutt {
+                (chest, 45.)
+            } else {
+                (brace, 32.)
+            };
+            world.bodies[support].apply_impulse(forward * impulse, true);
+        }
+        let dir = axis.normalize();
+        let relative = world.bodies[tip].linvel() - world.bodies[brace].linvel();
+        let impulse =
+            dir * ((speed - relative.dot(&dir)) * world.bodies[tip].mass()).clamp(0., cap);
+        world.bodies[tip].apply_impulse(impulse, true);
+        world.bodies[brace].apply_impulse(-impulse, true);
+    }
+}
+
+impl Duel {
+    pub(super) fn begin_move(&mut self, who: FighterId, source: StrikeSource) {
+        if !self.accepts_input(who) {
+            return;
+        }
+        let f = &mut self.fighters[who as usize];
+        if f.active_move.is_some()
+            || !f.beast.is_upright()
+            || f.hands
+                .iter()
+                .any(|a| matches!(a.phase, HandPhase::Strike | HandPhase::WindUp))
+        {
+            return;
+        }
+        f.active_move = Some(Move::new(source, self.next_attack));
+        self.next_attack += 1;
+    }
+}

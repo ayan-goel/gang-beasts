@@ -12,7 +12,7 @@ Two to eight players share a stage. A hit can rock a fighter or leave them limp.
 
 The server and standard browser build use `character::Duel`. A [separate local preview](fighter/README.md) runs the rolling fighter on Skyline with the original Sprout skin, punches, recovery, ring-outs and scoring. Lab and arena use the same stage collision mask. Elimination sensors cannot support a jump or recovery. Both hands now hit in the practice fixture. Held buttons reach without punching.
 
-The preview supports independent grips, fatigue, lifts and release in motion. Breath is still a placeholder. Kick and headbutt inputs still store buttons without driving the body. Keep the working game in place until these paths have working replacements and the same behavior tests pass on both builds.
+The preview supports independent grips, fatigue, lifts and release in motion. Breath is still a placeholder. Standing kicks and headbutts now drive the rig. Airborne variants are still pending. Keep the working game in place until these paths have working replacements and the same behavior tests pass on both builds.
 
 ## Order of work
 

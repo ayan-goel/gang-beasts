@@ -31,6 +31,10 @@ let match = JSON.parse(game.match_json());
 let latestHit;
 const players = [0,1].map(id => new MovementInput({
   setInput: (x,z,run) => game.set_input(id, ...scene.groupCamera.movement(x,z), run),
+  setKick: held => game.set_kick(id,held),
+  clearKick: () => game.clear_kick(id),
+  setHeadbutt: held => game.set_headbutt(id,held),
+  clearHeadbutt: () => game.clear_headbutt(id),
   setLift: held => game.set_lift(id,held),
   setJump: held => game.set_jump(id,held),
   clearJumpInput: () => game.clear_jump(id),
@@ -39,7 +43,7 @@ const players = [0,1].map(id => new MovementInput({
 }, () => !paused && match.phase === 'playing'));
 const clear = () => players.forEach(p => p.clear());
 const second = {ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight',ArrowUp:'ArrowUp',ArrowDown:'ArrowDown',
-  Comma:'KeyJ', Period:'KeyK', Slash:'KeyE', Enter:'Space', ShiftRight:'ShiftRight'};
+  Comma:'KeyJ', Period:'KeyK', Slash:'KeyE', KeyN:'KeyF', KeyM:'KeyQ', Enter:'Space', ShiftRight:'ShiftRight'};
 function key(event) {
   if (event.altKey || event.metaKey || event.ctrlKey) return;
   const down = event.type === 'keydown';
