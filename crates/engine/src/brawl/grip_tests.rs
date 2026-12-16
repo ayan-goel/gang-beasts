@@ -81,3 +81,86 @@ fn a_supported_two_hand_lift_can_carry_then_release_a_limp_opponent() {
     }
     panic!("pelvis only reached {peak} m");
 }
+
+fn catch_rim() -> Duel {
+    let mut arena = crate::MapDefinition::skyline().unwrap();
+    // Start just beyond the south edge. Gravity must bring the palms to the
+    // lip through ordinary simulation, without a pre-installed constraint.
+    arena.spawns[0].position = [0., 0., 10.42];
+    arena.spawns[0].yaw = 0.;
+    let mut game = Duel::on_map(PhysicsConfig::default(), 2, Some(arena), None).unwrap();
+    for hand in [Hand::Left, Hand::Right] {
+        game.set_hand(A, hand, true);
+    }
+    run(&mut game, 90);
+    assert!(
+        [Hand::Left, Hand::Right]
+            .iter()
+            .any(|&side| game.arena_grip(A, side) == Some(1)),
+        "missed the rim, hips {:?}",
+        game.fighters[0]
+            .beast
+            .position(&game.world, BodyPart::Pelvis)
+    );
+    game
+}
+
+#[test]
+fn hanging_drains_stamina_and_release_allows_a_fall() {
+    let mut game = catch_rim();
+    let before = game.stamina(A);
+    run(&mut game, 90);
+    assert!(game.stamina(A) < before);
+    let hips = game.fighters[0]
+        .beast
+        .position(&game.world, BodyPart::Pelvis);
+    assert!(hips.y < 0. && hips.y > -2., "hanging at {hips:?}");
+    game.clear_hands(A);
+    run(&mut game, 90);
+    assert!(
+        game.fighters[0]
+            .beast
+            .position(&game.world, BodyPart::Pelvis)
+            .y
+            < -6.
+    );
+}
+
+#[test]
+fn holding_jump_from_a_clear_lip_restores_footing() {
+    let mut game = catch_rim();
+    game.set_jump(A, true);
+    run(&mut game, 165);
+    let hips = game.fighters[0]
+        .beast
+        .position(&game.world, BodyPart::Pelvis);
+    assert!(hips.y > 0.45 && hips.z < 9.8, "pull-up ended at {hips:?}");
+    assert_eq!(game.stance(A), Stance::Standing);
+    for hand in [Hand::Left, Hand::Right] {
+        assert!(game.arena_grip(A, hand).is_none());
+    }
+}
+
+#[test]
+fn an_occupied_landing_keeps_the_climber_on_the_rim() {
+    let mut game = catch_rim();
+    game.world.colliders.insert(
+        ColliderBuilder::cuboid(1., 0.55, 0.4)
+            .translation(vector![0., 0.55, 9.5])
+            .collision_groups(crate::arena::stage_groups()),
+    );
+    game.set_jump(A, true);
+    run(&mut game, 100);
+    assert!(
+        game.fighters[0]
+            .beast
+            .position(&game.world, BodyPart::Pelvis)
+            .y
+            < 0.
+    );
+    assert!(
+        [Hand::Left, Hand::Right]
+            .into_iter()
+            .any(|h| game.arena_grip(A, h).is_some())
+    );
+}

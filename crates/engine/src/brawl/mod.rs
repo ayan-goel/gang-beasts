@@ -33,6 +33,7 @@ pub(crate) struct Fighter {
     run: bool,
     jump: bool,
     jump_pressed: bool,
+    pull: grips::Pull,
     kick: bool,
     headbutt: bool,
     lift: bool,
@@ -125,6 +126,7 @@ impl Duel {
                 run: false,
                 jump: false,
                 jump_pressed: false,
+                pull: Default::default(),
                 kick: false,
                 headbutt: false,
                 lift: false,
@@ -379,6 +381,7 @@ impl Duel {
                 self.fighters[id as usize].vitals.phase == Consciousness::Active
             });
         self.assist_lifts();
+        self.pull_up();
         let motion = self.capture_motion();
         self.world.step();
         self.tick += 1;
@@ -497,6 +500,16 @@ impl Duel {
         let side = if hand == Hand::Left { -1.0 } else { 1.0 };
         let right = chest.rotation * Vector::x() * side;
         let shoulder = chest * point![0.24 * side, 0.18, 0.0];
+        // A latched palm is constrained by its joint. Let the arm fold as
+        // the torso comes over the rim instead of fighting a forward reach.
+        if self.grips.lip_anchor(FighterId::ALL[slot], hand).is_some() {
+            return ArmCommand {
+                reach: Some(-up),
+                bend: 0.3,
+                strength: 0.1,
+                snap: 1.,
+            };
+        }
         match action.phase {
             // Cock the fist back and up beside the head, the wind-up "tell".
             HandPhase::WindUp => ArmCommand {

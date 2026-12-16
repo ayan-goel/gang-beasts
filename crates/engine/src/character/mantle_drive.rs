@@ -2,7 +2,7 @@ use super::{BodyPart, CharacterDefinition};
 use crate::{TICK_SECONDS, arena::Landing, combat::MantleTuning, physics::PhysicsWorld};
 use rapier3d::prelude::*;
 
-pub(super) fn drive(
+pub(crate) fn drive(
     world: &mut PhysicsWorld,
     bodies: &[RigidBodyHandle; 15],
     landing: &Landing,

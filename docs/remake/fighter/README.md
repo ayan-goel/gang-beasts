@@ -25,3 +25,9 @@ For reproducible pose checks, open `/rolling/?step`. Send keyboard events as usu
 ## Checks on the first playable build
 
 A close right punch contacted the head on tick 204 in a keyboard exchange. The next two hits rocked Blue and knocked it down. Blue recovered before Coral ran off the west side. The score changed only on elimination. A second playthrough covered a simultaneous draw, first to three wins, restart and pause. Quick jump taps between ticks and a press held during a previous punch both have regression tests. On this software renderer, frame rate does not predict performance on a hardware GPU.
+
+## Edge recovery
+
+![A one-handed catch near the south rim](ledge.webp)
+
+Hold either hand near an exposed edge and steer back toward it while falling. Hold jump once a hand catches to pull up. An obstructed landing blocks the pull. Release both hands to drop. In the manual build, advance 210 ticks from a fresh game, hold S for 270, switch to W with J and K for 24, then release W for 90. Coral catches the south edge with the right hand. Hold Space for another 165 ticks to return to the deck.

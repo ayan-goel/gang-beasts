@@ -129,3 +129,95 @@ impl Duel {
         }
     }
 }
+
+#[derive(Default)]
+pub(super) struct Pull {
+    support: Option<RigidBodyHandle>,
+    ticks: u16,
+}
+
+impl Duel {
+    pub(super) fn pull_up(&mut self) {
+        let Some(arena) = &self.arena else {
+            return;
+        };
+        for (slot, f) in self.fighters.iter_mut().enumerate() {
+            let owner = FighterId::ALL[slot];
+            let anchors = [Hand::Left, Hand::Right].map(|h| self.grips.lip_anchor(owner, h));
+            let Some((id, body, anchor)) = anchors.into_iter().flatten().next() else {
+                f.pull = Pull::default();
+                continue;
+            };
+            if !f.jump || !f.can_reach() {
+                continue;
+            }
+            let movement = vector![f.direction[0], 0., f.direction[1]];
+            let Some(landing) = arena.landing(&self.world, id, anchor, movement, self.tick + 1)
+            else {
+                continue;
+            };
+            let hip = f.beast.position(&self.world, BodyPart::Pelvis);
+            let height = hip.y - landing.edge.y;
+            let depth = (hip - landing.edge).dot(&landing.inward);
+            if f.pull.support != Some(body) {
+                if height > 0.12 || depth > 0.12 {
+                    continue;
+                }
+                f.pull = Pull {
+                    support: Some(body),
+                    ..Default::default()
+                };
+            }
+            let mut own = [f.beast.body.ball; 16];
+            own[..15].copy_from_slice(&f.beast.body.parts);
+            if !landing.clear(&self.world, &own, hip) {
+                continue;
+            }
+            let tuning = self.grips.mantle_tuning();
+            if f.pull.ticks >= tuning.maximum_ticks || !self.grips.spend_pull(owner) {
+                continue;
+            }
+            f.pull.ticks += 1;
+            // Once the hips are level with the rim the wrists cannot reach any
+            // lower. Push off before releasing so the support ball clears the lip.
+            if height >= 0.0 && depth > -0.45 {
+                let relative = f.beast.velocity(&self.world)
+                    - self.world.bodies[body].velocity_at_point(&landing.edge);
+                let rise =
+                    (tuning.spring_speed_m_s - relative.y).clamp(0., tuning.spring_speed_m_s);
+                let inward =
+                    (tuning.speed_m_s - relative.dot(&landing.inward)).clamp(0., tuning.speed_m_s);
+                let velocity = Vector::y() * rise + landing.inward * inward;
+                for &part in &own {
+                    let rb = &mut self.world.bodies[part];
+                    rb.apply_impulse(velocity * rb.mass(), true);
+                }
+                for hand in [Hand::Left, Hand::Right] {
+                    if anchors[hand as usize].is_some_and(|(_, b, _)| b == body) {
+                        self.grips.release(&mut self.world, owner, hand);
+                        f.hands[hand as usize].clear();
+                    }
+                }
+                f.pull = Pull::default();
+                continue;
+            }
+            let two = anchors
+                .into_iter()
+                .all(|a| a.is_some_and(|(_, b, _)| b == body));
+            let cap = if two {
+                tuning.two_hand_force_n
+            } else {
+                tuning.one_hand_force_n
+            };
+            crate::character::mantle_drive::drive(
+                &mut self.world,
+                &f.beast.body.parts,
+                &landing,
+                false,
+                cap,
+                tuning,
+                self.physics.gravity_y,
+            );
+        }
+    }
+}
