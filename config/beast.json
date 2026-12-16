@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "ball": {
+    "radius_m": 0.17,
+    "mass_kg": 3.0,
+    "spin_inertia_kg_m2": 40.0,
+    "friction": 1.4,
+    "suspension_stiffness_n_per_m": 14000.0,
+    "suspension_damping_n_s_per_m": 900.0
+  },
+  "upright": {
+    "rate_per_s": 9.0,
+    "blend": 0.55,
+    "max_torque_nm": 520.0,
+    "air_fraction": 0.45,
+    "fall_tilt_deg": 58.0,
+    "fall_ticks": 5,
+    "center_per_s": 30.0
+  },
+  "turn": {
+    "rate_per_s": 10.0,
+    "max_yaw_rate_rad_s": 9.0,
+    "max_torque_nm": 260.0
+  },
+  "move": {
+    "walk_m_s": 2.0,
+    "run_m_s": 3.6,
+    "accel_m_s2": 9.0,
+    "brake_m_s2": 11.0,
+    "air_accel_m_s2": 2.5,
+    "run_lean_deg": 0.0
+  },
+  "jump": {
+    "launch_m_s": 3.4,
+    "cooldown_ticks": 20,
+    "coyote_ticks": 6
+  },
+  "posture": {
+    "spine_rate_per_s": 14.0,
+    "spine_max_torque_nm": 220.0,
+    "neck_rate_per_s": 12.0,
+    "neck_max_torque_nm": 70.0,
+    "arm_rate_per_s": 16.0,
+    "arm_max_torque_nm": 45.0,
+    "leg_rate_per_s": 18.0,
+    "leg_max_torque_nm": 60.0,
+    "stride_rad": 0.55,
+    "stride_m": 0.55
+  },
+  "recovery": {
+    "down_ticks": 40,
+    "rise_ticks": 45,
+    "lift_rate_per_s": 6.0,
+    "max_lift_force_n": 900.0,
+    "stand_tilt_deg": 28.0
+  }
+}

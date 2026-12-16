@@ -1,6 +1,9 @@
 //! Shared fixed-tick physics and gameplay; independent of transport and presentation.
 
 mod arena;
+// The beast controller lands before the melee layer that drives it.
+#[allow(dead_code)]
+pub(crate) mod beast;
 pub use arena::{ArenaBodyState, ArenaKind, FallState, MapDefinition, SkylineEvent};
 mod character;
 mod combat;
